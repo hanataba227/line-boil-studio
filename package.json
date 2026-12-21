@@ -15,18 +15,14 @@
     "check": "npm run lint && npm run typecheck && npm run test:run"
   },
   "dependencies": {
-    "@radix-ui/react-progress": "^1.1.0",
     "@radix-ui/react-slider": "^1.2.1",
-    "@radix-ui/react-toast": "^1.2.2",
-    "@radix-ui/react-tooltip": "^1.1.4",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
     "gif.js": "^0.2.0",
+    "gifenc": "^1.0.3",
     "lucide-react": "^0.447.0",
+    "pako": "^3.0.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.13.1",
-    "tailwind-merge": "^2.5.4",
     "upng-js": "^2.1.0"
   },
   "devDependencies": {
@@ -34,6 +30,7 @@
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.2",
+    "@types/pako": "^2.0.4",
     "@types/react": "^18.3.1",
     "@types/react-dom": "^18.3.1",
     "@types/upng-js": "^2.1.5",
