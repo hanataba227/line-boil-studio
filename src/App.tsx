@@ -12,6 +12,7 @@ import PreviewPane from './components/PreviewPane'
 import OutputControls from './components/OutputControls'
 import Sidebar from './components/Sidebar'
 import GuideSection from './components/GuideSection'
+import { useT } from './i18n'
 
 function scrollToGuide() {
   document.getElementById('guide')?.scrollIntoView({ behavior: 'smooth' })
@@ -20,6 +21,7 @@ function scrollToGuide() {
 // ─── App Component ────────────────────────────────────────────────────────────
 
 export default function App() {
+  const t = useT()
   // 초기화 함수는 순수해야 한다 (StrictMode에서 두 번 호출됨) — 주소 정리는 effect에서
   const [state, dispatch] = useReducer(reducer, undefined, () =>
     initState(initialSettings(window.location.hash, randomSeed())),
@@ -93,16 +95,16 @@ export default function App() {
     const url = shareUrl({ params: state.params, seed: state.seed })
     try {
       await navigator.clipboard.writeText(url)
-      showToast('설정 링크를 복사했어요. 이 주소로 열면 같은 효과가 적용돼요.')
+      showToast(t.app.linkCopied)
       track('share-link')
     } catch {
-      window.prompt('아래 링크를 복사하세요', url)
+      window.prompt(t.app.copyPrompt, url)
     }
-  }, [state.params, state.seed, showToast])
+  }, [state.params, state.seed, showToast, t])
 
   const handleGenerate = useCallback(async () => {
     if (!state.imageFile) {
-      dispatch({ type: 'SET_ERROR', payload: '이미지를 먼저 업로드해주세요.' })
+      dispatch({ type: 'SET_ERROR', payload: t.app.needImage })
       return
     }
     abortRef.current?.abort()
@@ -131,10 +133,10 @@ export default function App() {
     } catch (err) {
       if (isAbortError(err)) return
       dispatch({ type: 'STOP' })
-      const message = err instanceof Error ? err.message : '생성 중 오류가 발생했습니다.'
+      const message = err instanceof Error ? err.message : t.app.genericError
       dispatch({ type: 'SET_ERROR', payload: message })
     }
-  }, [state.imageFile, state.params, state.seed])
+  }, [state.imageFile, state.params, state.seed, t])
 
   const handleCancel = useCallback(() => {
     abortRef.current?.abort()
@@ -186,9 +188,9 @@ export default function App() {
       track('share')
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return // 사용자가 닫음
-      showToast('공유하지 못했어요. 다운로드 후 직접 보내주세요.')
+      showToast(t.app.shareFailed)
     }
-  }, [shareFile, showToast])
+  }, [shareFile, showToast, t])
 
   const handleDownload = useCallback(() => {
     if (!state.gifResult) return
@@ -241,7 +243,7 @@ export default function App() {
             href="https://github.com/hanataba227/line-boil-studio"
             target="_blank"
             rel="noopener noreferrer"
-            title="소스 코드 (GitHub)"
+            title={t.header.githubTitle}
             className="text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
           >
             GitHub
@@ -250,10 +252,10 @@ export default function App() {
             href="https://forms.gle/KSacKqNWgkF7i1RVA"
             target="_blank"
             rel="noopener noreferrer"
-            title="건의사항 및 오류 제보"
+            title={t.header.feedbackTitle}
             className="text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
           >
-            건의함
+            {t.header.feedback}
           </a>
           <a
             href="#guide"
@@ -261,11 +263,19 @@ export default function App() {
               e.preventDefault()
               scrollToGuide()
             }}
-            title="파라미터 설명 · FAQ"
+            title={t.header.guideTitle}
             className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100"
             style={{ color: '#6C63FF' }}
           >
-            <span>사용법</span>
+            <span>{t.header.guide}</span>
+          </a>
+          <a
+            href={t.lang === 'en' ? '../' : './en/'}
+            hrefLang={t.lang === 'en' ? 'ko' : 'en'}
+            title={t.header.otherLangTitle}
+            className="text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
+          >
+            {t.header.otherLang}
           </a>
         </div>
       </header>
@@ -280,7 +290,7 @@ export default function App() {
           <span className="flex-1">{state.error}</span>
           <button
             onClick={() => dispatch({ type: 'SET_ERROR', payload: null })}
-            aria-label="오류 메시지 닫기"
+            aria-label={t.header.closeError}
             className="px-2 text-red-500 hover:text-red-700 cursor-pointer"
           >
             ✕

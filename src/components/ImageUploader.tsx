@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, DragEvent, ChangeEvent } from 'react'
 import { ImageFile } from '../types'
+import { useT } from '../i18n'
 
 interface Props {
   onUpload: (imageFile: ImageFile) => void
@@ -92,31 +93,32 @@ function parseDpiFromExif(file: File): Promise<number | null> {
   })
 }
 
-function readFileToDataUrl(file: File): Promise<string> {
+function readFileToDataUrl(file: File, errMsg: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = (e) => {
       if (e.target?.result && typeof e.target.result === 'string') {
         resolve(e.target.result)
       } else {
-        reject(new Error('파일을 읽을 수 없습니다.'))
+        reject(new Error(errMsg))
       }
     }
-    reader.onerror = () => reject(new Error('파일 읽기 오류'))
+    reader.onerror = () => reject(new Error(errMsg))
     reader.readAsDataURL(file)
   })
 }
 
-function getImageDimensions(dataUrl: string): Promise<{ width: number; height: number }> {
+function getImageDimensions(dataUrl: string, errMsg: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight })
-    img.onerror = () => reject(new Error('이미지를 로드할 수 없습니다.'))
+    img.onerror = () => reject(new Error(errMsg))
     img.src = dataUrl
   })
 }
 
 export default function ImageUploader({ onUpload, imageFile }: Props) {
+  const t = useT()
   const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -128,12 +130,12 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
 
       const format = ACCEPTED_TYPES[file.type]
       if (!format) {
-        setError('PNG, JPG, WebP 파일만 지원합니다.')
+        setError(t.uploader.unsupported)
         return
       }
 
       if (file.size > MAX_FILE_SIZE) {
-        setError('파일 크기가 20MB를 초과했습니다.')
+        setError(t.uploader.tooLarge)
         return
       }
 
@@ -141,11 +143,11 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
 
       try {
         const [dataUrl, dpi] = await Promise.all([
-          readFileToDataUrl(file),
+          readFileToDataUrl(file, t.uploader.readFailed),
           parseDpiFromExif(file),
         ])
 
-        const { width, height } = await getImageDimensions(dataUrl)
+        const { width, height } = await getImageDimensions(dataUrl, t.uploader.loadFailed)
 
         const baseName = file.name.replace(/\.[^/.]+$/, '') || 'pasted'
 
@@ -158,12 +160,12 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
           format,
         })
       } catch (err) {
-        setError(err instanceof Error ? err.message : '파일 처리 중 오류가 발생했습니다.')
+        setError(err instanceof Error ? err.message : t.uploader.processFailed)
       } finally {
         setIsLoading(false)
       }
     },
-    [onUpload],
+    [onUpload, t],
   )
 
   // 클립보드 붙여넣기 (Ctrl+V / Cmd+V)
@@ -216,13 +218,13 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
   }, [])
 
   return (
-    <section aria-label="이미지 업로드" className="flex flex-col h-full">
-      <h2 className="text-sm font-semibold text-gray-700 mb-2">원본 이미지</h2>
+    <section aria-label={t.uploader.region} className="flex flex-col h-full">
+      <h2 className="text-sm font-semibold text-gray-700 mb-2">{t.uploader.title}</h2>
 
       <div
         role="button"
         tabIndex={0}
-        aria-label="이미지 드래그앤드롭 영역 또는 클릭하여 파일 선택"
+        aria-label={t.uploader.dropzone}
         className={[
           'border-2 border-dashed rounded-xl text-center transition-colors duration-200 cursor-pointer flex flex-col items-center justify-center flex-1 min-h-48',
           isDragging
@@ -253,15 +255,15 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
           <div className="flex flex-col items-center gap-2 p-6">
             <div
               className="w-8 h-8 border-2 border-[#6C63FF] border-t-transparent rounded-full animate-spin"
-              aria-label="로딩 중"
+              aria-label={t.uploader.loading}
             />
-            <p className="text-sm text-gray-500">이미지 처리 중...</p>
+            <p className="text-sm text-gray-500">{t.uploader.processing}</p>
           </div>
         ) : imageFile ? (
           <div className="flex flex-col items-center gap-3 p-4 w-full">
             <img
               src={imageFile.dataUrl}
-              alt="업로드된 원본 이미지"
+              alt={t.uploader.uploadedAlt}
               className="max-w-full max-h-56 object-contain rounded-lg"
             />
             <div className="text-xs text-gray-500 space-y-0.5 text-center">
@@ -270,7 +272,7 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
                 {imageFile.width} × {imageFile.height} px · {imageFile.format}
                 {imageFile.dpi !== null ? ` · ${imageFile.dpi} DPI` : ''}
               </p>
-              <p className="text-[10px] text-gray-400">클릭하여 다른 이미지 선택</p>
+              <p className="text-[10px] text-gray-400">{t.uploader.clickToChange}</p>
             </div>
           </div>
         ) : (
@@ -291,9 +293,9 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
               <line x1="12" y1="3" x2="12" y2="15" />
             </svg>
             <p className="text-sm font-medium text-gray-700">
-              {isDragging ? '여기에 놓으세요' : '이미지를 드래그하거나 클릭하여 선택'}
+              {isDragging ? t.uploader.dropHere : t.uploader.dragOrClick}
             </p>
-            <p className="text-xs text-gray-400">PNG, JPG, WebP · 최대 20MB · Ctrl+V로 붙여넣기</p>
+            <p className="text-xs text-gray-400">{t.uploader.formats}</p>
           </div>
         )}
       </div>

@@ -3,6 +3,7 @@ import * as RadixSlider from '@radix-ui/react-slider'
 import { EffectParams, ProcessingParams, PresetName, SavedPreset } from '../types'
 import { sanitizePresets } from '../state/presets'
 import { PARAM_LIMITS, PRESETS } from '../constants/presets'
+import { useT, type Messages } from '../i18n'
 
 interface Props {
   params: ProcessingParams
@@ -24,13 +25,15 @@ interface MiniSliderConfig {
   format: (v: number) => string
 }
 
-const PARAM_SLIDERS: MiniSliderConfig[] = [
-  { key: 'frameCount', label: '프레임 수', ...PARAM_LIMITS.frameCount, format: (v) => `${v}` },
-  { key: 'fps', label: 'FPS', ...PARAM_LIMITS.fps, format: (v) => `${v}` },
-  { key: 'strength', label: '변형 강도', ...PARAM_LIMITS.strength, format: (v) => v.toFixed(1) },
-  { key: 'scale', label: 'Scale', ...PARAM_LIMITS.scale, format: (v) => `${v}` },
-  { key: 'blurRatio', label: '블러 강도', ...PARAM_LIMITS.blurRatio, format: (v) => v.toFixed(2) },
-]
+function paramSliders(t: Messages): MiniSliderConfig[] {
+  return [
+    { key: 'frameCount', label: t.params.frameCount, ...PARAM_LIMITS.frameCount, format: (v) => `${v}` },
+    { key: 'fps', label: t.params.fps, ...PARAM_LIMITS.fps, format: (v) => `${v}` },
+    { key: 'strength', label: t.params.strength, ...PARAM_LIMITS.strength, format: (v) => v.toFixed(1) },
+    { key: 'scale', label: t.params.scaleShort, ...PARAM_LIMITS.scale, format: (v) => `${v}` },
+    { key: 'blurRatio', label: t.params.blurRatio, ...PARAM_LIMITS.blurRatio, format: (v) => v.toFixed(2) },
+  ]
+}
 
 function loadCustomPresets(): SavedPreset[] {
   try {
@@ -71,6 +74,8 @@ const DEFAULT_DRAFT: DraftParams = {
 }
 
 export default function Sidebar({ params, activePreset, onPresetSelect, onParamsChange, onReset }: Props) {
+  const t = useT()
+  const PARAM_SLIDERS = paramSliders(t)
   const [customPresets, setCustomPresets] = useState<SavedPreset[]>([])
   const [isCreating, setIsCreating] = useState(false)
   const [newPresetName, setNewPresetName] = useState('')
@@ -173,7 +178,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
         const data = JSON.parse(await readText(file))
         const incoming = sanitizePresets(Array.isArray(data) ? data : data?.presets)
         if (incoming.length === 0) {
-          setIoMessage('가져올 프리셋이 없어요. 파일을 확인해주세요.')
+          setIoMessage(t.sidebar.importNone)
           return
         }
         // 같은 id는 새 id로 — 기존 프리셋을 덮어쓰지 않는다
@@ -184,12 +189,12 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
         ]
         setCustomPresets(merged)
         saveCustomPresets(merged)
-        setIoMessage(`프리셋 ${incoming.length}개를 가져왔어요.`)
+        setIoMessage(t.sidebar.imported(incoming.length))
       } catch {
-        setIoMessage('JSON 파일을 읽을 수 없어요.')
+        setIoMessage(t.sidebar.importInvalid)
       }
     },
-    [customPresets],
+    [customPresets, t],
   )
 
   const handleConfirmRename = useCallback(() => {
@@ -209,20 +214,21 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
   return (
     <div className="p-4 space-y-5">
       {/* 섹션 1: 프리셋 */}
-      <section aria-label="프리셋">
+      <section aria-label={t.sidebar.presets}>
         <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-          프리셋
+          {t.sidebar.presets}
         </h3>
 
         {/* 기본 프리셋 */}
         <div className="flex flex-col gap-2">
           {PRESETS.map((preset) => {
             const isActive = activePreset === preset.name
+            const label = t.presetLabels[preset.name as keyof Messages['presetLabels']] ?? preset.label
             return (
               <button
                 key={preset.name}
                 onClick={() => handlePresetClick(preset.name)}
-                aria-label={`${preset.label} 프리셋으로 전환`}
+                aria-label={t.sidebar.switchTo(label)}
                 aria-pressed={isActive}
                 className={[
                   'w-full py-2 px-3 rounded-lg text-xs font-medium text-left',
@@ -232,7 +238,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                     : 'bg-[#F5F5F5] text-gray-600 hover:bg-purple-100 hover:text-[#6C63FF]',
                 ].join(' ')}
               >
-                {preset.label}
+                {label}
               </button>
             )
           })}
@@ -242,7 +248,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
         {customPresets.length > 0 && (
           <div className="mt-3">
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
-              내 프리셋
+              {t.sidebar.myPresets}
             </p>
             <div className="flex flex-col gap-1.5">
               {customPresets.map((saved) => (
@@ -274,7 +280,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                   )}
                   <button
                     onClick={() => handleStartRename(saved)}
-                    aria-label={`${saved.name} 이름 변경`}
+                    aria-label={t.sidebar.rename(saved.name)}
                     className="p-1 rounded text-gray-400 hover:text-[#6C63FF] hover:bg-purple-50 transition-colors duration-200 cursor-pointer"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
@@ -283,7 +289,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                   </button>
                   <button
                     onClick={() => handleDeletePreset(saved.id)}
-                    aria-label={`${saved.name} 프리셋 삭제`}
+                    aria-label={t.sidebar.remove(saved.name)}
                     className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors duration-200 cursor-pointer"
                   >
                     <svg
@@ -308,18 +314,18 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
         <div className="mt-2 flex items-center gap-3 text-[11px]">
           {customPresets.length > 0 && (
             <button onClick={handleExport} className="text-gray-400 hover:text-[#6C63FF] cursor-pointer">
-              내보내기
+              {t.sidebar.export}
             </button>
           )}
           <button onClick={() => importRef.current?.click()} className="text-gray-400 hover:text-[#6C63FF] cursor-pointer">
-            가져오기
+            {t.sidebar.import}
           </button>
           <input
             ref={importRef}
             type="file"
             accept="application/json,.json"
             className="hidden"
-            aria-label="프리셋 파일 가져오기"
+            aria-label={t.sidebar.importLabel}
             onChange={(e) => {
               const f = e.target.files?.[0]
               if (f) handleImportFile(f)
@@ -331,9 +337,9 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
       </section>
 
       {/* 섹션 2: 프리셋 만들기 */}
-      <section aria-label="프리셋 만들기">
+      <section aria-label={t.sidebar.create}>
         <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-          프리셋 만들기
+          {t.sidebar.create}
         </h3>
 
         {!isCreating ? (
@@ -341,19 +347,19 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
             onClick={handleStartCreate}
             className="w-full py-2 px-3 rounded-lg text-xs font-medium text-center cursor-pointer transition-colors duration-200 border-2 border-dashed border-gray-300 text-gray-500 hover:border-[#6C63FF] hover:text-[#6C63FF]"
           >
-            + 새 프리셋 만들기
+            {t.sidebar.createNew}
           </button>
         ) : (
           <div className="bg-[#F5F5F5] rounded-lg p-3 space-y-3">
             {/* 이름 입력 */}
             <div>
               <label htmlFor="preset-name" className="sr-only">
-                프리셋 이름
+                {t.sidebar.name}
               </label>
               <input
                 id="preset-name"
                 type="text"
-                placeholder="프리셋 이름 입력"
+                placeholder={t.sidebar.namePlaceholder}
                 value={newPresetName}
                 onChange={(e) => setNewPresetName(e.target.value)}
                 onKeyDown={(e) => {
@@ -418,13 +424,13 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                     : 'bg-gray-200 text-gray-400 cursor-not-allowed',
                 ].join(' ')}
               >
-                저장
+                {t.common.save}
               </button>
               <button
                 onClick={handleCancelCreate}
                 className="flex-1 py-1.5 rounded-md text-xs font-medium text-gray-500 bg-white border border-gray-300 hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
               >
-                취소
+                {t.common.cancel}
               </button>
             </div>
           </div>
@@ -432,22 +438,22 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
       </section>
 
       {/* 섹션 3: 현재 설정 */}
-      <section aria-label="현재 설정">
+      <section aria-label={t.sidebar.current}>
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">현재 설정</h3>
+          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t.sidebar.current}</h3>
           {onReset && (
             <button
               onClick={onReset}
               className="text-[11px] text-gray-400 hover:text-[#6C63FF] cursor-pointer"
-              title="모든 설정을 기본값으로 되돌리기"
+              title={t.sidebar.resetTitle}
             >
-              초기화
+              {t.sidebar.reset}
             </button>
           )}
         </div>
         <div className="bg-[#F5F5F5] rounded-lg p-3 space-y-1.5">
           <div className="flex items-center justify-between pb-1.5 border-b border-gray-200">
-            <span className="text-xs text-gray-500">활성 프리셋</span>
+            <span className="text-xs text-gray-500">{t.sidebar.activePreset}</span>
             <span
               className={[
                 'text-xs font-semibold px-2 py-0.5 rounded-full',
@@ -468,23 +474,23 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
             </div>
           ))}
           <div className="flex items-center justify-between">
-            <span className="text-xs text-gray-500">포맷</span>
+            <span className="text-xs text-gray-500">{t.sidebar.format}</span>
             <span className="text-xs font-medium text-gray-800">
               {params.outputFormat}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-xs text-gray-500">출력 크기</span>
+            <span className="text-xs text-gray-500">{t.sidebar.size}</span>
             <span className="text-xs font-medium text-gray-800">
               {params.outputScale === 'print300'
-                ? '300 DPI 환산'
+                ? t.sidebar.sizePrint
                 : `${Math.round(params.outputScale * 100)}%`}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-xs text-gray-500">배경</span>
+            <span className="text-xs text-gray-500">{t.sidebar.background}</span>
             <span className="text-xs font-medium text-gray-800">
-              {params.background === 'transparent' ? '투명' : '흰색'}
+              {params.background === 'transparent' ? t.common.transparent : t.common.white}
             </span>
           </div>
         </div>

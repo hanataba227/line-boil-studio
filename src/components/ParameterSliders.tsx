@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import * as RadixSlider from '@radix-ui/react-slider'
 import { BoilStyle, EffectParams, ProcessingParams } from '../types'
 import { LINE_SENSITIVITY_LIMITS, PARAM_LIMITS } from '../constants/presets'
+import { useT, type Messages } from '../i18n'
 
 interface Props {
   params: ProcessingParams
@@ -21,27 +22,34 @@ interface SliderConfig {
   format: (v: number) => string
 }
 
-const LABELS: Record<keyof EffectParams, [string, (v: number) => string]> = {
-  frameCount: ['프레임 수', (v) => `${v}`],
-  fps: ['FPS', (v) => `${v}`],
-  strength: ['변형 강도', (v) => v.toFixed(1)],
-  scale: ['변형 규모 (Scale)', (v) => `${v}`],
-  blurRatio: ['블러 강도', (v) => v.toFixed(2)],
+const FORMATTERS: Record<keyof EffectParams, (v: number) => string> = {
+  frameCount: (v) => `${v}`,
+  fps: (v) => `${v}`,
+  strength: (v) => v.toFixed(1),
+  scale: (v) => `${v}`,
+  blurRatio: (v) => v.toFixed(2),
 }
 
-const SLIDERS: SliderConfig[] = (Object.keys(LABELS) as (keyof EffectParams)[]).map((key) => ({
-  key,
-  label: LABELS[key][0],
-  format: LABELS[key][1],
-  ...PARAM_LIMITS[key],
-}))
+function sliders(t: Messages): SliderConfig[] {
+  return (Object.keys(FORMATTERS) as (keyof EffectParams)[]).map((key) => ({
+    key,
+    label: t.params[key],
+    format: FORMATTERS[key],
+    ...PARAM_LIMITS[key],
+  }))
+}
 
-const STYLES: { value: BoilStyle; label: string; hint: string }[] = [
-  { value: 'jitter', label: '끊어지게', hint: '손그림처럼 툭툭' },
-  { value: 'smooth', label: '부드럽게', hint: '물결처럼 흐르듯' },
-]
+function styles(t: Messages): { value: BoilStyle; label: string; hint: string }[] {
+  return [
+    { value: 'jitter', label: t.params.jitter, hint: t.params.jitterHint },
+    { value: 'smooth', label: t.params.smooth, hint: t.params.smoothHint },
+  ]
+}
 
 export default function ParameterSliders({ params, onChange, onReroll, onCopyLink }: Props) {
+  const t = useT()
+  const SLIDERS = sliders(t)
+  const STYLES = styles(t)
   const handleChange = useCallback(
     (key: keyof ProcessingParams, value: number) => {
       onChange({ [key]: value })
@@ -50,28 +58,28 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
   )
 
   return (
-    <section aria-label="파라미터 슬라이더">
+    <section aria-label={t.params.region}>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold text-gray-700">파라미터</h2>
+        <h2 className="text-sm font-semibold text-gray-700">{t.params.title}</h2>
         <div className="flex gap-1.5">
         {onCopyLink && (
           <button
             type="button"
             onClick={onCopyLink}
-            title="현재 설정과 떨림 패턴을 담은 링크 복사"
+            title={t.params.copyLinkTitle}
             className="text-xs font-medium px-2.5 py-1 rounded-md border border-gray-200 text-gray-600 hover:border-[#6C63FF] hover:text-[#6C63FF] transition-colors duration-200 cursor-pointer"
           >
-            🔗 설정 링크 복사
+            {t.params.copyLink}
           </button>
         )}
         {onReroll && (
           <button
             type="button"
             onClick={onReroll}
-            title="같은 설정으로 떨림 패턴만 새로 뽑기"
+            title={t.params.rerollTitle}
             className="text-xs font-medium px-2.5 py-1 rounded-md border border-gray-200 text-gray-600 hover:border-[#6C63FF] hover:text-[#6C63FF] transition-colors duration-200 cursor-pointer"
           >
-            🎲 다시 섞기
+            {t.params.reroll}
           </button>
         )}
         </div>
@@ -92,7 +100,7 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
                 <span
                   className="text-xs font-semibold text-[#6C63FF] min-w-[3rem] text-right"
                   aria-live="polite"
-                  aria-label={`${slider.label} 현재 값: ${slider.format(value)}`}
+                  aria-label={t.params.currentValue(slider.label, slider.format(value))}
                 >
                   {slider.format(value)}
                 </span>
@@ -133,8 +141,8 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
       {/* 효과 옵션: 떨림 방식 / 선만 떨기 */}
       <div className="mt-5 pt-4 border-t border-gray-100 space-y-4">
         <div>
-          <p className="text-xs font-medium text-gray-600 mb-1.5">떨림 방식</p>
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="떨림 방식">
+          <p className="text-xs font-medium text-gray-600 mb-1.5">{t.params.style}</p>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t.params.style}>
             {STYLES.map((st) => {
               const active = params.style === st.value
               return (
@@ -158,7 +166,7 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
             })}
           </div>
           {params.style === 'smooth' && params.frameCount < 6 && (
-            <p className="text-[10px] text-amber-600 mt-1">부드럽게는 프레임 수 6 이상에서 자연스러워요.</p>
+            <p className="text-[10px] text-amber-600 mt-1">{t.params.smoothWarn}</p>
           )}
         </div>
 
@@ -170,14 +178,14 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
               onChange={(e) => onChange({ lineOnly: e.target.checked })}
               className="accent-[#6C63FF] cursor-pointer w-4 h-4"
             />
-            <span className="text-xs font-medium text-gray-700">선만 떨기</span>
-            <span className="text-[10px] text-gray-400">어두운 선 주변만 움직이고 배경·면은 고정</span>
+            <span className="text-xs font-medium text-gray-700">{t.params.lineOnly}</span>
+            <span className="text-[10px] text-gray-400">{t.params.lineOnlyHint}</span>
           </label>
           {params.lineOnly && (
             <div className="mt-2 pl-6">
               <div className="flex items-center justify-between mb-1">
                 <label htmlFor="line-sensitivity" className="text-[11px] text-gray-500">
-                  선 인식 민감도
+                  {t.params.lineSensitivity}
                 </label>
                 <span className="text-[11px] font-semibold text-[#6C63FF]">
                   {Math.round(params.lineSensitivity * 100)}%
@@ -193,7 +201,7 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
                 onChange={(e) => onChange({ lineSensitivity: Number(e.target.value) })}
                 className="w-full accent-[#6C63FF] cursor-pointer"
               />
-              <p className="text-[10px] text-gray-400">높일수록 연한 선까지 같이 움직여요</p>
+              <p className="text-[10px] text-gray-400">{t.params.lineSensitivityHint}</p>
             </div>
           )}
         </div>

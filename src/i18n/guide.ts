@@ -1,0 +1,151 @@
+/** 하단 사용법·FAQ 섹션 문구 (분량이 많아 메인 사전과 분리) */
+export interface GuideContent {
+  region: string
+  intro: string
+  introText: string
+  inputLabel: string
+  inputAlt: string
+  outputLabel: string
+  outputAlt: string
+  paramsTitle: string
+  paramsHead: [string, string, string, string, string]
+  /** [이름, 범위, 설명, 낮을 때, 높을 때] */
+  paramsRows: [string, string, string, string, string][]
+  presetsTitle: string
+  presetsHead: [string, string, string, string, string, string]
+  presetTip: string
+  tipsTitle: string
+  /** [굵은 제목, 설명] */
+  tips: [string, string][]
+  faqTitle: string
+  faq: [string, string][]
+  githubDesc: string
+  feedback: string
+  feedbackDesc: string
+}
+
+export const guideKo: GuideContent = {
+  region: '사용법',
+  intro: '소개',
+  introText:
+    '이미지 한 장을 업로드하면 Line Boil(선 떨림) 효과를 적용한 GIF를 자동으로 생성해 주는 웹 도구입니다.',
+  inputLabel: '입력 이미지',
+  inputAlt: 'Line Boil 효과 적용 전 원본 이미지',
+  outputLabel: '출력 GIF',
+  outputAlt: 'Line Boil 효과가 적용된 출력 GIF',
+  paramsTitle: '파라미터 설명',
+  paramsHead: ['파라미터', '범위', '설명', '낮을 때', '높을 때'],
+  paramsRows: [
+    ['프레임 수', '2–12', 'GIF를 구성하는 정지 프레임의 수', '변화가 적고 파일이 가벼움', '움직임이 풍부하고 파일이 커짐'],
+    ['FPS', '1–24', '초당 표시되는 프레임 수 (재생 속도)', '느리고 끊기는 느낌', '빠르고 부드러운 떨림'],
+    ['변형 강도', '0.1–5.0', '픽셀이 최대 몇 px 이동하는지 결정', '미세한 떨림, 원본과 유사', '크게 흔들리는 왜곡 효과'],
+    ['변형 규모 (Scale)', '4–64', '변위 노이즈의 공간적 크기', '자글자글한 세밀한 노이즈', '넓고 부드러운 덩어리 변형'],
+    ['블러 강도 (Blur)', '0.01–0.20', '변위 노이즈에 적용하는 가우시안 블러 비율', '경계가 날카롭고 거친 변형', '변형 경계가 매끄럽게 이어짐'],
+  ],
+  presetsTitle: '프리셋 기본값',
+  presetsHead: ['프리셋', '프레임 수', 'FPS', '변형 강도', '변형 규모', '블러 강도'],
+  presetTip: '선화/스케치에는 Subtle, 채색 일러스트에는 Soft, 강조 효과에는 Bold를 시작점으로 삼아보세요.',
+  tipsTitle: '출력 설정 & 팁',
+  tips: [
+    ['실시간 미리보기', '이미지를 올리거나 값을 바꾸면 축소 해상도로 바로 재생돼요. 최종 결과와 같은 모양이에요.'],
+    ['🎲 다시 섞기', '설정은 그대로 두고 떨림 패턴만 새로 뽑아요. 마음에 드는 패턴이 나올 때까지 눌러보세요.'],
+    ['GIF / APNG', 'GIF는 어디서나 재생되지만 256색이에요. APNG는 풀컬러에 부드러운 투명을 지원하지만 용량이 커요.'],
+    ['배경', '투명을 고르면 PNG의 투명 영역을 유지해요. 깔끔한 투명 가장자리가 필요하면 APNG를 쓰세요.'],
+    ['출력 크기', '원본·75%·50%·25% 중 고를 수 있어요. 크기를 줄이면 생성이 빨라지고 파일이 가벼워져요. EXIF DPI 정보가 있는 사진은 300 DPI 환산도 가능해요.'],
+    ['단축키', 'Space 재생/정지 · R 다시 섞기 · Ctrl(⌘)+Enter 생성 · Esc 생성 취소. 미리보기를 누르고 있으면 원본과 비교돼요.'],
+    ['붙여넣기', '캡처한 이미지를 Ctrl+V(⌘+V)로 바로 붙여넣을 수 있어요.'],
+  ],
+  faqTitle: '자주 묻는 질문',
+  faq: [
+    [
+      'Line Boil(라인 보일)이 뭔가요?',
+      '손그림 애니메이션에서 같은 그림을 여러 번 다시 그려 선이 미세하게 일렁이는 효과예요. 이 도구는 이미지 한 장을 살짝씩 다르게 비틀어 그 느낌을 만들어요.',
+    ],
+    [
+      '이미지가 서버로 전송되나요?',
+      '아니요. 모든 처리는 브라우저 안에서 이루어지고, 이미지는 어디에도 업로드되지 않아요. 로그인도 필요 없어요.',
+    ],
+    [
+      'GIF와 APNG 중 무엇을 골라야 하나요?',
+      '카카오톡·메신저·대부분의 사이트에 올릴 거라면 GIF가 무난해요. 색이 많은 그림이나 깔끔한 투명 배경이 필요하면 APNG가 더 예뻐요(용량은 더 커요).',
+    ],
+    [
+      '배경까지 같이 일렁여서 지저분해요.',
+      '"선만 떨기"를 켜면 어두운 선 주변만 움직이고 배경과 채색 면은 그대로 둬요. 민감도로 선으로 볼 범위를 조절하세요.',
+    ],
+    [
+      '파일 용량을 줄이고 싶어요.',
+      '출력 크기를 50% 이하로 줄이거나 프레임 수를 줄여보세요. APNG는 "용량 줄이기(256색)"를 켜면 보통 몇 배 작아져요.',
+    ],
+    [
+      '마음에 드는 설정을 다른 사람과 공유할 수 있나요?',
+      '"설정 링크 복사"를 누르면 현재 설정과 떨림 패턴이 담긴 주소가 복사돼요. 그 주소로 열면 같은 설정이 그대로 적용돼요.',
+    ],
+  ],
+  githubDesc: '소스 코드 및 프로젝트',
+  feedback: '건의함',
+  feedbackDesc: '건의사항 및 오류 제보',
+}
+
+export const guideEn: GuideContent = {
+  region: 'How to use',
+  intro: 'About',
+  introText:
+    'Upload a single image and this web tool turns it into an animated GIF with a hand-drawn Line Boil (wiggly line) effect.',
+  inputLabel: 'Input image',
+  inputAlt: 'Original image before the Line Boil effect',
+  outputLabel: 'Output GIF',
+  outputAlt: 'Output GIF with the Line Boil effect applied',
+  paramsTitle: 'Parameters',
+  paramsHead: ['Parameter', 'Range', 'What it does', 'Low', 'High'],
+  paramsRows: [
+    ['Frames', '2–12', 'Number of still frames in the loop', 'Less variation, smaller file', 'Richer motion, larger file'],
+    ['FPS', '1–24', 'Frames shown per second (playback speed)', 'Slow, choppy', 'Fast, fluid wobble'],
+    ['Strength', '0.1–5.0', 'Maximum distance (px) a pixel can move', 'Subtle, close to the original', 'Strong, distorted wobble'],
+    ['Scale', '4–64', 'Spatial size of the displacement noise', 'Fine, crinkly noise', 'Broad, blobby distortion'],
+    ['Blur', '0.01–0.20', 'Gaussian blur ratio applied to the noise', 'Sharp, rough distortion', 'Smoothly blended distortion'],
+  ],
+  presetsTitle: 'Preset values',
+  presetsHead: ['Preset', 'Frames', 'FPS', 'Strength', 'Scale', 'Blur'],
+  presetTip: 'Start with Subtle for line art and sketches, Soft for colored illustrations, and Bold for an emphatic effect.',
+  tipsTitle: 'Output & tips',
+  tips: [
+    ['Live preview', 'Upload an image or change a value and a downscaled preview plays instantly. It looks the same as the final result.'],
+    ['🎲 Reroll', 'Keeps your settings and draws a new wobble pattern. Press it until you like what you see.'],
+    ['GIF / APNG', 'GIF plays everywhere but is limited to 256 colors. APNG is full color with smooth transparency, but larger.'],
+    ['Background', 'Transparent keeps the transparent areas of a PNG. Use APNG for clean transparent edges.'],
+    ['Output size', 'Choose original, 75%, 50% or 25%. Smaller sizes render faster and produce lighter files. Photos with EXIF DPI can be sized for 300 DPI.'],
+    ['Shortcuts', 'Space play/pause · R reroll · Ctrl(⌘)+Enter generate · Esc cancel. Press and hold the preview to compare with the original.'],
+    ['Paste', 'Paste a screenshot directly with Ctrl+V (⌘+V).'],
+  ],
+  faqTitle: 'FAQ',
+  faq: [
+    [
+      'What is Line Boil?',
+      'In hand-drawn animation, the same drawing is traced several times so the lines shimmer slightly. This tool recreates that look by warping one image a little differently on every frame.',
+    ],
+    [
+      'Is my image uploaded to a server?',
+      'No. Everything runs inside your browser and your image is never uploaded anywhere. No sign-in required.',
+    ],
+    [
+      'Should I choose GIF or APNG?',
+      'GIF is the safe choice for messengers and most websites. For colorful art or clean transparent backgrounds, APNG looks better (but is larger).',
+    ],
+    [
+      'The background wobbles too and looks messy.',
+      'Turn on "Lines only" to move only the areas around dark lines while backgrounds and filled areas stay still. Use the sensitivity slider to control what counts as a line.',
+    ],
+    [
+      'How can I make the file smaller?',
+      'Reduce the output size to 50% or less, or use fewer frames. For APNG, "Smaller file (256 colors)" usually shrinks it several times.',
+    ],
+    [
+      'Can I share my settings with someone?',
+      '"Copy settings link" copies a URL containing your current settings and wobble pattern. Opening it applies the exact same settings.',
+    ],
+  ],
+  githubDesc: 'Source code and project',
+  feedback: 'Feedback',
+  feedbackDesc: 'Suggestions and bug reports',
+}
