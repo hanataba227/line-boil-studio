@@ -262,7 +262,7 @@ export default function App() {
             e.preventDefault()
             window.scrollTo({ top: 0, behavior: 'smooth' })
           }}
-          className="flex items-center gap-3 hover:opacity-80 transition-opacity"
+          className="flex items-center gap-2 sm:gap-3 shrink-0 hover:opacity-80 transition-opacity"
         >
           <div
             className="w-8 h-8 rounded-lg flex items-center justify-center"
@@ -285,18 +285,18 @@ export default function App() {
               <path d="M5 20 C 8 18, 16 24, 19 22" />
             </svg>
           </div>
-          <h1 className="text-lg font-bold tracking-tight" style={{ color: '#1A1A1A' }}>
+          <h1 className="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap" style={{ color: '#1A1A1A' }}>
             Line Boil Studio
           </h1>
         </a>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
           <a
             href="https://github.com/hanataba227/line-boil-studio"
             target="_blank"
             rel="noopener noreferrer"
             title={t.header.githubTitle}
-            className="text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
+            className="hidden sm:inline-block whitespace-nowrap text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
           >
             GitHub
           </a>
@@ -305,7 +305,7 @@ export default function App() {
             target="_blank"
             rel="noopener noreferrer"
             title={t.header.feedbackTitle}
-            className="text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
+            className="whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
           >
             {t.header.feedback}
           </a>
@@ -316,7 +316,7 @@ export default function App() {
               scrollToGuide()
             }}
             title={t.header.guideTitle}
-            className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100"
+            className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100"
             style={{ color: '#6C63FF' }}
           >
             <span>{t.header.guide}</span>
@@ -325,7 +325,7 @@ export default function App() {
             href={t.lang === 'en' ? '../' : './en/'}
             hrefLang={t.lang === 'en' ? 'ko' : 'en'}
             title={t.header.otherLangTitle}
-            className="text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
+            className="whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
           >
             {t.header.otherLang}
           </a>
