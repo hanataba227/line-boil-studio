@@ -1,0 +1,17 @@
+{
+  "name": "Line Boil Studio — 위글위글 선 떨림 GIF 만들기",
+  "short_name": "Line Boil",
+  "description": "이미지 한 장으로 Line Boil(선 떨림) 효과 GIF·APNG·MP4를 만드는 무료 웹 도구. 모든 처리는 브라우저에서 이루어집니다.",
+  "lang": "ko",
+  "id": "/line-boil-studio/",
+  "start_url": "/line-boil-studio/",
+  "scope": "/line-boil-studio/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#6C63FF",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
