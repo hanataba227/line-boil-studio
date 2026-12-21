@@ -3,6 +3,7 @@ import { ImageFile, ProcessingParams, PresetName } from './types'
 import { exportAnimation } from './engine/encoder'
 import { isAbortError } from './engine/frame-client'
 import { MP4_UNSUPPORTED, supportsMp4 } from './engine/mp4-dims'
+import { downloadBlob } from './utils/download'
 import { initState, reducer } from './state/reducer'
 import { initialSettings, saveSettings, shareUrl } from './state/persist'
 import { randomSeed } from './engine/rng'
@@ -146,6 +147,48 @@ export default function App() {
       dispatch({ type: 'SET_ERROR', payload: message })
     }
   }, [state.imageFile, state.params, state.seed, t])
+
+  // C8: 여러 장 → ZIP. 결과 미리보기는 건드리지 않고 바로 저장
+  const [batchStatus, setBatchStatus] = useState<string | null>(null)
+  const handleBatch = useCallback(
+    async (files: File[]) => {
+      abortRef.current?.abort()
+      const ctrl = new AbortController()
+      abortRef.current = ctrl
+      dispatch({ type: 'START' })
+      let lastPct = -1
+      try {
+        const { exportBatch } = await import('./engine/batch')
+        const res = await exportBatch(files, state.params, state.seed, t.uploader, {
+          signal: ctrl.signal,
+          onFile: (i, n) => setBatchStatus(t.output.batchProgress(i, n)),
+          onProgress: (p) => {
+            const pct = Math.round(p * 100)
+            if (pct !== lastPct) {
+              lastPct = pct
+              dispatch({ type: 'PROGRESS', payload: p })
+            }
+          },
+        })
+        dispatch({ type: 'STOP' })
+        if (res.done === 0) {
+          dispatch({ type: 'SET_ERROR', payload: t.app.batchNone })
+          return
+        }
+        downloadBlob(res.blob, res.filename)
+        showToast(t.app.batchDone(res.done, res.failed))
+        track('batch')
+      } catch (err) {
+        if (isAbortError(err)) return
+        dispatch({ type: 'STOP' })
+        const raw = err instanceof Error ? err.message : t.app.genericError
+        dispatch({ type: 'SET_ERROR', payload: raw === MP4_UNSUPPORTED ? t.app.mp4Unsupported : raw })
+      } finally {
+        setBatchStatus(null)
+      }
+    },
+    [state.params, state.seed, showToast, t],
+  )
 
   const handleCancel = useCallback(() => {
     abortRef.current?.abort()
@@ -356,6 +399,8 @@ export default function App() {
                 onParamsChange={handleParamsChange}
                 onDownload={handleDownload}
                 onShare={shareFile ? handleShare : undefined}
+                onBatch={handleBatch}
+                batchStatus={batchStatus}
               />
             </div>
           </div>

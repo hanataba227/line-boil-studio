@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import type {
   Background,
   GIFResult,
@@ -11,6 +12,7 @@ import { formatBytes } from '../utils/format'
 import { PADDING_LIMITS } from '../constants/presets'
 import { useT, type Messages } from '../i18n'
 import { supportsMp4 } from '../engine/mp4-dims'
+import { BATCH_MAX_FILES } from '../engine/batch-limits'
 
 interface Props {
   params: ProcessingParams
@@ -24,6 +26,10 @@ interface Props {
   onDownload: () => void
   /** 기기 공유 시트(Web Share)로 보내기 — 지원하지 않으면 undefined */
   onShare?: () => void
+  /** C8: 여러 장을 현재 설정으로 만들어 ZIP 저장 */
+  onBatch?: (files: File[]) => void
+  /** 일괄 처리 중 "i / n장" 표시 */
+  batchStatus?: string | null
 }
 
 function formats(t: Messages): { value: OutputFormat; label: string; hint: string }[] {
@@ -91,7 +97,10 @@ export default function OutputControls({
   onParamsChange,
   onDownload,
   onShare,
+  onBatch,
+  batchStatus,
 }: Props) {
+  const batchRef = useRef<HTMLInputElement>(null)
   const t = useT()
   const FORMATS = formats(t)
   const SCALES = scales(t)
@@ -242,6 +251,7 @@ export default function OutputControls({
               >
                 {t.common.cancel}
               </button>
+              {batchStatus && <p className="text-[11px] text-gray-500 text-center" role="status">{batchStatus}</p>}
             </>
           ) : (
             <button
@@ -274,6 +284,31 @@ export default function OutputControls({
             >
               {t.output.share}
             </button>
+          )}
+          {onBatch && !isProcessing && (
+            <>
+              <button
+                type="button"
+                onClick={() => batchRef.current?.click()}
+                title={t.output.batchTitle(BATCH_MAX_FILES)}
+                className="text-[11px] text-gray-500 hover:text-[#6C63FF] cursor-pointer self-center"
+              >
+                {t.output.batch}
+              </button>
+              <input
+                ref={batchRef}
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                aria-label={t.output.batch}
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? [])
+                  e.target.value = ''
+                  if (files.length) onBatch(files)
+                }}
+              />
+            </>
           )}
         </div>
       </div>

@@ -53,6 +53,24 @@ function renderOutputControls(
 }
 
 describe('OutputControls', () => {
+  it('여러 장 선택 시 onBatch로 파일을 넘기고, 처리 중에는 진행 상태를 보여준다 (C8)', () => {
+    const onBatch = vi.fn()
+    const { rerender } = render(
+      <OutputControls params={defaultParams} imageFile={null} gifResult={null} isProcessing={false} progress={null}
+        onGenerate={vi.fn()} onCancel={vi.fn()} onParamsChange={vi.fn()} onDownload={vi.fn()} onBatch={onBatch} />,
+    )
+    const input = screen.getByLabelText('여러 장 한꺼번에 (ZIP)', { selector: 'input' })
+    const files = [new File(['a'], 'a.png', { type: 'image/png' }), new File(['b'], 'b.png', { type: 'image/png' })]
+    fireEvent.change(input, { target: { files } })
+    expect(onBatch).toHaveBeenCalledWith(files)
+    rerender(
+      <OutputControls params={defaultParams} imageFile={null} gifResult={null} isProcessing progress={0.3}
+        onGenerate={vi.fn()} onCancel={vi.fn()} onParamsChange={vi.fn()} onDownload={vi.fn()} onBatch={onBatch} batchStatus="1 / 2장 처리 중" />,
+    )
+    expect(screen.getByText('1 / 2장 처리 중')).toBeInTheDocument()
+    expect(screen.queryByText('여러 장 한꺼번에 (ZIP)')).not.toBeInTheDocument()
+  })
+
   it('section에 "출력 설정" aria-label이 있다', () => {
     renderOutputControls()
     expect(screen.getByRole('region', { name: '출력 설정' })).toBeInTheDocument()

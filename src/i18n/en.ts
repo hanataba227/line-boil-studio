@@ -26,7 +26,9 @@ export const en: Messages = {
     genericError: 'Something went wrong while generating.',
     shareFailed: "Couldn't share. Please download and send it manually.",
     mp4Unsupported: 'This browser (or resolution) cannot create MP4. Try a smaller output size or use GIF.',
-    batchDone: (n: number) => `Saved ${n} images as a ZIP.`,
+    batchDone: (n: number, failed: number) =>
+      failed ? `Saved ${n} images as a ZIP. ${failed} could not be processed.` : `Saved ${n} images as a ZIP.`,
+    batchNone: 'No images could be processed. Check that they are PNG, JPG or WebP (up to 20MB).',
   },
   uploader: {
     region: 'Image upload',
@@ -120,7 +122,7 @@ export const en: Messages = {
     downloadLabel: (name: string) => `Download: ${name}`,
     share: 'Share',
     batch: 'Batch (ZIP)',
-    batchTitle: 'Process several images with the current settings and save as ZIP',
+    batchTitle: (max: number) => `Process several images with the current settings and save as ZIP (up to ${max})`,
     batchProgress: (i: number, n: number) => `Processing ${i} / ${n}`,
   },
   sidebar: {

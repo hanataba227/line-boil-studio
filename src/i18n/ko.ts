@@ -25,7 +25,9 @@ export const ko = {
     genericError: '생성 중 오류가 발생했습니다.',
     shareFailed: '공유하지 못했어요. 다운로드 후 직접 보내주세요.',
     mp4Unsupported: '이 브라우저(또는 해상도)에서는 MP4를 만들 수 없어요. 출력 크기를 줄이거나 GIF를 써주세요.',
-    batchDone: (n: number) => `${n}장을 ZIP으로 저장했어요.`,
+    batchDone: (n: number, failed: number) =>
+      failed ? `${n}장을 ZIP으로 저장했어요. ${failed}장은 만들지 못했어요.` : `${n}장을 ZIP으로 저장했어요.`,
+    batchNone: '만들 수 있는 이미지가 없었어요. PNG·JPG·WebP(20MB 이하)인지 확인해주세요.',
   },
   uploader: {
     region: '이미지 업로드',
@@ -119,7 +121,7 @@ export const ko = {
     downloadLabel: (name: string) => `다운로드: ${name}`,
     share: '공유하기',
     batch: '여러 장 한꺼번에 (ZIP)',
-    batchTitle: '여러 이미지를 현재 설정으로 만들어 ZIP으로 저장',
+    batchTitle: (max: number) => `여러 이미지를 현재 설정으로 만들어 ZIP으로 저장 (최대 ${max}장)`,
     batchProgress: (i: number, n: number) => `${i} / ${n}장 처리 중`,
   },
   sidebar: {
