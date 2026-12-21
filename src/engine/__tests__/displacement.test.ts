@@ -1,82 +1,53 @@
 import { describe, it, expect } from 'vitest'
-import { generateDisplacementMap } from '../displacement'
+import { blendCircular, generateNoiseField, noiseGridSize } from '../displacement'
+import { mulberry32 } from '../rng'
 
-describe('generateDisplacementMap', () => {
-  it('width × height 크기의 dx, dy Float32Array를 반환한다', () => {
-    const width = 10
-    const height = 8
-    const { dx, dy } = generateDisplacementMap(width, height, 8, 2.0)
-
-    expect(dx).toBeInstanceOf(Float32Array)
-    expect(dy).toBeInstanceOf(Float32Array)
-    expect(dx).toHaveLength(width * height)
-    expect(dy).toHaveLength(width * height)
+describe('noiseGridSize', () => {
+  it('원본 크기 / scale 을 올림한다', () => {
+    expect(noiseGridSize(100, 50, 32)).toEqual({ w: 4, h: 2 })
   })
-
-  it('dx, dy 값이 [-strength, +strength] 범위 안에 있다', () => {
-    const strength = 3.0
-    const { dx, dy } = generateDisplacementMap(20, 20, 8, strength)
-
-    for (let i = 0; i < dx.length; i++) {
-      expect(dx[i]).toBeGreaterThanOrEqual(-strength)
-      expect(dx[i]).toBeLessThanOrEqual(strength)
-    }
-    for (let i = 0; i < dy.length; i++) {
-      expect(dy[i]).toBeGreaterThanOrEqual(-strength)
-      expect(dy[i]).toBeLessThanOrEqual(strength)
-    }
+  it('최소 1칸', () => {
+    expect(noiseGridSize(3, 3, 64)).toEqual({ w: 1, h: 1 })
   })
-
-  it('다른 호출에서 다른 노이즈를 생성한다 (랜덤성 확인)', () => {
-    const map1 = generateDisplacementMap(16, 16, 8, 2.0)
-    const map2 = generateDisplacementMap(16, 16, 8, 2.0)
-
-    // 두 배열이 완전히 동일할 가능성은 거의 없다
-    let allSame = true
-    for (let i = 0; i < map1.dx.length; i++) {
-      if (map1.dx[i] !== map2.dx[i]) {
-        allSame = false
-        break
-      }
-    }
-    expect(allSame).toBe(false)
+  it('0 이하 입력은 오류', () => {
+    expect(() => noiseGridSize(0, 10, 8)).toThrow()
+    expect(() => noiseGridSize(10, 10, 0)).toThrow()
   })
+})
 
-  it('scale이 매우 작을 때도 정상 동작한다 (scale=4)', () => {
-    const width = 32
-    const height = 32
-    const { dx, dy } = generateDisplacementMap(width, height, 4, 1.5)
-
-    expect(dx).toHaveLength(width * height)
-    expect(dy).toHaveLength(width * height)
-
-    // 모든 값이 유한한 숫자여야 한다
-    for (let i = 0; i < dx.length; i++) {
-      expect(Number.isFinite(dx[i])).toBe(true)
-      expect(Number.isFinite(dy[i])).toBe(true)
+describe('generateNoiseField', () => {
+  it('격자 크기만큼 [0,1] 값을 만든다', () => {
+    const f = generateNoiseField(6, 5, 0.1, mulberry32(1))
+    expect(f.dx).toHaveLength(30)
+    expect(f.dy).toHaveLength(30)
+    for (const v of [...f.dx, ...f.dy]) {
+      expect(v).toBeGreaterThanOrEqual(0)
+      expect(v).toBeLessThanOrEqual(1)
     }
   })
+  it('같은 시드 → 같은 필드', () => {
+    const a = generateNoiseField(8, 8, 0.1, mulberry32(5))
+    const b = generateNoiseField(8, 8, 0.1, mulberry32(5))
+    expect(Array.from(a.dx)).toEqual(Array.from(b.dx))
+  })
+  it('블러를 주면 분산이 줄어든다', () => {
+    const variance = (arr: Float32Array) => {
+      const m = arr.reduce((s, v) => s + v, 0) / arr.length
+      return arr.reduce((s, v) => s + (v - m) ** 2, 0) / arr.length
+    }
+    const raw = generateNoiseField(32, 32, 0, mulberry32(3))
+    const blurred = generateNoiseField(32, 32, 0.2, mulberry32(3))
+    expect(variance(blurred.dx)).toBeLessThan(variance(raw.dx))
+  })
+})
 
-  it('width 또는 height가 1일 때도 오류 없이 동작한다', () => {
-    // width=1
-    expect(() => {
-      const { dx, dy } = generateDisplacementMap(1, 10, 4, 1.0)
-      expect(dx).toHaveLength(10)
-      expect(dy).toHaveLength(10)
-    }).not.toThrow()
-
-    // height=1
-    expect(() => {
-      const { dx, dy } = generateDisplacementMap(10, 1, 4, 1.0)
-      expect(dx).toHaveLength(10)
-      expect(dy).toHaveLength(10)
-    }).not.toThrow()
-
-    // width=1, height=1
-    expect(() => {
-      const { dx, dy } = generateDisplacementMap(1, 1, 4, 1.0)
-      expect(dx).toHaveLength(1)
-      expect(dy).toHaveLength(1)
-    }).not.toThrow()
+describe('blendCircular', () => {
+  it('θ=0이면 A, θ=π/2면 B와 같다 (순환 루프의 시작·1/4 지점)', () => {
+    const a = generateNoiseField(4, 4, 0, mulberry32(1))
+    const b = generateNoiseField(4, 4, 0, mulberry32(2))
+    const at0 = blendCircular(a, b, 0)
+    const at90 = blendCircular(a, b, Math.PI / 2)
+    at0.dx.forEach((v, i) => expect(v).toBeCloseTo(a.dx[i], 5))
+    at90.dx.forEach((v, i) => expect(v).toBeCloseTo(b.dx[i], 5))
   })
 })

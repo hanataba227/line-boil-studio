@@ -16,7 +16,19 @@ export interface EffectParams {
   blurRatio: number // 0.01–0.20
 }
 
-export type OutputFormat = 'GIF' | 'APNG'
+/** 떨림 방식·적용 범위 (프리셋과 별개로 유지) */
+export type BoilStyle = 'jitter' | 'smooth'
+
+export interface ModeParams {
+  /** jitter: 프레임마다 새 패턴(끊어지는 손그림 느낌) / smooth: 순환하며 흐르는 움직임 */
+  style: BoilStyle
+  /** 어두운 선 주변만 떨고 배경·면은 고정 */
+  lineOnly: boolean
+  /** 0.1–0.9, 높을수록 더 밝은 픽셀까지 선으로 판단 */
+  lineSensitivity: number
+}
+
+export type OutputFormat = 'GIF' | 'APNG' | 'MP4'
 
 /** 출력 크기: 원본 대비 배율, 또는 EXIF DPI 기준 300 DPI 환산 */
 export type OutputScale = 1 | 0.75 | 0.5 | 0.25 | 'print300'
@@ -27,9 +39,13 @@ export interface OutputParams {
   outputFormat: OutputFormat
   outputScale: OutputScale
   background: Background
+  /** 가장자리 여백 (원본 px, 0–128) */
+  padding: number
+  /** APNG를 256색으로 줄여 용량 절감 */
+  apngCompact: boolean
 }
 
-export type ProcessingParams = EffectParams & OutputParams
+export type ProcessingParams = EffectParams & ModeParams & OutputParams
 
 export interface GIFResult {
   blob: Blob

@@ -2,17 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import Sidebar from '../Sidebar'
 import { ProcessingParams } from '../../types'
+import { DEFAULT_PARAMS } from '../../constants/presets'
 
-const defaultParams: ProcessingParams = {
-  frameCount: 3,
-  fps: 8,
-  strength: 1.0,
-  scale: 32,
-  blurRatio: 0.02,
-  outputFormat: 'GIF',
-  outputScale: 1,
-  background: 'white',
-}
+const defaultParams: ProcessingParams = { ...DEFAULT_PARAMS }
 
 function renderSidebar(overrides: {
   params?: ProcessingParams

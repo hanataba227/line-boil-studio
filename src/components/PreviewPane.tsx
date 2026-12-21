@@ -29,7 +29,7 @@ export default function PreviewPane({
   progress,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const preview = useLivePreview(canvasRef, imageFile, params, params.background, seed, !!imageFile)
+  const preview = useLivePreview(canvasRef, imageFile, params, seed)
 
   const showResult = !!gifResult && !isProcessing
   const transparentBg = params.background === 'transparent'

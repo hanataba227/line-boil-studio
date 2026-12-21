@@ -87,8 +87,19 @@ describe('OutputControls', () => {
       params: { ...defaultParams, outputScale: 0.5 },
     })
     expect(screen.getByTestId('output-size')).toHaveTextContent('400 × 300 px')
+    expect(screen.getByTestId('output-size')).toHaveTextContent('메모리 약 3MB')
     fireEvent.change(screen.getByLabelText('출력 크기'), { target: { value: '0.25' } })
     expect(onParamsChange).toHaveBeenCalledWith({ outputScale: 0.25 })
+  })
+
+  it('큰 출력이면 메모리 경고를 보여준다', () => {
+    renderOutputControls({ imageFile: { ...mockImage, width: 4000, height: 4000 } })
+    expect(screen.getByText(/50% 이하를 권장/)).toBeInTheDocument()
+  })
+
+  it('작은 출력이면 메모리 경고가 없다', () => {
+    renderOutputControls()
+    expect(screen.queryByText(/50% 이하를 권장/)).not.toBeInTheDocument()
   })
 
   it('DPI 정보가 없으면 300 DPI 환산 옵션이 비활성화된다', () => {

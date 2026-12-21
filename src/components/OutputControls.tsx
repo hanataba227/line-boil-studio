@@ -6,7 +6,7 @@ import type {
   OutputScale,
   ProcessingParams,
 } from '../types'
-import { calcOutputSize } from '../utils/dpi'
+import { estimateMemory, outputDims } from '../engine/encoder'
 import { formatBytes } from '../utils/format'
 
 interface Props {
@@ -78,9 +78,12 @@ export default function OutputControls({
   onParamsChange,
   onDownload,
 }: Props) {
-  const outSize = imageFile
-    ? calcOutputSize(imageFile.width, imageFile.height, imageFile.dpi, params.outputScale)
-    : null
+  const outSize = imageFile ? outputDims(imageFile, params) : null
+  const memMB = imageFile ? Math.round(estimateMemory(imageFile, params) / 1048576) : 0
+  const deviceGB = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+  // 기기 메모리의 1/4 또는 300MB를 넘으면 경고
+  const memLimitMB = deviceGB ? Math.min(300, deviceGB * 256) : 300
+  const memWarn = memMB > memLimitMB
   const formatHint = FORMATS.find((f) => f.value === params.outputFormat)?.hint
 
   return (
@@ -155,7 +158,12 @@ export default function OutputControls({
           </select>
           {outSize && (
             <p className="text-[10px] text-gray-400 mt-1" data-testid="output-size">
-              → {outSize.w} × {outSize.h} px
+              → {outSize.fullW} × {outSize.fullH} px · 메모리 약 {memMB}MB
+            </p>
+          )}
+          {memWarn && (
+            <p role="status" className="text-[10px] text-amber-600 mt-1">
+              메모리를 많이 써서 휴대폰에서는 멈출 수 있어요. 50% 이하를 권장해요.
             </p>
           )}
         </div>
