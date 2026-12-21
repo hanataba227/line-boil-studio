@@ -1,5 +1,7 @@
 # 🎨 Line Boil Studio
 
+**한국어** · [English](README.en.md)
+
 <table>
   <tr>
     <td align="center"><img src="public/example_input.jpg" width="360" alt="원본 이미지"></td>
@@ -101,26 +103,22 @@ line-boil-studio/
 
 ## 🛠️ 기술 스택
 
-| 라이브러리                                          | 용도                           |
-| --------------------------------------------------- | ------------------------------ |
+| 라이브러리 | 용도 |
+| --- | --- |
 | [React 18](https://react.dev) · [Vite](https://vite.dev) · [TypeScript](https://www.typescriptlang.org) | UI · 빌드 |
 | [Tailwind CSS](https://tailwindcss.com) · [Radix Slider](https://www.radix-ui.com) | 스타일 · 슬라이더 |
-| [gifenc](https://github.com/mattdesl/gifenc)        | GIF 인코딩                     |
-| [pako](https://github.com/nodeca/pako)              | APNG 압축 (인코더는 자체 구현) |
-| [mediabunny](https://mediabunny.dev)                | MP4 (WebCodecs)                |
-| [fflate](https://github.com/101arrowz/fflate)       | ZIP                            |
-| [Vitest](https://vitest.dev) · Testing Library      | 테스트                         |
-| [GitHub Pages](https://pages.github.com)            | 정적 호스팅                    |
+| [gifenc](https://github.com/mattdesl/gifenc) | GIF 인코딩 |
+| [pako](https://github.com/nodeca/pako) | APNG 압축 (인코더는 자체 구현) |
+| [mediabunny](https://mediabunny.dev) | MP4 (WebCodecs) |
+| [fflate](https://github.com/101arrowz/fflate) | ZIP |
+| [Vitest](https://vitest.dev) · Testing Library | 테스트 |
+| [GitHub Pages](https://pages.github.com) | 정적 호스팅 |
 
---------------------------------------------- | -------------------------------- |
-| [React 18](https://react.dev)                 | UI 프레임워크                    |
-| [Vite](https://vite.dev)                      | 빌드 도구                        |
-| [TypeScript](https://www.typescriptlang.org)  | 타입 안전성                      |
-| [Tailwind CSS](https://tailwindcss.com)       | 스타일링                         |
-| [Radix UI](https://www.radix-ui.com)          | 슬라이더 · 토스트 등 UI 컴포넌트 |
-| [gif.js](https://jnordberg.github.io/gif.js/) | 클라이언트 사이드 GIF 인코딩     |
-| [UPNG.js](https://github.com/photopea/UPNG.js) | APNG 인코딩                      |
-| [GitHub Pages](https://pages.github.com)      | 정적 호스팅                      |
+---
+
+## 📜 변경 기록
+
+[CHANGELOG.md](CHANGELOG.md)
 
 ---
 

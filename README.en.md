@@ -1,0 +1,130 @@
+# 🎨 Line Boil Studio
+
+[한국어](README.md) · **English**
+
+<table>
+  <tr>
+    <td align="center"><img src="public/example_input.jpg" width="360" alt="Original image"></td>
+    <td align="center"><img src="public/example_output.gif" width="360" alt="Line boil GIF"></td>
+  </tr>
+  <tr>
+    <th align="center">Original</th>
+    <th align="center">Line boil GIF</th>
+  </tr>
+</table>
+
+Upload a single image and get a GIF, APNG or MP4 with a hand-drawn **line boil** wobble.
+Everything runs in your browser: your image is never uploaded to a server, and there is no sign-up.
+
+---
+
+## ✨ Features
+
+- Upload PNG / JPG / WebP (drag and drop · click · **Ctrl+V paste**)
+- **Live preview**: instant updates with WebGL2 (GPU), with an automatic Web Worker (CPU) fallback on unsupported devices
+  - **🔍 Zoom**: renders the same pattern at full resolution; drag to pan
+  - **Hold to compare** with the original, play / pause
+- **🎲 Reroll**: keep the settings and draw a new wobble pattern (seeded and reproducible)
+- Wobble style **Jittery / Smooth** (seamless loop), **Lines only** (backgrounds and fills stay still) with line sensitivity
+- Output formats **GIF / APNG / MP4**
+  - APNG: full color with smooth transparency, plus a "Smaller file (256 colors)" option
+  - MP4: for social media, looped to at least 3 seconds (browsers with WebCodecs)
+- **White / transparent** background, edge padding, output size **100% · 75% · 50% · 25% · 300 DPI**, memory warning
+- **Batch (ZIP)**: process up to 30 images with the current settings
+- **Copy settings link**: share your settings and wobble pattern in the URL; settings are saved automatically
+- 3 built-in presets plus your own: create, rename, export / import as JSON
+- **Share** on mobile (Web Share), keyboard shortcuts (Space · R · Ctrl+Enter · Esc)
+- **Korean / English** pages, **PWA** (install to home screen, works offline)
+- Progress and cancel; all heavy work streams through a Web Worker
+
+---
+
+## 🌐 Try it
+
+**[hanataba227.github.io/line-boil-studio/en/](https://hanataba227.github.io/line-boil-studio/en/)** · [한국어](https://hanataba227.github.io/line-boil-studio/)
+
+---
+
+## 🎛️ Parameters
+
+| Parameter | Range | What it does | Low | High |
+| --- | --- | --- | --- | --- |
+| **Frames** | 2 – 12 | Number of still frames in the loop | Less motion, smaller file | Richer motion, larger file |
+| **FPS** | 1 – 24 | Frames shown per second (playback speed) | Slow, choppy | Fast, lively wobble |
+| **Strength** | 0.1 – 5.0 | Maximum pixel displacement in px | Subtle, close to the original | Strong, wavy distortion |
+| **Scale** | 4 – 64 | Spatial size of the displacement noise | Fine, grainy wobble | Broad, blobby warping |
+| **Blur** | 0.01 – 0.20 | Gaussian blur applied to the noise | Sharp, rough edges | Smoothly connected warping |
+
+### Built-in presets
+
+| Preset | Frames | FPS | Strength | Scale | Blur |
+| --- | --- | --- | --- | --- | --- |
+| Subtle | 3 | 8 | 1.0 | 32 | 0.02 |
+| Soft | 3 | 8 | 1.0 | 32 | 0.10 |
+| Bold | 3 | 8 | 2.0 | 16 | 0.10 |
+
+> **Tip:** start with Subtle for line art and sketches, Soft for colored illustrations, and Bold for emphasis.
+
+> Strength and Scale are measured in **pixels of the original image**. When you shrink the output size they scale down with it, so the look stays the same.
+
+---
+
+## 🗂️ Project structure
+
+```
+line-boil-studio/
+├── index.html · en/index.html     # Korean / English entries (Vite multi-page)
+├── vite.config.ts                 # Build + service worker plugin
+├── scripts/sw-template.js         # Service worker (offline cache)
+├── public/                        # Icons · manifests · robots.txt · sitemap.xml
+└── src/
+    ├── App.tsx                    # Main screen
+    ├── i18n/                      # Korean and English dictionaries
+    ├── state/                     # Reducer · saved settings / share links · preset validation
+    ├── hooks/useLivePreview.ts    # Live preview (GPU / CPU)
+    ├── components/                # Uploader · preview · parameters · output · sidebar · guide
+    ├── engine/                    # Noise, rendering, WebGL2, Worker jobs, GIF/APNG/MP4 encoders, batch ZIP
+    └── utils/                     # Output size · file conversion · download
+```
+
+---
+
+## 🛠️ Tech stack
+
+| Library | Used for |
+| --- | --- |
+| [React 18](https://react.dev) · [Vite](https://vite.dev) · [TypeScript](https://www.typescriptlang.org) | UI · build |
+| [Tailwind CSS](https://tailwindcss.com) · [Radix Slider](https://www.radix-ui.com) | Styling · sliders |
+| [gifenc](https://github.com/mattdesl/gifenc) | GIF encoding |
+| [pako](https://github.com/nodeca/pako) | APNG compression (the encoder itself is custom) |
+| [mediabunny](https://mediabunny.dev) | MP4 (WebCodecs) |
+| [fflate](https://github.com/101arrowz/fflate) | ZIP |
+| [Vitest](https://vitest.dev) · Testing Library | Tests |
+| [GitHub Pages](https://pages.github.com) | Static hosting |
+
+---
+
+## 🧑‍💻 Development
+
+```bash
+npm ci
+npm run dev        # Dev server
+npm run check      # Lint + typecheck + tests
+npm run build      # Production build (dist/)
+```
+
+Pushing to `main` runs checks in GitHub Actions and deploys to GitHub Pages. Pull requests are checked but not deployed.
+
+Analytics (optional): set the repository variable `VITE_GOATCOUNTER_CODE` to a [GoatCounter](https://www.goatcounter.com) code to enable cookie-free stats. If it is empty, nothing is loaded.
+
+---
+
+## 📜 Changelog
+
+[CHANGELOG.md](CHANGELOG.md) (Korean)
+
+---
+
+## 📄 License
+
+MIT
