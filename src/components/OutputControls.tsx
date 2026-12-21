@@ -20,6 +20,8 @@ interface Props {
   onCancel: () => void
   onParamsChange: (params: Partial<ProcessingParams>) => void
   onDownload: () => void
+  /** 기기 공유 시트(Web Share)로 보내기 — 지원하지 않으면 undefined */
+  onShare?: () => void
 }
 
 const FORMATS: { value: OutputFormat; label: string; hint: string }[] = [
@@ -78,6 +80,7 @@ export default function OutputControls({
   onCancel,
   onParamsChange,
   onDownload,
+  onShare,
 }: Props) {
   const outSize = imageFile ? outputDims(imageFile, params) : null
   const memMB = imageFile ? Math.round(estimateMemory(imageFile, params) / 1048576) : 0
@@ -245,6 +248,14 @@ export default function OutputControls({
               className="w-full py-3 rounded-xl text-sm font-semibold border border-[#6C63FF] text-[#6C63FF] hover:bg-purple-50 transition-colors duration-200 cursor-pointer"
             >
               다운로드 · {formatBytes(gifResult.blob.size)}
+            </button>
+          )}
+          {gifResult && !isProcessing && onShare && (
+            <button
+              onClick={onShare}
+              className="w-full py-2.5 rounded-xl text-sm font-semibold text-gray-600 border border-gray-300 bg-white hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
+            >
+              공유하기
             </button>
           )}
         </div>

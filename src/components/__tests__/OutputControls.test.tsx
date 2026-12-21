@@ -167,6 +167,31 @@ describe('OutputControls', () => {
     expect(onDownload).toHaveBeenCalledTimes(1)
   })
 
+  it('공유를 지원하면 공유하기 버튼이 나온다 (C3)', () => {
+    const onShare = vi.fn()
+    render(
+      <OutputControls
+        params={defaultParams}
+        imageFile={mockImage}
+        gifResult={mockGifResult}
+        isProcessing={false}
+        progress={null}
+        onGenerate={vi.fn()}
+        onCancel={vi.fn()}
+        onParamsChange={vi.fn()}
+        onDownload={vi.fn()}
+        onShare={onShare}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '공유하기' }))
+    expect(onShare).toHaveBeenCalled()
+  })
+
+  it('공유 미지원이면 공유하기 버튼이 없다', () => {
+    renderOutputControls({ gifResult: mockGifResult })
+    expect(screen.queryByRole('button', { name: '공유하기' })).not.toBeInTheDocument()
+  })
+
   it('결과가 없으면 다운로드 버튼이 없다', () => {
     renderOutputControls()
     expect(screen.queryByRole('button', { name: /다운로드/ })).not.toBeInTheDocument()

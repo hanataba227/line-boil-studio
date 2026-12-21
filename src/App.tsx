@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useEffect, useRef, useState } from 'react'
+import { useCallback, useMemo, useReducer, useEffect, useRef, useState } from 'react'
 import { ImageFile, ProcessingParams, PresetName } from './types'
 import { exportAnimation } from './engine/encoder'
 import { isAbortError } from './engine/frame-client'
@@ -168,6 +168,24 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // C3: 모바일 공유 시트로 바로 보내기 (파일 공유를 지원하는 브라우저에서만)
+  const shareFile = useMemo(() => {
+    const r = state.gifResult
+    if (!r || typeof File === 'undefined') return null
+    const file = new File([r.blob], r.filename, { type: r.blob.type })
+    return navigator.canShare?.({ files: [file] }) ? file : null
+  }, [state.gifResult])
+
+  const handleShare = useCallback(async () => {
+    if (!shareFile) return
+    try {
+      await navigator.share({ files: [shareFile], title: 'Line Boil Studio' })
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return // 사용자가 닫음
+      showToast('공유하지 못했어요. 다운로드 후 직접 보내주세요.')
+    }
+  }, [shareFile, showToast])
+
   const handleDownload = useCallback(() => {
     if (!state.gifResult) return
     const a = document.createElement('a')
@@ -314,6 +332,7 @@ export default function App() {
                 onCancel={handleCancel}
                 onParamsChange={handleParamsChange}
                 onDownload={handleDownload}
+                onShare={shareFile ? handleShare : undefined}
               />
             </div>
           </div>
