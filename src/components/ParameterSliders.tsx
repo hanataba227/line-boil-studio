@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import * as RadixSlider from '@radix-ui/react-slider'
-import { EffectParams, ProcessingParams } from '../types'
-import { PARAM_LIMITS } from '../constants/presets'
+import { BoilStyle, EffectParams, ProcessingParams } from '../types'
+import { LINE_SENSITIVITY_LIMITS, PARAM_LIMITS } from '../constants/presets'
 
 interface Props {
   params: ProcessingParams
@@ -35,6 +35,11 @@ const SLIDERS: SliderConfig[] = (Object.keys(LABELS) as (keyof EffectParams)[]).
   format: LABELS[key][1],
   ...PARAM_LIMITS[key],
 }))
+
+const STYLES: { value: BoilStyle; label: string; hint: string }[] = [
+  { value: 'jitter', label: '끊어지게', hint: '손그림처럼 툭툭' },
+  { value: 'smooth', label: '부드럽게', hint: '물결처럼 흐르듯' },
+]
 
 export default function ParameterSliders({ params, onChange, onReroll, onCopyLink }: Props) {
   const handleChange = useCallback(
@@ -123,6 +128,75 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
             </div>
           )
         })}
+      </div>
+
+      {/* 효과 옵션: 떨림 방식 / 선만 떨기 */}
+      <div className="mt-5 pt-4 border-t border-gray-100 space-y-4">
+        <div>
+          <p className="text-xs font-medium text-gray-600 mb-1.5">떨림 방식</p>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="떨림 방식">
+            {STYLES.map((st) => {
+              const active = params.style === st.value
+              return (
+                <button
+                  key={st.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => onChange({ style: st.value })}
+                  className={[
+                    'rounded-lg border px-3 py-2 text-left transition-colors duration-200 cursor-pointer',
+                    active
+                      ? 'border-[#6C63FF] bg-purple-50 text-[#6C63FF]'
+                      : 'border-gray-200 text-gray-600 hover:border-[#6C63FF]',
+                  ].join(' ')}
+                >
+                  <span className="block text-xs font-semibold">{st.label}</span>
+                  <span className="block text-[10px] text-gray-400">{st.hint}</span>
+                </button>
+              )
+            })}
+          </div>
+          {params.style === 'smooth' && params.frameCount < 6 && (
+            <p className="text-[10px] text-amber-600 mt-1">부드럽게는 프레임 수 6 이상에서 자연스러워요.</p>
+          )}
+        </div>
+
+        <div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={params.lineOnly}
+              onChange={(e) => onChange({ lineOnly: e.target.checked })}
+              className="accent-[#6C63FF] cursor-pointer w-4 h-4"
+            />
+            <span className="text-xs font-medium text-gray-700">선만 떨기</span>
+            <span className="text-[10px] text-gray-400">어두운 선 주변만 움직이고 배경·면은 고정</span>
+          </label>
+          {params.lineOnly && (
+            <div className="mt-2 pl-6">
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="line-sensitivity" className="text-[11px] text-gray-500">
+                  선 인식 민감도
+                </label>
+                <span className="text-[11px] font-semibold text-[#6C63FF]">
+                  {Math.round(params.lineSensitivity * 100)}%
+                </span>
+              </div>
+              <input
+                id="line-sensitivity"
+                type="range"
+                min={LINE_SENSITIVITY_LIMITS.min}
+                max={LINE_SENSITIVITY_LIMITS.max}
+                step={LINE_SENSITIVITY_LIMITS.step}
+                value={params.lineSensitivity}
+                onChange={(e) => onChange({ lineSensitivity: Number(e.target.value) })}
+                className="w-full accent-[#6C63FF] cursor-pointer"
+              />
+              <p className="text-[10px] text-gray-400">높일수록 연한 선까지 같이 움직여요</p>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   )
