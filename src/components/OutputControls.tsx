@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import type {
   Background,
   GIFResult,
@@ -27,10 +26,8 @@ interface Props {
   onDownload: () => void
   /** 기기 공유 시트(Web Share)로 보내기 — 지원하지 않으면 undefined */
   onShare?: () => void
-  /** C8: 여러 장을 현재 설정으로 만들어 ZIP 저장 */
-  onBatch?: (files: File[]) => void
-  /** 일괄 처리 중 "i / n장" 표시 */
-  batchStatus?: string | null
+  /** 여러 장 한꺼번에 패널 열기 */
+  onOpenBatch?: () => void
 }
 
 interface FormatOption {
@@ -124,10 +121,8 @@ export default function OutputControls({
   onParamsChange,
   onDownload,
   onShare,
-  onBatch,
-  batchStatus,
+  onOpenBatch,
 }: Props) {
-  const batchRef = useRef<HTMLInputElement>(null)
   const t = useT()
   const GROUPS = formatGroups(t)
   const SCALES = scales(t)
@@ -318,7 +313,6 @@ export default function OutputControls({
               >
                 {t.common.cancel}
               </button>
-              {batchStatus && <p className="text-caption text-ink-muted text-center" role="status">{batchStatus}</p>}
             </>
           ) : (
             <button
@@ -352,30 +346,16 @@ export default function OutputControls({
               {t.output.share}
             </button>
           )}
-          {onBatch && !isProcessing && (
-            <>
-              <button
-                type="button"
-                onClick={() => batchRef.current?.click()}
-                title={t.output.batchTitle(BATCH_MAX_FILES)}
-                className="text-caption text-ink-muted hover:text-brand cursor-pointer self-center"
-              >
-                {t.output.batch}
-              </button>
-              <input
-                ref={batchRef}
-                type="file"
-                multiple
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                aria-label={t.output.batch}
-                onChange={(e) => {
-                  const files = Array.from(e.target.files ?? [])
-                  e.target.value = ''
-                  if (files.length) onBatch(files)
-                }}
-              />
-            </>
+          {onOpenBatch && !isProcessing && (
+            <button
+              type="button"
+              onClick={onOpenBatch}
+              title={t.output.batchTitle(BATCH_MAX_FILES)}
+              aria-haspopup="dialog"
+              className="text-caption text-ink-muted hover:text-brand cursor-pointer self-center"
+            >
+              {t.output.batch}
+            </button>
           )}
         </div>
       </div>

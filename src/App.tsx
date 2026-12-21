@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useReducer, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useMemo, useReducer, useEffect, useRef, useState } from 'react'
 import type { ImageFile, ProcessingParams, PresetId } from './types'
 import { exportAnimation, revokeResult, sheetDims, SPRITE_TOO_BIG } from './engine/encoder'
 import { isAbortError } from './engine/frame-client'
@@ -16,6 +16,8 @@ import {
 } from './state/variations'
 import { useVariationFrames } from './hooks/useVariationFrames'
 import VariationGrid from './components/VariationGrid'
+
+const BatchPanel = lazy(() => import('./components/BatchPanel'))
 import { initialSettings, saveSettings, shareUrl } from './state/persist'
 import { randomSeed } from './engine/rng'
 import { track } from './analytics'
@@ -163,47 +165,19 @@ export default function App() {
     }
   }, [state.imageFile, state.params, state.seed, t])
 
-  // C8: 여러 장 → ZIP. 결과 미리보기는 건드리지 않고 바로 저장
-  const [batchStatus, setBatchStatus] = useState<string | null>(null)
-  const handleBatch = useCallback(
-    async (files: File[]) => {
-      abortRef.current?.abort()
-      const ctrl = new AbortController()
-      abortRef.current = ctrl
-      dispatch({ type: 'START' })
-      let lastPct = -1
-      try {
-        const { exportBatch } = await import('./engine/batch')
-        const res = await exportBatch(files, state.params, state.seed, t.uploader, {
-          signal: ctrl.signal,
-          onFile: (i, n) => setBatchStatus(t.output.batchProgress(i, n)),
-          onProgress: (p) => {
-            const pct = Math.round(p * 100)
-            if (pct !== lastPct) {
-              lastPct = pct
-              dispatch({ type: 'PROGRESS', payload: p })
-            }
-          },
-        })
-        dispatch({ type: 'STOP' })
-        if (res.done === 0) {
-          dispatch({ type: 'SET_ERROR', payload: t.app.batchNone })
-          return
-        }
-        downloadBlob(res.blob, res.filename)
-        showToast(t.app.batchDone(res.done, res.failed))
-        track('batch')
-      } catch (err) {
-        if (isAbortError(err)) return
-        dispatch({ type: 'STOP' })
-        const raw = err instanceof Error ? err.message : t.app.genericError
-        dispatch({ type: 'SET_ERROR', payload: raw === MP4_UNSUPPORTED ? t.app.mp4Unsupported : raw })
-      } finally {
-        setBatchStatus(null)
-      }
-    },
-    [state.params, state.seed, showToast, t],
-  )
+  // 여러 장 한꺼번에 — 패널이 열려 있는 동안 메인 화면은 막는다
+  const [batchOpen, setBatchOpen] = useState(false)
+  const openBatch = useCallback(() => {
+    setBatchOpen(true)
+    track('batch-open')
+  }, [])
+  const batchSummary = useMemo(() => {
+    const p = state.params
+    const preset = state.activePreset ? t.presets[state.activePreset].name : t.sidebar.custom
+    const size =
+      p.outputScale === 1 ? t.output.sizeOriginal : p.outputScale === 'print300' ? t.output.sizePrint : `${p.outputScale * 100}%`
+    return t.batch.summary(preset, t.output.formatLabel(p.outputFormat), size)
+  }, [state.params, state.activePreset, t])
 
   // ── 변형 보기 (V1–V8) ─────────────────────────────────────
   const [vars, varDispatch] = useReducer(variationReducer, initialVariations)
@@ -303,6 +277,7 @@ export default function App() {
     varCells: 0,
     setVariationsOpen,
     applyVariation,
+    batchOpen: false,
   })
   shortcuts.current = {
     togglePlay,
@@ -314,12 +289,15 @@ export default function App() {
     varCells: vars.cells.length,
     setVariationsOpen,
     applyVariation,
+    batchOpen,
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
       const k = shortcuts.current
+      // 일괄 처리 패널이 열려 있으면 메인 화면 단축키는 쓰지 않는다 (Esc는 패널이 처리)
+      if (k.batchOpen) return
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault()
         if (!k.isProcessing) k.handleGenerate()
@@ -483,6 +461,7 @@ export default function App() {
               <ImageUploader
                 onUpload={handleImageUpload}
                 imageFile={state.imageFile}
+                pasteDisabled={batchOpen}
               />
 
               {/* B: 실시간 미리보기 / 최종 결과 */}
@@ -554,8 +533,7 @@ export default function App() {
                 onParamsChange={handleParamsChange}
                 onDownload={handleDownload}
                 onShare={shareFile ? handleShare : undefined}
-                onBatch={handleBatch}
-                batchStatus={batchStatus}
+                onOpenBatch={openBatch}
               />
             </div>
           </div>
@@ -576,6 +554,17 @@ export default function App() {
       </div>
 
       <GuideSection />
+
+      {batchOpen && (
+        <Suspense fallback={null}>
+          <BatchPanel
+            params={state.params}
+            seed={state.seed}
+            summary={batchSummary}
+            onClose={() => setBatchOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {toast && (
         <div

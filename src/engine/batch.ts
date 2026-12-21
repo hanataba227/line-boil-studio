@@ -1,18 +1,18 @@
 /**
- * 여러 장 일괄 처리 → ZIP (C8)
+ * 여러 장 일괄 처리 · 변형 받기 · ZIP 묶기
  *
- * 같은 설정·시드로 한 장씩 차례로 만든다 (메모리 피크는 한 장 분량 + 완성된 결과들).
- * 결과는 이미 압축된 GIF/PNG/MP4라 ZIP은 무압축(store)으로 묶는다.
- * PNG 프레임(ZIP) 결과는 ZIP 안에 ZIP을 넣지 않고 `lineboil_{이름}/` 폴더로 풀어 넣는다.
- * 실패한 파일은 건너뛰고 개수만 알려준다.
+ * - 일괄 처리는 대기열(useBatchQueue)이 파일마다 exportOne()을 부르고, 끝난 결과를 zipBatch()로 묶는다.
+ *   모든 파일은 같은 설정·시드로 만든다.
+ * - 실패는 BatchItemError로 이유를 나눠 알려 준다 (이미지 / 스프라이트 크기 / MP4 / 메모리 / 기타).
+ * - 결과는 이미 압축된 GIF/PNG/MP4라 ZIP은 무압축(store)으로 묶는다.
+ *   PNG 프레임(ZIP) 결과는 ZIP 안에 ZIP을 넣지 않고 `lineboil_{이름}/` 폴더로 풀어 넣는다.
  */
 
 import type { GIFResult, ImageFile, ProcessingParams } from '../types'
 import { fileToImageFile, type ImageFileMessages } from '../utils/image-file'
-import { exportAnimation, revokeResult, timestamp } from './encoder'
+import { SPRITE_TOO_BIG, exportAnimation, revokeResult, sheetDims, timestamp } from './encoder'
 import { AbortError, isAbortError, type JobOptions } from './frame-client'
-
-import { BATCH_MAX_FILES } from './batch-limits'
+import { MP4_UNSUPPORTED } from './mp4-dims'
 
 export interface BatchResult {
   blob: Blob
@@ -56,7 +56,9 @@ export type ZipEntries = Record<string, Uint8Array>
  * - 보통: `{base}.{확장자}`
  * - PNG 프레임(ZIP): ZIP 안에 ZIP을 넣지 않고 `{base}/` 폴더로 풀어 넣는다
  */
-export async function addResult(entries: ZipEntries, used: Set<string>, base: string, res: GIFResult): Promise<void> {
+export type ResultFile = Pick<GIFResult, 'blob' | 'filename' | 'format'>
+
+export async function addResult(entries: ZipEntries, used: Set<string>, base: string, res: ResultFile): Promise<void> {
   const bytes = await bytesOf(res.blob)
   if (res.format === 'PNG_SEQ') {
     const dir = uniqueName(base, used, true)
@@ -75,41 +77,75 @@ export async function zipResults(entries: ZipEntries): Promise<Blob> {
   return new Blob([zip.slice().buffer as ArrayBuffer], { type: 'application/zip' })
 }
 
-export async function exportBatch(
-  files: File[],
+export type BatchErrorKind = 'image' | 'sprite' | 'mp4' | 'memory' | 'unknown'
+
+/** 파일 하나가 실패한 이유 (UI가 문구로 바꾼다) */
+export class BatchItemError extends Error {
+  constructor(
+    readonly kind: BatchErrorKind,
+    message: string,
+    /** sprite: 만들려던 시트 크기 */
+    readonly size?: { width: number; height: number },
+  ) {
+    super(message)
+    this.name = 'BatchItemError'
+  }
+}
+
+function isMemoryError(err: unknown): boolean {
+  if (err instanceof RangeError) return true
+  const msg = err instanceof Error ? err.message : String(err)
+  return /out of memory|allocation|memory/i.test(msg)
+}
+
+export interface BatchOutput extends ResultFile {
+  /** 확장자를 뺀 원본 이름 */
+  name: string
+}
+
+/**
+ * 파일 하나를 현재 설정으로 만든다 (일괄 처리 대기열이 파일마다 부른다)
+ * 취소는 AbortError, 실패는 BatchItemError로 던진다.
+ */
+export async function exportOne(
+  file: File,
   params: ProcessingParams,
   seed: number,
   messages: ImageFileMessages,
-  opts: JobOptions & { onFile?: (index: number, total: number) => void } = {},
-): Promise<BatchResult> {
-  const list = files.slice(0, BATCH_MAX_FILES)
+  opts: JobOptions = {},
+): Promise<BatchOutput> {
+  if (opts.signal?.aborted) throw new AbortError()
+  let img: ImageFile
+  try {
+    img = await fileToImageFile(file, messages)
+  } catch (err) {
+    // 형식·크기·읽기 오류는 이미 사용자용 문구
+    throw new BatchItemError('image', err instanceof Error ? err.message : messages.loadFailed)
+  }
+  if (opts.signal?.aborted) throw new AbortError()
+  try {
+    const res = await exportAnimation(img, params, seed, opts)
+    revokeResult(res)
+    return { name: img.name, blob: res.blob, filename: res.filename, format: res.format }
+  } catch (err) {
+    if (isAbortError(err)) throw err
+    const msg = err instanceof Error ? err.message : String(err)
+    if (msg === SPRITE_TOO_BIG) {
+      const s = sheetDims(img, params)
+      throw new BatchItemError('sprite', msg, { width: s.width, height: s.height })
+    }
+    if (msg === MP4_UNSUPPORTED) throw new BatchItemError('mp4', msg)
+    if (isMemoryError(err)) throw new BatchItemError('memory', msg)
+    throw new BatchItemError('unknown', msg)
+  }
+}
+
+/** 끝난 결과들을 ZIP 하나로 (이름이 겹치면 -2, -3 …) */
+export async function zipBatch(outputs: BatchOutput[]): Promise<{ blob: Blob; filename: string }> {
   const entries: ZipEntries = {}
   const used = new Set<string>()
-  let failed = 0
-
-  for (let i = 0; i < list.length; i++) {
-    if (opts.signal?.aborted) throw new AbortError()
-    opts.onFile?.(i + 1, list.length)
-    try {
-      const img = await fileToImageFile(list[i], messages)
-      const res = await exportAnimation(img, params, seed, {
-        signal: opts.signal,
-        onProgress: (p) => opts.onProgress?.((i + Math.min(1, p)) / list.length),
-      })
-      revokeResult(res)
-      await addResult(entries, used, `lineboil_${img.name}`, res)
-    } catch (err) {
-      if (isAbortError(err)) throw err
-      failed++
-    }
-  }
-
-  return {
-    blob: await zipResults(entries),
-    filename: `lineboil_batch_${timestamp()}.zip`,
-    done: list.length - failed,
-    failed,
-  }
+  for (const o of outputs) await addResult(entries, used, `lineboil_${o.name}`, o)
+  return { blob: await zipResults(entries), filename: `lineboil_batch_${timestamp()}.zip` }
 }
 
 export interface VariationItem {

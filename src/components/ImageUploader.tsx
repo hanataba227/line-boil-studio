@@ -6,9 +6,11 @@ import { fileToImageFile } from '../utils/image-file'
 interface Props {
   onUpload: (imageFile: ImageFile) => void
   imageFile: ImageFile | null
+  /** 다른 창(일괄 처리 패널)이 열려 있으면 붙여넣기를 받지 않는다 */
+  pasteDisabled?: boolean
 }
 
-export default function ImageUploader({ onUpload, imageFile }: Props) {
+export default function ImageUploader({ onUpload, imageFile, pasteDisabled = false }: Props) {
   const t = useT()
   const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -33,6 +35,7 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
 
   // 클립보드 붙여넣기 (Ctrl+V / Cmd+V)
   useEffect(() => {
+    if (pasteDisabled) return
     const onPaste = (e: ClipboardEvent) => {
       const target = e.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
@@ -45,7 +48,7 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [processFile])
+  }, [processFile, pasteDisabled])
 
   const handleDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
     e.preventDefault()

@@ -10,6 +10,8 @@ vi.mock('../../utils/image-file', () => ({
 }))
 
 vi.mock('../encoder', () => ({
+  SPRITE_TOO_BIG: 'SPRITE_TOO_BIG',
+  sheetDims: () => ({ width: 9000, height: 10 }),
   timestamp: () => 'T',
   revokeResult: () => {},
   exportAnimation: async (
@@ -19,6 +21,9 @@ vi.mock('../encoder', () => ({
     opts: { onProgress?: (p: number) => void },
   ) => {
     if (seed === 666) throw new Error('SPRITE_TOO_BIG')
+    if (seed === 555) throw new Error('MP4_UNSUPPORTED')
+    if (seed === 777) throw new RangeError('Array buffer allocation failed')
+    if (seed === 888) throw new Error('뭔가 잘못됨')
     opts.onProgress?.(0.5)
     if (p.outputFormat === 'PNG_SEQ') {
       const zip = zipSync({ [`${img.name}_001.png`]: new Uint8Array([1]), 'frames.json': new Uint8Array([2]) })
@@ -28,7 +33,7 @@ vi.mock('../encoder', () => ({
   },
 }))
 
-const { exportBatch, exportVariations, uniqueName } = await import('../batch')
+const { BatchItemError, exportOne, exportVariations, uniqueName, zipBatch } = await import('../batch')
 
 function readZip(blob: Blob): Promise<Record<string, Uint8Array>> {
   return new Promise((resolve) => {
@@ -40,7 +45,7 @@ function readZip(blob: Blob): Promise<Record<string, Uint8Array>> {
 
 const msgs = { unsupported: 'u', tooLarge: 't', readFailed: 'r', loadFailed: 'l' }
 
-describe('일괄 처리 (C8)', () => {
+describe('일괄 처리·변형 받기', () => {
   it('같은 이름은 -2, -3으로', () => {
     const used = new Set<string>()
     expect(uniqueName('a.gif', used)).toBe('a.gif')
@@ -48,31 +53,60 @@ describe('일괄 처리 (C8)', () => {
     expect(uniqueName('a.gif', used)).toBe('a-3.gif')
   })
 
-  it('여러 장을 ZIP으로 묶고, 실패한 파일은 건너뛴다', async () => {
+  it('exportOne: 파일 하나를 만들고 결과 파일을 돌려준다', async () => {
     URL.revokeObjectURL = vi.fn()
-    const files = [new File(['1'], 'cat.png'), new File(['2'], 'cat.jpg'), new File(['x'], 'note.txt'), new File(['3'], 'dog.png')]
     const progress: number[] = []
-    const res = await exportBatch(files, DEFAULT_PARAMS, 1, msgs, { onProgress: (p) => progress.push(p) })
-    expect(res).toMatchObject({ done: 3, failed: 1, filename: 'lineboil_batch_T.zip' })
-    const zip = await readZip(res.blob)
-    expect(Object.keys(zip).sort()).toEqual(['lineboil_cat-2.gif', 'lineboil_cat.gif', 'lineboil_dog.gif'])
-    expect(new TextDecoder().decode(zip['lineboil_dog.gif'])).toBe('gif:dog')
-    expect(Math.max(...progress)).toBeLessThanOrEqual(1)
+    const out = await exportOne(new File(['1'], 'cat.png'), DEFAULT_PARAMS, 1, msgs, { onProgress: (p) => progress.push(p) })
+    expect(out).toMatchObject({ name: 'cat', filename: 'lineboil_cat_T.gif', format: 'GIF' })
+    expect(progress).toEqual([0.5])
   })
 
-  it('PNG 프레임은 ZIP 안에 ZIP 대신 이미지별 폴더로 풀어 넣는다', async () => {
-    const files = [new File(['1'], 'cat.png'), new File(['2'], 'cat.jpg'), new File(['3'], 'my.dog.png')]
-    const res = await exportBatch(files, { ...DEFAULT_PARAMS, outputFormat: 'PNG_SEQ' }, 1, msgs)
-    expect(res).toMatchObject({ done: 3, failed: 0 })
+  it('exportOne: 실패 이유를 나눠 알려 준다', async () => {
+    const file = new File(['1'], 'cat.png')
+    const kindOf = async (f: File, seed: number) => {
+      try {
+        await exportOne(f, DEFAULT_PARAMS, seed, msgs)
+        return null
+      } catch (e) {
+        expect(e).toBeInstanceOf(BatchItemError)
+        const err = e as InstanceType<typeof BatchItemError>
+        return { kind: err.kind, message: err.message, size: err.size }
+      }
+    }
+    expect(await kindOf(new File(['x'], 'note.txt'), 1)).toMatchObject({ kind: 'image', message: 'unsupported' })
+    expect(await kindOf(file, 666)).toMatchObject({ kind: 'sprite', size: { width: 9000, height: 10 } })
+    expect(await kindOf(file, 555)).toMatchObject({ kind: 'mp4' })
+    expect(await kindOf(file, 777)).toMatchObject({ kind: 'memory' })
+    expect(await kindOf(file, 888)).toMatchObject({ kind: 'unknown', message: '뭔가 잘못됨' })
+  })
+
+  it('exportOne: 취소하면 AbortError', async () => {
+    const ctrl = new AbortController()
+    ctrl.abort()
+    await expect(exportOne(new File(['1'], 'a.png'), DEFAULT_PARAMS, 1, msgs, { signal: ctrl.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+  })
+
+  it('zipBatch: 같은 이름은 -2로, PNG 프레임은 ZIP 안에 ZIP 대신 이미지별 폴더로', async () => {
+    const outs = await Promise.all([
+      exportOne(new File(['1'], 'cat.png'), DEFAULT_PARAMS, 1, msgs),
+      exportOne(new File(['2'], 'cat.jpg'), DEFAULT_PARAMS, 1, msgs),
+      exportOne(new File(['3'], 'my.dog.png'), { ...DEFAULT_PARAMS, outputFormat: 'PNG_SEQ' }, 1, msgs),
+      exportOne(new File(['4'], 'my.dog.webp'), { ...DEFAULT_PARAMS, outputFormat: 'PNG_SEQ' }, 1, msgs),
+    ])
+    const res = await zipBatch(outs)
+    expect(res.filename).toBe('lineboil_batch_T.zip')
     const zip = await readZip(res.blob)
     expect(Object.keys(zip).sort()).toEqual([
-      'lineboil_cat-2/cat_001.png',
-      'lineboil_cat-2/frames.json',
-      'lineboil_cat/cat_001.png',
-      'lineboil_cat/frames.json',
+      'lineboil_cat-2.gif',
+      'lineboil_cat.gif',
+      'lineboil_my.dog-2/frames.json',
+      'lineboil_my.dog-2/my.dog_001.png',
       'lineboil_my.dog/frames.json',
       'lineboil_my.dog/my.dog_001.png',
     ])
+    expect(new TextDecoder().decode(zip['lineboil_cat.gif'])).toBe('gif:cat')
   })
 
   it('변형 받기: 여럿이면 칸 구분자를 붙인 파일을 ZIP으로', async () => {
@@ -106,11 +140,5 @@ describe('일괄 처리 (C8)', () => {
     const bad = { params: DEFAULT_PARAMS, seed: 666, tag: 'b' }
     expect(await exportVariations(img, [ok, bad])).toMatchObject({ done: 1, failed: 1 })
     await expect(exportVariations(img, [bad])).rejects.toThrow('SPRITE_TOO_BIG')
-  })
-
-  it('취소하면 AbortError', async () => {
-    const ctrl = new AbortController()
-    ctrl.abort()
-    await expect(exportBatch([new File(['1'], 'a.png')], DEFAULT_PARAMS, 1, msgs, { signal: ctrl.signal })).rejects.toMatchObject({ name: 'AbortError' })
   })
 })

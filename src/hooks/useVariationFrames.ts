@@ -39,6 +39,8 @@ export function useVariationFrames(
   background: ProcessingParams['background'],
   padding: number,
   items: VariationItem[],
+  /** 긴 변 (일괄 처리 첫 파일 미리보기는 160px) */
+  maxPx = VARIATION_PX,
 ): { frames: VariationFrames; rendering: boolean } {
   const [src, setSrc] = useState<{ id: number; data: ImageData; factor: number } | null>(null)
   const [frames, setFrames] = useState<VariationFrames>({})
@@ -48,7 +50,7 @@ export function useVariationFrames(
   const active = items.length > 0
 
   // 1) 축소 원본 (변형 보기를 열었을 때만). 닫았다 다시 열 때 입력이 같으면 그대로 써서 캐시를 살린다
-  const srcInputs = useRef<{ imageFile: ImageFile; background: string; padding: number } | null>(null)
+  const srcInputs = useRef<{ imageFile: ImageFile; background: string; padding: number; maxPx: number } | null>(null)
   useEffect(() => {
     if (!imageFile) {
       srcInputs.current = null
@@ -58,7 +60,7 @@ export function useVariationFrames(
     }
     if (!active) return
     const cur = srcInputs.current
-    if (cur && cur.imageFile === imageFile && cur.background === background && cur.padding === padding) return
+    if (cur && cur.imageFile === imageFile && cur.background === background && cur.padding === padding && cur.maxPx === maxPx) return
     srcInputs.current = null
     setSrc(null)
     setFrames({})
@@ -66,9 +68,9 @@ export function useVariationFrames(
     loadImage(imageFile.dataUrl)
       .then((img) => {
         if (cancelled) return
-        const { w, h } = fitWithin(imageFile.width, imageFile.height, VARIATION_PX)
+        const { w, h } = fitWithin(imageFile.width, imageFile.height, maxPx)
         const factor = w / imageFile.width
-        srcInputs.current = { imageFile, background, padding }
+        srcInputs.current = { imageFile, background, padding, maxPx }
         setSrc({ id: ++seq.current, data: rasterize(img, w, h, background, scaledPadding(padding, factor)), factor })
       })
       .catch(() => {
@@ -77,7 +79,7 @@ export function useVariationFrames(
     return () => {
       cancelled = true
     }
-  }, [imageFile, background, padding, active])
+  }, [imageFile, background, padding, active, maxPx])
 
   // 2) 칸 프레임
   const itemsKey = items.map((it) => `${it.key}=${shapeKey(it.params, it.seed)}`).join('|')

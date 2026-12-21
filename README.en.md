@@ -37,7 +37,10 @@ Everything runs in your browser: your image is never uploaded to a server, and t
   - PNG frames: one PNG per frame in a ZIP, with `frames.json` (fps, frame count, size). Import as an image sequence in tools like CapCut, Premiere or Clip Studio
   - Sprite sheet: every frame on one PNG, as a grid or a single row. For game engines and Aseprite
 - **White / transparent** background, edge padding, output size **100% · 75% · 50% · 25% · 300 DPI**, memory warning
-- **Batch (ZIP)**: process up to 30 images with the current settings (PNG frames go into one folder per image)
+- **Batch**: process up to 30 images with the current settings and the same pattern
+  - Review the queue (thumbnails, sizes) before starting: remove or add files, and check the settings on an animated preview of the first file
+  - Per-file status and progress, failure reasons, retry failed files only; cancelling keeps finished results
+  - Download files one by one or all as a ZIP (PNG frames go into one folder per image)
 - **Copy settings link**: share your settings and wobble pattern in the URL; settings are saved automatically
 - 7 built-in presets by drawing type, with thumbnails made from your image; hover (long-press on mobile) to preview the motion
 - Your own presets: create, rename, export / import as JSON (wobble style included)
