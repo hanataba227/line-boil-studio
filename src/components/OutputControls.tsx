@@ -79,9 +79,9 @@ function Radio<T extends string>({
         value={value}
         checked={checked}
         onChange={() => onChange(value)}
-        className="accent-[#6C63FF] cursor-pointer"
+        className="accent-brand cursor-pointer"
       />
-      <span className="text-xs text-gray-700">{label}</span>
+      <span className="text-xs text-ink-secondary">{label}</span>
     </label>
   )
 }
@@ -115,12 +115,12 @@ export default function OutputControls({
 
   return (
     <section aria-label={t.output.region} className="flex flex-col h-full">
-      <h2 className="text-sm font-semibold text-gray-700 mb-2">{t.output.title}</h2>
+      <h2 className="text-sm font-semibold text-ink-secondary mb-2">{t.output.title}</h2>
 
-      <div className="rounded-xl border border-gray-200 bg-[#F5F5F5] p-4 flex flex-col gap-3 flex-1">
+      <div className="rounded-xl border border-line bg-surface-muted p-4 flex flex-col gap-3 flex-1">
         {/* 포맷 */}
         <div>
-          <p className="text-xs text-gray-600 mb-1.5">{t.output.format}</p>
+          <p className="text-xs text-ink-secondary mb-1.5">{t.output.format}</p>
           <div className="flex gap-3" role="radiogroup" aria-label={t.output.formatGroup}>
             {FORMATS.map((f) => (
               <Radio
@@ -133,23 +133,23 @@ export default function OutputControls({
               />
             ))}
           </div>
-          {formatHint && <p className="text-[10px] text-gray-400 mt-1">{formatHint}</p>}
+          {formatHint && <p className="text-micro text-ink-subtle mt-1">{formatHint}</p>}
           {params.outputFormat === 'APNG' && (
             <label className="flex items-center gap-1.5 mt-1.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={params.apngCompact}
                 onChange={(e) => onParamsChange({ apngCompact: e.target.checked })}
-                className="accent-[#6C63FF] cursor-pointer"
+                className="accent-brand cursor-pointer"
               />
-              <span className="text-xs text-gray-700">{t.output.apngCompact}</span>
+              <span className="text-xs text-ink-secondary">{t.output.apngCompact}</span>
             </label>
           )}
         </div>
 
         {/* 배경 */}
         <div>
-          <p className="text-xs text-gray-600 mb-1.5">{t.output.background}</p>
+          <p className="text-xs text-ink-secondary mb-1.5">{t.output.background}</p>
           <div className="flex gap-3" role="radiogroup" aria-label={t.output.backgroundGroup}>
             {BACKGROUNDS.map((b) => (
               <Radio
@@ -163,20 +163,20 @@ export default function OutputControls({
             ))}
           </div>
           {params.background === 'transparent' && params.outputFormat === 'GIF' && (
-            <p className="text-[10px] text-amber-600 mt-1">
+            <p className="text-micro text-warning mt-1">
               {t.output.gifTransparentWarn}
             </p>
           )}
           {params.background === 'transparent' && params.outputFormat === 'MP4' && (
-            <p className="text-[10px] text-amber-600 mt-1">{t.output.mp4TransparentWarn}</p>
+            <p className="text-micro text-warning mt-1">{t.output.mp4TransparentWarn}</p>
           )}
         </div>
 
         {/* 여백 */}
         <div>
-          <label htmlFor="padding" className="text-xs text-gray-600 mb-1.5 flex justify-between">
+          <label htmlFor="padding" className="text-xs text-ink-secondary mb-1.5 flex justify-between">
             <span>{t.output.padding}</span>
-            <span className="font-semibold text-[#6C63FF]">{params.padding}px</span>
+            <span className="font-semibold text-brand">{params.padding}px</span>
           </label>
           <input
             id="padding"
@@ -186,14 +186,14 @@ export default function OutputControls({
             step={PADDING_LIMITS.step}
             value={params.padding}
             onChange={(e) => onParamsChange({ padding: Number(e.target.value) })}
-            className="w-full accent-[#6C63FF] cursor-pointer"
+            className="w-full accent-brand cursor-pointer"
           />
-          <p className="text-[10px] text-gray-400">{t.output.paddingHint}</p>
+          <p className="text-micro text-ink-subtle">{t.output.paddingHint}</p>
         </div>
 
         {/* 출력 크기 */}
         <div>
-          <label htmlFor="output-scale" className="text-xs text-gray-600 mb-1.5 block">
+          <label htmlFor="output-scale" className="text-xs text-ink-secondary mb-1.5 block">
             {t.output.size}
           </label>
           <select
@@ -203,7 +203,7 @@ export default function OutputControls({
               const v = e.target.value
               onParamsChange({ outputScale: v === 'print300' ? 'print300' : (Number(v) as OutputScale) })
             }}
-            className="w-full text-xs rounded-md border border-gray-300 bg-white px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#6C63FF]"
+            className="w-full text-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand"
           >
             {SCALES.map((s) => (
               <option
@@ -217,12 +217,12 @@ export default function OutputControls({
             ))}
           </select>
           {outSize && (
-            <p className="text-[10px] text-gray-400 mt-1" data-testid="output-size">
+            <p className="text-micro text-ink-subtle mt-1" data-testid="output-size">
               {t.output.sizeInfo(outSize.fullW, outSize.fullH, memMB)}
             </p>
           )}
           {memWarn && (
-            <p role="status" className="text-[10px] text-amber-600 mt-1">
+            <p role="status" className="text-micro text-warning mt-1">
               {t.output.memWarn}
             </p>
           )}
@@ -233,7 +233,7 @@ export default function OutputControls({
           {isProcessing ? (
             <>
               <div
-                className="w-full h-2 rounded-full bg-gray-200 overflow-hidden"
+                className="w-full h-2 rounded-full bg-surface-strong overflow-hidden"
                 role="progressbar"
                 aria-label={t.output.progress}
                 aria-valuemin={0}
@@ -241,17 +241,17 @@ export default function OutputControls({
                 aria-valuenow={Math.round((progress ?? 0) * 100)}
               >
                 <div
-                  className="h-full bg-[#6C63FF] transition-[width] duration-150"
+                  className="h-full bg-brand transition-[width] duration-150"
                   style={{ width: `${Math.round((progress ?? 0) * 100)}%` }}
                 />
               </div>
               <button
                 onClick={onCancel}
-                className="w-full py-3 rounded-xl text-sm font-semibold border border-gray-300 text-gray-600 bg-white hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
+                className="w-full py-3 rounded-xl text-sm font-semibold border border-line-strong text-ink-secondary bg-surface hover:bg-surface-sunken transition-colors duration-200 cursor-pointer"
               >
                 {t.common.cancel}
               </button>
-              {batchStatus && <p className="text-[11px] text-gray-500 text-center" role="status">{batchStatus}</p>}
+              {batchStatus && <p className="text-caption text-ink-muted text-center" role="status">{batchStatus}</p>}
             </>
           ) : (
             <button
@@ -260,8 +260,8 @@ export default function OutputControls({
               className={[
                 'w-full py-3 rounded-xl text-sm font-semibold transition-colors duration-200',
                 imageFile
-                  ? 'bg-[#6C63FF] text-white hover:bg-[#5b52e0] active:bg-[#4e47c8] cursor-pointer'
-                  : 'bg-gray-200 text-gray-400 cursor-not-allowed',
+                  ? 'bg-brand text-white hover:bg-brand-hover active:bg-brand-active cursor-pointer'
+                  : 'bg-surface-strong text-ink-subtle cursor-not-allowed',
               ].join(' ')}
             >
               {t.output.generate(params.outputFormat)}
@@ -272,7 +272,7 @@ export default function OutputControls({
             <button
               onClick={onDownload}
               aria-label={t.output.downloadLabel(gifResult.filename)}
-              className="w-full py-3 rounded-xl text-sm font-semibold border border-[#6C63FF] text-[#6C63FF] hover:bg-purple-50 transition-colors duration-200 cursor-pointer"
+              className="w-full py-3 rounded-xl text-sm font-semibold border border-brand text-brand hover:bg-brand-subtle transition-colors duration-200 cursor-pointer"
             >
               {t.output.download} · {formatBytes(gifResult.blob.size)}
             </button>
@@ -280,7 +280,7 @@ export default function OutputControls({
           {gifResult && !isProcessing && onShare && (
             <button
               onClick={onShare}
-              className="w-full py-2.5 rounded-xl text-sm font-semibold text-gray-600 border border-gray-300 bg-white hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
+              className="w-full py-2.5 rounded-xl text-sm font-semibold text-ink-secondary border border-line-strong bg-surface hover:bg-surface-sunken transition-colors duration-200 cursor-pointer"
             >
               {t.output.share}
             </button>
@@ -291,7 +291,7 @@ export default function OutputControls({
                 type="button"
                 onClick={() => batchRef.current?.click()}
                 title={t.output.batchTitle(BATCH_MAX_FILES)}
-                className="text-[11px] text-gray-500 hover:text-[#6C63FF] cursor-pointer self-center"
+                className="text-caption text-ink-muted hover:text-brand cursor-pointer self-center"
               >
                 {t.output.batch}
               </button>

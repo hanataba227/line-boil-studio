@@ -60,14 +60,14 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
   return (
     <section aria-label={t.params.region}>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold text-gray-700">{t.params.title}</h2>
+        <h2 className="text-sm font-semibold text-ink-secondary">{t.params.title}</h2>
         <div className="flex gap-1.5">
         {onCopyLink && (
           <button
             type="button"
             onClick={onCopyLink}
             title={t.params.copyLinkTitle}
-            className="text-xs font-medium px-2.5 py-1 rounded-md border border-gray-200 text-gray-600 hover:border-[#6C63FF] hover:text-[#6C63FF] transition-colors duration-200 cursor-pointer"
+            className="text-xs font-medium px-2.5 py-1 rounded-md border border-line text-ink-secondary hover:border-brand hover:text-brand transition-colors duration-200 cursor-pointer"
           >
             {t.params.copyLink}
           </button>
@@ -77,7 +77,7 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
             type="button"
             onClick={onReroll}
             title={t.params.rerollTitle}
-            className="text-xs font-medium px-2.5 py-1 rounded-md border border-gray-200 text-gray-600 hover:border-[#6C63FF] hover:text-[#6C63FF] transition-colors duration-200 cursor-pointer"
+            className="text-xs font-medium px-2.5 py-1 rounded-md border border-line text-ink-secondary hover:border-brand hover:text-brand transition-colors duration-200 cursor-pointer"
           >
             {t.params.reroll}
           </button>
@@ -93,12 +93,12 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor={`slider-${slider.key}`}
-                  className="text-xs font-medium text-gray-600"
+                  className="text-xs font-medium text-ink-secondary"
                 >
                   {slider.label}
                 </label>
                 <span
-                  className="text-xs font-semibold text-[#6C63FF] min-w-[3rem] text-right"
+                  className="text-xs font-semibold text-brand min-w-[3rem] text-right"
                   aria-live="polite"
                   aria-label={t.params.currentValue(slider.label, slider.format(value))}
                 >
@@ -116,22 +116,22 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
                 onValueChange={([v]) => handleChange(slider.key, v)}
                 aria-label={slider.label}
               >
-                <RadixSlider.Track className="bg-gray-200 relative grow rounded-full h-1.5">
-                  <RadixSlider.Range className="absolute bg-[#6C63FF] rounded-full h-full" />
+                <RadixSlider.Track className="bg-surface-strong relative grow rounded-full h-1.5">
+                  <RadixSlider.Range className="absolute bg-brand rounded-full h-full" />
                 </RadixSlider.Track>
                 <RadixSlider.Thumb
                   className={[
-                    'block w-4 h-4 bg-[#6C63FF] rounded-full shadow-md',
+                    'block w-4 h-4 bg-brand rounded-full shadow-md',
                     'cursor-pointer transition-colors duration-200',
-                    'hover:bg-[#5b52e0] focus:outline-none focus:ring-2 focus:ring-[#6C63FF] focus:ring-offset-1',
+                    'hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-1',
                   ].join(' ')}
                   aria-label={slider.label}
                 />
               </RadixSlider.Root>
 
               <div className="flex justify-between mt-0.5">
-                <span className="text-[10px] text-gray-400">{slider.format(slider.min)}</span>
-                <span className="text-[10px] text-gray-400">{slider.format(slider.max)}</span>
+                <span className="text-micro text-ink-subtle">{slider.format(slider.min)}</span>
+                <span className="text-micro text-ink-subtle">{slider.format(slider.max)}</span>
               </div>
             </div>
           )
@@ -139,9 +139,9 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
       </div>
 
       {/* 효과 옵션: 떨림 방식 / 선만 떨기 */}
-      <div className="mt-5 pt-4 border-t border-gray-100 space-y-4">
+      <div className="mt-5 pt-4 border-t border-line-subtle space-y-4">
         <div>
-          <p className="text-xs font-medium text-gray-600 mb-1.5">{t.params.style}</p>
+          <p className="text-xs font-medium text-ink-secondary mb-1.5">{t.params.style}</p>
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t.params.style}>
             {STYLES.map((st) => {
               const active = params.style === st.value
@@ -155,18 +155,18 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
                   className={[
                     'rounded-lg border px-3 py-2 text-left transition-colors duration-200 cursor-pointer',
                     active
-                      ? 'border-[#6C63FF] bg-purple-50 text-[#6C63FF]'
-                      : 'border-gray-200 text-gray-600 hover:border-[#6C63FF]',
+                      ? 'border-brand bg-brand-subtle text-brand'
+                      : 'border-line text-ink-secondary hover:border-brand',
                   ].join(' ')}
                 >
                   <span className="block text-xs font-semibold">{st.label}</span>
-                  <span className="block text-[10px] text-gray-400">{st.hint}</span>
+                  <span className="block text-micro text-ink-subtle">{st.hint}</span>
                 </button>
               )
             })}
           </div>
           {params.style === 'smooth' && params.frameCount < 6 && (
-            <p className="text-[10px] text-amber-600 mt-1">{t.params.smoothWarn}</p>
+            <p className="text-micro text-warning mt-1">{t.params.smoothWarn}</p>
           )}
         </div>
 
@@ -176,18 +176,18 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
               type="checkbox"
               checked={params.lineOnly}
               onChange={(e) => onChange({ lineOnly: e.target.checked })}
-              className="accent-[#6C63FF] cursor-pointer w-4 h-4"
+              className="accent-brand cursor-pointer w-4 h-4"
             />
-            <span className="text-xs font-medium text-gray-700">{t.params.lineOnly}</span>
-            <span className="text-[10px] text-gray-400">{t.params.lineOnlyHint}</span>
+            <span className="text-xs font-medium text-ink-secondary">{t.params.lineOnly}</span>
+            <span className="text-micro text-ink-subtle">{t.params.lineOnlyHint}</span>
           </label>
           {params.lineOnly && (
             <div className="mt-2 pl-6">
               <div className="flex items-center justify-between mb-1">
-                <label htmlFor="line-sensitivity" className="text-[11px] text-gray-500">
+                <label htmlFor="line-sensitivity" className="text-caption text-ink-muted">
                   {t.params.lineSensitivity}
                 </label>
-                <span className="text-[11px] font-semibold text-[#6C63FF]">
+                <span className="text-caption font-semibold text-brand">
                   {Math.round(params.lineSensitivity * 100)}%
                 </span>
               </div>
@@ -199,9 +199,9 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
                 step={LINE_SENSITIVITY_LIMITS.step}
                 value={params.lineSensitivity}
                 onChange={(e) => onChange({ lineSensitivity: Number(e.target.value) })}
-                className="w-full accent-[#6C63FF] cursor-pointer"
+                className="w-full accent-brand cursor-pointer"
               />
-              <p className="text-[10px] text-gray-400">{t.params.lineSensitivityHint}</p>
+              <p className="text-micro text-ink-subtle">{t.params.lineSensitivityHint}</p>
             </div>
           )}
         </div>

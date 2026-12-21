@@ -215,7 +215,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
     <div className="p-4 space-y-5">
       {/* 섹션 1: 프리셋 */}
       <section aria-label={t.sidebar.presets}>
-        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-2">
           {t.sidebar.presets}
         </h3>
 
@@ -234,8 +234,8 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                   'w-full py-2 px-3 rounded-lg text-xs font-medium text-left',
                   'cursor-pointer transition-colors duration-200',
                   isActive
-                    ? 'bg-[#6C63FF] text-white'
-                    : 'bg-[#F5F5F5] text-gray-600 hover:bg-purple-100 hover:text-[#6C63FF]',
+                    ? 'bg-brand text-white'
+                    : 'bg-surface-muted text-ink-secondary hover:bg-brand-muted hover:text-brand',
                 ].join(' ')}
               >
                 {label}
@@ -247,7 +247,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
         {/* 사용자 저장 프리셋 */}
         {customPresets.length > 0 && (
           <div className="mt-3">
-            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
+            <p className="text-micro font-semibold text-ink-subtle uppercase tracking-wider mb-1.5">
               {t.sidebar.myPresets}
             </p>
             <div className="flex flex-col gap-1.5">
@@ -263,7 +263,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                         if (e.key === 'Enter') handleConfirmRename()
                         if (e.key === 'Escape') setRenamingId(null)
                       }}
-                      className="flex-1 py-1 px-2 rounded-lg text-xs font-medium border border-[#6C63FF] focus:outline-none focus:ring-1 focus:ring-[#6C63FF]"
+                      className="flex-1 py-1 px-2 rounded-lg text-xs font-medium border border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                       autoFocus
                     />
                   ) : (
@@ -272,7 +272,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                       className={[
                         'flex-1 py-1.5 px-3 rounded-lg text-xs font-medium text-left truncate',
                         'cursor-pointer transition-colors duration-200',
-                        'bg-[#F5F5F5] text-gray-600 hover:bg-purple-100 hover:text-[#6C63FF]',
+                        'bg-surface-muted text-ink-secondary hover:bg-brand-muted hover:text-brand',
                       ].join(' ')}
                     >
                       {saved.name}
@@ -281,7 +281,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                   <button
                     onClick={() => handleStartRename(saved)}
                     aria-label={t.sidebar.rename(saved.name)}
-                    className="p-1 rounded text-gray-400 hover:text-[#6C63FF] hover:bg-purple-50 transition-colors duration-200 cursor-pointer"
+                    className="p-1 rounded text-ink-subtle hover:text-brand hover:bg-brand-subtle transition-colors duration-200 cursor-pointer"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
                       <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
@@ -290,7 +290,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                   <button
                     onClick={() => handleDeletePreset(saved.id)}
                     aria-label={t.sidebar.remove(saved.name)}
-                    className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors duration-200 cursor-pointer"
+                    className="p-1 rounded text-ink-subtle hover:text-danger hover:bg-danger-subtle transition-colors duration-200 cursor-pointer"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
@@ -311,13 +311,13 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
           </div>
         )}
 
-        <div className="mt-2 flex items-center gap-3 text-[11px]">
+        <div className="mt-2 flex items-center gap-3 text-caption">
           {customPresets.length > 0 && (
-            <button onClick={handleExport} className="text-gray-400 hover:text-[#6C63FF] cursor-pointer">
+            <button onClick={handleExport} className="text-ink-subtle hover:text-brand cursor-pointer">
               {t.sidebar.export}
             </button>
           )}
-          <button onClick={() => importRef.current?.click()} className="text-gray-400 hover:text-[#6C63FF] cursor-pointer">
+          <button onClick={() => importRef.current?.click()} className="text-ink-subtle hover:text-brand cursor-pointer">
             {t.sidebar.import}
           </button>
           <input
@@ -333,24 +333,24 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
             }}
           />
         </div>
-        {ioMessage && <p className="mt-1 text-[11px] text-gray-500" role="status">{ioMessage}</p>}
+        {ioMessage && <p className="mt-1 text-caption text-ink-muted" role="status">{ioMessage}</p>}
       </section>
 
       {/* 섹션 2: 프리셋 만들기 */}
       <section aria-label={t.sidebar.create}>
-        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-2">
           {t.sidebar.create}
         </h3>
 
         {!isCreating ? (
           <button
             onClick={handleStartCreate}
-            className="w-full py-2 px-3 rounded-lg text-xs font-medium text-center cursor-pointer transition-colors duration-200 border-2 border-dashed border-gray-300 text-gray-500 hover:border-[#6C63FF] hover:text-[#6C63FF]"
+            className="w-full py-2 px-3 rounded-lg text-xs font-medium text-center cursor-pointer transition-colors duration-200 border-2 border-dashed border-line-strong text-ink-muted hover:border-brand hover:text-brand"
           >
             {t.sidebar.createNew}
           </button>
         ) : (
-          <div className="bg-[#F5F5F5] rounded-lg p-3 space-y-3">
+          <div className="bg-surface-muted rounded-lg p-3 space-y-3">
             {/* 이름 입력 */}
             <div>
               <label htmlFor="preset-name" className="sr-only">
@@ -366,7 +366,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                   if (e.key === 'Enter') handleSavePreset()
                   if (e.key === 'Escape') handleCancelCreate()
                 }}
-                className="w-full px-2.5 py-1.5 rounded-md border border-gray-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#6C63FF] focus:border-transparent"
+                className="w-full px-2.5 py-1.5 rounded-md border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
                 autoFocus
               />
             </div>
@@ -378,7 +378,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                 return (
                   <div key={slider.key}>
                     <div className="flex items-center justify-between mb-0.5">
-                      <span className="text-[11px] text-gray-500">{slider.label}</span>
+                      <span className="text-caption text-ink-muted">{slider.label}</span>
                       <input
                         type="number"
                         value={slider.format(value)}
@@ -391,7 +391,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                             handleDraftChange(slider.key, Math.min(slider.max, Math.max(slider.min, v)))
                           }
                         }}
-                        className="w-14 px-1 py-0.5 rounded border border-gray-300 text-[11px] font-medium text-gray-800 text-right focus:outline-none focus:ring-1 focus:ring-[#6C63FF] focus:border-transparent"
+                        className="w-14 px-1 py-0.5 rounded border border-line-strong text-caption font-medium text-ink-strong text-right focus:outline-none focus:ring-1 focus:ring-brand focus:border-transparent"
                       />
                     </div>
                     <RadixSlider.Root
@@ -402,10 +402,10 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                       value={[value]}
                       onValueChange={([v]) => handleDraftChange(slider.key, v)}
                     >
-                      <RadixSlider.Track className="bg-gray-300 relative grow rounded-full h-1">
-                        <RadixSlider.Range className="absolute bg-[#6C63FF] rounded-full h-full" />
+                      <RadixSlider.Track className="bg-surface-stronger relative grow rounded-full h-1">
+                        <RadixSlider.Range className="absolute bg-brand rounded-full h-full" />
                       </RadixSlider.Track>
-                      <RadixSlider.Thumb className="block w-3 h-3 bg-[#6C63FF] rounded-full shadow cursor-pointer hover:bg-[#5b52e0] focus:outline-none" />
+                      <RadixSlider.Thumb className="block w-3 h-3 bg-brand rounded-full shadow cursor-pointer hover:bg-brand-hover focus:outline-none" />
                     </RadixSlider.Root>
                   </div>
                 )
@@ -420,15 +420,15 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                 className={[
                   'flex-1 py-1.5 rounded-md text-xs font-medium transition-colors duration-200 cursor-pointer',
                   newPresetName.trim()
-                    ? 'bg-[#6C63FF] text-white hover:bg-[#5A52E0]'
-                    : 'bg-gray-200 text-gray-400 cursor-not-allowed',
+                    ? 'bg-brand text-white hover:bg-brand-hover'
+                    : 'bg-surface-strong text-ink-subtle cursor-not-allowed',
                 ].join(' ')}
               >
                 {t.common.save}
               </button>
               <button
                 onClick={handleCancelCreate}
-                className="flex-1 py-1.5 rounded-md text-xs font-medium text-gray-500 bg-white border border-gray-300 hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
+                className="flex-1 py-1.5 rounded-md text-xs font-medium text-ink-muted bg-surface border border-line-strong hover:bg-surface-sunken transition-colors duration-200 cursor-pointer"
               >
                 {t.common.cancel}
               </button>
@@ -440,26 +440,26 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
       {/* 섹션 3: 현재 설정 */}
       <section aria-label={t.sidebar.current}>
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t.sidebar.current}</h3>
+          <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider">{t.sidebar.current}</h3>
           {onReset && (
             <button
               onClick={onReset}
-              className="text-[11px] text-gray-400 hover:text-[#6C63FF] cursor-pointer"
+              className="text-caption text-ink-subtle hover:text-brand cursor-pointer"
               title={t.sidebar.resetTitle}
             >
               {t.sidebar.reset}
             </button>
           )}
         </div>
-        <div className="bg-[#F5F5F5] rounded-lg p-3 space-y-1.5">
-          <div className="flex items-center justify-between pb-1.5 border-b border-gray-200">
-            <span className="text-xs text-gray-500">{t.sidebar.activePreset}</span>
+        <div className="bg-surface-muted rounded-lg p-3 space-y-1.5">
+          <div className="flex items-center justify-between pb-1.5 border-b border-line">
+            <span className="text-xs text-ink-muted">{t.sidebar.activePreset}</span>
             <span
               className={[
                 'text-xs font-semibold px-2 py-0.5 rounded-full',
                 activePreset === 'Custom'
-                  ? 'bg-gray-200 text-gray-600'
-                  : 'bg-[#6C63FF] text-white',
+                  ? 'bg-surface-strong text-ink-secondary'
+                  : 'bg-brand text-white',
               ].join(' ')}
             >
               {activePreset}
@@ -467,29 +467,29 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
           </div>
           {PARAM_SLIDERS.map(({ key, label, format }) => (
             <div key={key} className="flex items-center justify-between">
-              <span className="text-xs text-gray-500">{label}</span>
-              <span className="text-xs font-medium text-gray-800">
+              <span className="text-xs text-ink-muted">{label}</span>
+              <span className="text-xs font-medium text-ink-strong">
                 {format(params[key])}
               </span>
             </div>
           ))}
           <div className="flex items-center justify-between">
-            <span className="text-xs text-gray-500">{t.sidebar.format}</span>
-            <span className="text-xs font-medium text-gray-800">
+            <span className="text-xs text-ink-muted">{t.sidebar.format}</span>
+            <span className="text-xs font-medium text-ink-strong">
               {params.outputFormat}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-xs text-gray-500">{t.sidebar.size}</span>
-            <span className="text-xs font-medium text-gray-800">
+            <span className="text-xs text-ink-muted">{t.sidebar.size}</span>
+            <span className="text-xs font-medium text-ink-strong">
               {params.outputScale === 'print300'
                 ? t.sidebar.sizePrint
                 : `${Math.round(params.outputScale * 100)}%`}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-xs text-gray-500">{t.sidebar.background}</span>
-            <span className="text-xs font-medium text-gray-800">
+            <span className="text-xs text-ink-muted">{t.sidebar.background}</span>
+            <span className="text-xs font-medium text-ink-strong">
               {params.background === 'transparent' ? t.common.transparent : t.common.white}
             </span>
           </div>

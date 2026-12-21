@@ -82,7 +82,7 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
 
   return (
     <section aria-label={t.uploader.region} className="flex flex-col h-full">
-      <h2 className="text-sm font-semibold text-gray-700 mb-2">{t.uploader.title}</h2>
+      <h2 className="text-sm font-semibold text-ink-secondary mb-2">{t.uploader.title}</h2>
 
       <div
         role="button"
@@ -91,10 +91,10 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
         className={[
           'border-2 border-dashed rounded-xl text-center transition-colors duration-200 cursor-pointer flex flex-col items-center justify-center flex-1 min-h-48',
           isDragging
-            ? 'border-[#6C63FF] bg-purple-50'
+            ? 'border-brand bg-brand-subtle'
             : imageFile
-              ? 'border-gray-200 hover:border-[#6C63FF] bg-[#F5F5F5]'
-              : 'border-gray-300 hover:border-[#6C63FF] hover:bg-gray-50',
+              ? 'border-line hover:border-brand bg-surface-muted'
+              : 'border-line-strong hover:border-brand hover:bg-surface-sunken',
         ].join(' ')}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -117,10 +117,10 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
         {isLoading ? (
           <div className="flex flex-col items-center gap-2 p-6">
             <div
-              className="w-8 h-8 border-2 border-[#6C63FF] border-t-transparent rounded-full animate-spin"
+              className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin"
               aria-label={t.uploader.loading}
             />
-            <p className="text-sm text-gray-500">{t.uploader.processing}</p>
+            <p className="text-sm text-ink-muted">{t.uploader.processing}</p>
           </div>
         ) : imageFile ? (
           <div className="flex flex-col items-center gap-3 p-4 w-full">
@@ -129,13 +129,13 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
               alt={t.uploader.uploadedAlt}
               className="max-w-full max-h-56 object-contain rounded-lg"
             />
-            <div className="text-xs text-gray-500 space-y-0.5 text-center">
-              <p className="font-medium text-gray-700 truncate max-w-full">{imageFile.name}</p>
+            <div className="text-xs text-ink-muted space-y-0.5 text-center">
+              <p className="font-medium text-ink-secondary truncate max-w-full">{imageFile.name}</p>
               <p>
                 {imageFile.width} × {imageFile.height} px · {imageFile.format}
                 {imageFile.dpi !== null ? ` · ${imageFile.dpi} DPI` : ''}
               </p>
-              <p className="text-[10px] text-gray-400">{t.uploader.clickToChange}</p>
+              <p className="text-micro text-ink-subtle">{t.uploader.clickToChange}</p>
             </div>
           </div>
         ) : (
@@ -145,7 +145,8 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
               height="40"
               viewBox="0 0 24 24"
               fill="none"
-              stroke={isDragging ? '#6C63FF' : '#9CA3AF'}
+              stroke="currentColor"
+              className={isDragging ? 'text-brand' : 'text-ink-subtle'}
               strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -155,17 +156,17 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
               <polyline points="17 8 12 3 7 8" />
               <line x1="12" y1="3" x2="12" y2="15" />
             </svg>
-            <p className="text-sm font-medium text-gray-700">
+            <p className="text-sm font-medium text-ink-secondary">
               {isDragging ? t.uploader.dropHere : t.uploader.dragOrClick}
             </p>
-            <p className="text-xs text-gray-400">{t.uploader.formats}</p>
+            <p className="text-xs text-ink-subtle">{t.uploader.formats}</p>
           </div>
         )}
       </div>
 
       {/* Error */}
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-600">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {error}
         </p>
       )}

@@ -2,16 +2,52 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * 디자인 토큰 — 색의 유일한 기준.
+ * 값은 "R G B" 채널로 두고 tailwind.config.js가 rgb(var(--x) / <alpha-value>)로 참조한다.
+ * 컴포넌트에서는 hex 대신 bg-brand, text-ink-muted 같은 역할 이름을 쓴다.
+ */
 :root {
-  --color-primary: #6C63FF;
-  --color-background: #FFFFFF;
-  --color-secondary-bg: #F5F5F5;
-  --color-text: #1A1A1A;
+  /* 브랜드 */
+  --brand: 108 99 255; /* #6C63FF */
+  --brand-hover: 91 82 224; /* #5B52E0 */
+  --brand-active: 78 71 200; /* #4E47C8 */
+  --brand-subtle: 250 245 255; /* #FAF5FF */
+  --brand-muted: 243 232 255; /* #F3E8FF */
+
+  /* 면 */
+  --surface: 255 255 255; /* #FFFFFF */
+  --surface-muted: 245 245 245; /* #F5F5F5 */
+  --surface-sunken: 249 250 251; /* #F9FAFB */
+  --surface-hover: 243 244 246; /* #F3F4F6 */
+  --surface-strong: 229 231 235; /* #E5E7EB */
+  --surface-stronger: 209 213 219; /* #D1D5DB */
+  --surface-inverse: 17 24 39; /* #111827 */
+
+  /* 선 */
+  --line: 229 231 235; /* #E5E7EB */
+  --line-strong: 209 213 219; /* #D1D5DB */
+  --line-subtle: 243 244 246; /* #F3F4F6 */
+
+  /* 글자 */
+  --ink: 26 26 26; /* #1A1A1A */
+  --ink-strong: 31 41 55; /* #1F2937 */
+  --ink-secondary: 75 85 99; /* #4B5563 */
+  --ink-muted: 107 114 128; /* #6B7280 */
+  --ink-subtle: 156 163 175; /* #9CA3AF */
+  --ink-faint: 209 213 219; /* #D1D5DB */
+
+  /* 상태 */
+  --warning: 217 119 6; /* #D97706 */
+  --danger: 220 38 38; /* #DC2626 */
+  --danger-strong: 185 28 28; /* #B91C1C */
+  --danger-subtle: 254 242 242; /* #FEF2F2 */
+  --danger-line: 254 202 202; /* #FECACA */
 }
 
 body {
-  background-color: var(--color-background);
-  color: var(--color-text);
+  background-color: rgb(var(--surface));
+  color: rgb(var(--ink));
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 

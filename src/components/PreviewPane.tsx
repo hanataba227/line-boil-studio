@@ -21,9 +21,9 @@ interface Props {
 }
 
 const CHECKER_STYLE: CSSProperties = {
-  backgroundColor: '#fff',
+  backgroundColor: 'rgb(var(--surface))',
   backgroundImage:
-    'linear-gradient(45deg,#e5e7eb 25%,transparent 25%),linear-gradient(-45deg,#e5e7eb 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e5e7eb 75%),linear-gradient(-45deg,transparent 75%,#e5e7eb 75%)',
+    'linear-gradient(45deg,rgb(var(--line)) 25%,transparent 25%),linear-gradient(-45deg,rgb(var(--line)) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,rgb(var(--line)) 75%),linear-gradient(-45deg,transparent 75%,rgb(var(--line)) 75%)',
   backgroundSize: '16px 16px',
   backgroundPosition: '0 0,0 8px,8px -8px,-8px 0',
 }
@@ -97,11 +97,11 @@ export default function PreviewPane({
   return (
     <section aria-label={t.preview.region} className="flex flex-col h-full">
       <div className="flex items-center justify-between mb-2">
-        <h2 className="text-sm font-semibold text-gray-700">
+        <h2 className="text-sm font-semibold text-ink-secondary">
           {showResult ? t.preview.result : t.preview.live}
         </h2>
         {!showResult && imageFile && (
-          <span className="text-[10px] text-gray-400" aria-live="polite">
+          <span className="text-micro text-ink-subtle" aria-live="polite">
             {preview.isRendering ? t.preview.updating : zoomView ? '' : t.preview.liveHint}
           </span>
         )}
@@ -110,11 +110,11 @@ export default function PreviewPane({
       <div
         ref={boxRef}
         className={[
-          'relative rounded-xl border border-gray-200 flex-1 min-h-48',
+          'relative rounded-xl border border-line flex-1 min-h-48',
           zoomView
             ? 'overflow-auto h-72 max-h-72 cursor-grab active:cursor-grabbing touch-none select-none'
             : 'overflow-hidden flex items-center justify-center',
-          transparentBg ? '' : 'bg-[#F5F5F5]',
+          transparentBg ? '' : 'bg-surface-muted',
         ].join(' ')}
         style={transparentBg ? CHECKER_STYLE : undefined}
         onPointerDown={onPointerDown}
@@ -130,12 +130,12 @@ export default function PreviewPane({
             src={imageFile.dataUrl}
             alt={t.preview.compareAlt}
             className="absolute inset-0 m-auto max-w-full max-h-72 object-contain z-10"
-            style={transparentBg ? CHECKER_STYLE : { background: '#F5F5F5' }}
+            style={transparentBg ? CHECKER_STYLE : { background: 'rgb(var(--surface-muted))' }}
             draggable={false}
           />
         )}
         {comparing && (
-          <span className="absolute top-2 left-2 z-20 text-[10px] font-semibold bg-gray-900/80 text-white px-2 py-0.5 rounded">
+          <span className="absolute top-2 left-2 z-20 text-micro font-semibold bg-surface-inverse/80 text-white px-2 py-0.5 rounded">
             {t.common.original}
           </span>
         )}
@@ -170,24 +170,24 @@ export default function PreviewPane({
 
         {!imageFile && (
           <div className="flex flex-col items-center gap-2 p-6 text-center">
-            <p className="text-sm text-gray-400">{t.preview.empty}</p>
+            <p className="text-sm text-ink-subtle">{t.preview.empty}</p>
           </div>
         )}
 
         {isProcessing && (
-          <div className="absolute inset-0 bg-white/70 flex flex-col items-center justify-center gap-2">
+          <div className="absolute inset-0 bg-surface/70 flex flex-col items-center justify-center gap-2">
             <div
-              className="w-8 h-8 border-2 border-[#6C63FF] border-t-transparent rounded-full animate-spin"
+              className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin"
               aria-label={t.preview.generating}
             />
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-ink-secondary">
               {t.preview.generatingFmt(params.outputFormat)} {progress !== null ? `${Math.round(progress * 100)}%` : ''}
             </p>
           </div>
         )}
 
         {preview.error && !showResult && (
-          <p role="alert" className="absolute bottom-2 inset-x-2 text-xs text-red-600 text-center">
+          <p role="alert" className="absolute bottom-2 inset-x-2 text-xs text-danger text-center">
             {t.preview.error}: {preview.error}
           </p>
         )}
@@ -200,7 +200,7 @@ export default function PreviewPane({
               <button
                 type="button"
                 onClick={onTogglePlay}
-                className="text-[11px] text-gray-500 hover:text-[#6C63FF] cursor-pointer"
+                className="text-caption text-ink-muted hover:text-brand cursor-pointer"
               >
                 {playing ? t.preview.pause : t.preview.play}
               </button>
@@ -210,12 +210,12 @@ export default function PreviewPane({
               onClick={() => setZoomed((z) => !z)}
               aria-pressed={zoomed}
               title={t.preview.zoomTitle}
-              className="text-[11px] text-gray-500 hover:text-[#6C63FF] cursor-pointer"
+              className="text-caption text-ink-muted hover:text-brand cursor-pointer"
             >
               {zoomed ? t.preview.zoomOut : t.preview.zoomIn}
             </button>
             {preview.gpu && (
-              <span className="text-[9px] font-semibold text-gray-300" title="WebGL2">
+              <span className="text-micro font-semibold text-ink-faint" title="WebGL2">
                 {t.preview.gpu}
               </span>
             )}
@@ -224,11 +224,11 @@ export default function PreviewPane({
           <span />
         )}
         {showResult ? (
-          <p className="text-[10px] text-gray-400">
+          <p className="text-micro text-ink-subtle">
             {gifResult.width} × {gifResult.height} px · {gifResult.format} · {formatBytes(gifResult.blob.size)}
           </p>
         ) : (
-          imageFile && <p className="text-[10px] text-gray-400">{zoomView ? t.preview.zoomHint : t.preview.hint}</p>
+          imageFile && <p className="text-micro text-ink-subtle">{zoomView ? t.preview.zoomHint : t.preview.hint}</p>
         )}
       </div>
     </section>

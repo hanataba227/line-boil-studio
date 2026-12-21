@@ -253,9 +253,9 @@ export default function App() {
   }, [state.gifResult])
 
   return (
-    <div className="min-h-screen bg-white text-[#1A1A1A]">
+    <div className="min-h-screen bg-surface text-ink">
       {/* Header */}
-      <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-gray-200 px-4 flex items-center">
+      <header className="sticky top-0 z-20 h-14 bg-surface/95 backdrop-blur border-b border-line px-4 flex items-center">
         <a
           href="./"
           onClick={(e) => {
@@ -265,8 +265,7 @@ export default function App() {
           className="flex items-center gap-2 sm:gap-3 shrink-0 hover:opacity-80 transition-opacity"
         >
           <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center"
-            style={{ backgroundColor: '#6C63FF' }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center bg-brand"
             aria-hidden="true"
           >
             <svg
@@ -285,7 +284,7 @@ export default function App() {
               <path d="M5 20 C 8 18, 16 24, 19 22" />
             </svg>
           </div>
-          <h1 className="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap" style={{ color: '#1A1A1A' }}>
+          <h1 className="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap text-ink">
             Line Boil Studio
           </h1>
         </a>
@@ -296,7 +295,7 @@ export default function App() {
             target="_blank"
             rel="noopener noreferrer"
             title={t.header.githubTitle}
-            className="hidden sm:inline-block whitespace-nowrap text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
+            className="hidden sm:inline-block whitespace-nowrap text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-surface-hover text-ink-muted hover:text-ink-secondary"
           >
             GitHub
           </a>
@@ -305,7 +304,7 @@ export default function App() {
             target="_blank"
             rel="noopener noreferrer"
             title={t.header.feedbackTitle}
-            className="whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
+            className="whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-surface-hover text-ink-muted hover:text-ink-secondary"
           >
             {t.header.feedback}
           </a>
@@ -316,8 +315,7 @@ export default function App() {
               scrollToGuide()
             }}
             title={t.header.guideTitle}
-            className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100"
-            style={{ color: '#6C63FF' }}
+            className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-surface-hover text-brand"
           >
             <span>{t.header.guide}</span>
           </a>
@@ -325,7 +323,7 @@ export default function App() {
             href={t.lang === 'en' ? '../' : './en/'}
             hrefLang={t.lang === 'en' ? 'ko' : 'en'}
             title={t.header.otherLangTitle}
-            className="whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
+            className="whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-surface-hover text-ink-muted hover:text-ink-secondary"
           >
             {t.header.otherLang}
           </a>
@@ -337,13 +335,13 @@ export default function App() {
         <div
           role="alert"
           aria-live="assertive"
-          className="bg-red-50 border-b border-red-200 px-4 py-2 text-sm text-red-700 flex items-center gap-2"
+          className="bg-danger-subtle border-b border-danger-line px-4 py-2 text-sm text-danger-strong flex items-center gap-2"
         >
           <span className="flex-1">{state.error}</span>
           <button
             onClick={() => dispatch({ type: 'SET_ERROR', payload: null })}
             aria-label={t.header.closeError}
-            className="px-2 text-red-500 hover:text-red-700 cursor-pointer"
+            className="px-2 text-danger hover:text-danger-strong cursor-pointer"
           >
             ✕
           </button>
@@ -407,7 +405,7 @@ export default function App() {
         </main>
 
         {/* Sidebar: 모바일은 본문 아래, md+는 우측 */}
-        <aside className="w-full md:w-72 border-t md:border-t-0 md:border-l border-gray-200 shrink-0 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] md:overflow-y-auto">
+        <aside className="w-full md:w-72 border-t md:border-t-0 md:border-l border-line shrink-0 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] md:overflow-y-auto">
           <Sidebar
             params={state.params}
             activePreset={state.activePreset}
@@ -424,7 +422,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white text-sm px-4 py-2 rounded-lg shadow-lg max-w-[90vw]"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-surface-inverse text-white text-sm px-4 py-2 rounded-lg shadow-lg max-w-[90vw]"
         >
           {toast}
         </div>
