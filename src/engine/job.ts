@@ -3,12 +3,18 @@
  *
  * 'frames': 미리보기용 프레임 배열 반환 (작은 해상도)
  * 'noise' : GPU 미리보기용 노이즈 필드만 (dx,dy 인터리브)
- * 'encode': 프레임을 하나씩 렌더하자마자 인코딩 (GIF / APNG / MP4) → 결과 바이트만 반환
+ * 'encode': 프레임을 하나씩 렌더하자마자 인코딩 → 결과 바이트만 반환
+ *   GIF / APNG / MP4: 애니메이션 한 파일
+ *   PNG_SEQ: 프레임마다 PNG + frames.json → 무압축 ZIP (첫 프레임 PNG를 미리보기로 따로 보냄)
+ *   SPRITE: 모든 프레임을 한 장의 PNG 시트로
  */
 
 import { GIFEncoder, applyPalette, quantize, type ColorFormat, type Palette } from 'gifenc'
-import { ApngWriter } from './apng'
+import { zipSync } from 'fflate'
+import type { OutputFormat, SpriteLayout } from '../types'
+import { ApngWriter, encodePng } from './apng'
 import { forEachFrame, generateFrames, noiseFrames, type RenderSpec } from './render'
+import { blitFrame, spriteSize } from './sprite'
 
 interface JobBase {
   width: number
@@ -21,23 +27,27 @@ interface JobBase {
 export type JobRequest =
   | (JobBase & { kind: 'frames' })
   | (JobBase & { kind: 'noise' })
-  | (JobBase & {
-      kind: 'encode'
-      format: 'GIF' | 'APNG' | 'MP4'
-      fps: number
-      transparent: boolean
-      /** APNG 256색 모드 */
-      compact: boolean
-    })
+  | (JobBase & EncodeOptions & { kind: 'encode' })
+
+export interface EncodeOptions {
+  format: OutputFormat
+  fps: number
+  transparent: boolean
+  /** APNG 256색 모드 */
+  compact: boolean
+  /** PNG 프레임 파일 이름 앞부분 */
+  name: string
+  spriteLayout: SpriteLayout
+}
 
 export type JobMessage =
   | { type: 'progress'; done: number; total: number }
   | { type: 'frames'; buffers: ArrayBuffer[] }
   | { type: 'noise'; buffers: ArrayBuffer[]; w: number; h: number }
-  | { type: 'encoded'; buffer: ArrayBuffer; mime: string }
+  | { type: 'encoded'; buffer: ArrayBuffer; mime: string; preview?: ArrayBuffer }
   | { type: 'error'; message: string }
 
-const MIME = { GIF: 'image/gif', APNG: 'image/png', MP4: 'video/mp4' } as const
+const MIME = { GIF: 'image/gif', APNG: 'image/png', MP4: 'video/mp4', PNG_SEQ: 'application/zip', SPRITE: 'image/png' } as const
 
 export type Post = (msg: JobMessage, transfer?: Transferable[]) => void
 
@@ -106,6 +116,40 @@ function encodeApng(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData
   return writer!.finish()
 }
 
+/** 프레임 번호 → 001, 002 … */
+export const frameFileName = (name: string, i: number) => `${name}_${String(i + 1).padStart(3, '0')}.png`
+
+function encodePngSequence(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): { zip: Uint8Array; first: Uint8Array } {
+  const { width, height, spec, seed, fps, name } = req
+  const files: Record<string, Uint8Array> = {}
+  let first: Uint8Array | null = null
+  forEachFrame(src, spec, seed, (frame, i) => {
+    const png = encodePng(frame.data, width, height)
+    first ??= png
+    files[frameFileName(name, i)] = png
+    post({ type: 'progress', done: i + 1, total: spec.frameCount })
+  })
+  const info = { fps, frameCount: spec.frameCount, width, height, loop: true }
+  files['frames.json'] = new TextEncoder().encode(JSON.stringify(info, null, 2) + '\n')
+  // PNG는 이미 압축돼 있으므로 ZIP은 무압축
+  return { zip: zipSync(files, { level: 0 }), first: first! }
+}
+
+function encodeSprite(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): Uint8Array {
+  const { width, height, spec, seed, transparent, spriteLayout } = req
+  const size = spriteSize(width, height, spec.frameCount, spriteLayout)
+  if (size.tooBig) throw new Error('SPRITE_TOO_BIG')
+  const sheet = new Uint8ClampedArray(size.width * size.height * 4)
+  if (!transparent) sheet.fill(255) // 남는 칸은 흰 배경
+  forEachFrame(src, spec, seed, (frame, i) => {
+    blitFrame(sheet, size.width, frame.data, width, height, i, size.cols)
+    post({ type: 'progress', done: i + 1, total: spec.frameCount + 1 })
+  })
+  const png = encodePng(sheet, size.width, size.height)
+  post({ type: 'progress', done: spec.frameCount + 1, total: spec.frameCount + 1 })
+  return png
+}
+
 export async function executeJob(req: JobRequest, post: Post): Promise<void> {
   try {
     if (req.kind === 'noise') {
@@ -131,15 +175,22 @@ export async function executeJob(req: JobRequest, post: Post): Promise<void> {
       return
     }
     let bytes: Uint8Array
+    let preview: ArrayBuffer | undefined
     if (req.format === 'MP4') {
       // mediabunny는 MP4를 고를 때만 불러온다
       const { encodeMp4 } = await import('./mp4')
       bytes = await encodeMp4(src, req.spec, req.seed, req.fps, (done, total) => post({ type: 'progress', done, total }))
+    } else if (req.format === 'PNG_SEQ') {
+      const { zip, first } = encodePngSequence(req, src, post)
+      bytes = zip
+      preview = first.slice().buffer as ArrayBuffer
+    } else if (req.format === 'SPRITE') {
+      bytes = encodeSprite(req, src, post)
     } else {
       bytes = req.format === 'APNG' ? encodeApng(req, src, post) : encodeGif(req, src, post)
     }
     const buffer = bytes.slice().buffer as ArrayBuffer
-    post({ type: 'encoded', buffer, mime: MIME[req.format] }, [buffer])
+    post({ type: 'encoded', buffer, mime: MIME[req.format], preview }, preview ? [buffer, preview] : [buffer])
   } catch (err) {
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) })
   }

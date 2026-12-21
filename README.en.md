@@ -13,7 +13,7 @@
   </tr>
 </table>
 
-Upload a single image and get a GIF, APNG or MP4 with a hand-drawn **line boil** wobble.
+Upload a single image and get a GIF, APNG or MP4 with a hand-drawn **line boil** wobble, or PNG frames and a sprite sheet for your editing tools.
 Everything runs in your browser: your image is never uploaded to a server, and there is no sign-up.
 
 ---
@@ -29,8 +29,11 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 - Output formats **GIF / APNG / MP4**
   - APNG: full color with smooth transparency, plus a "Smaller file (256 colors)" option
   - MP4: for social media, looped to at least 3 seconds (browsers with WebCodecs)
+- Frame export **PNG frames / Sprite sheet**
+  - PNG frames: one PNG per frame in a ZIP, with `frames.json` (fps, frame count, size). Import as an image sequence in tools like CapCut, Premiere or Clip Studio
+  - Sprite sheet: every frame on one PNG, as a grid or a single row. For game engines and Aseprite
 - **White / transparent** background, edge padding, output size **100% · 75% · 50% · 25% · 300 DPI**, memory warning
-- **Batch (ZIP)**: process up to 30 images with the current settings
+- **Batch (ZIP)**: process up to 30 images with the current settings (PNG frames go into one folder per image)
 - **Copy settings link**: share your settings and wobble pattern in the URL; settings are saved automatically
 - 7 built-in presets by drawing type, with thumbnails made from your image; hover (long-press on mobile) to preview the motion
 - Your own presets: create, rename, export / import as JSON (wobble style included)
@@ -88,7 +91,7 @@ line-boil-studio/
     ├── state/                     # Reducer · saved settings / share links · preset validation
     ├── hooks/useLivePreview.ts    # Live preview (GPU / CPU)
     ├── components/                # Uploader · preview · parameters · output · sidebar · guide
-    ├── engine/                    # Noise, rendering, WebGL2, Worker jobs, GIF/APNG/MP4 encoders, batch ZIP
+    ├── engine/                    # Noise, rendering, WebGL2, Worker jobs, GIF/APNG/MP4/PNG encoders, sprite sheets, batch ZIP
     └── utils/                     # Output size · file conversion · download
 ```
 

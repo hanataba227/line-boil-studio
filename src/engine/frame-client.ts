@@ -5,7 +5,7 @@
  * Worker를 쓸 수 없는 환경(테스트 등)에서는 같은 작업 코드를 메인 스레드에서 실행한다.
  */
 
-import type { JobMessage, JobRequest } from './job'
+import type { EncodeOptions, JobMessage, JobRequest } from './job'
 import type { RenderSpec } from './render'
 
 export interface JobOptions {
@@ -102,14 +102,18 @@ export async function renderNoiseFields(
   return { fields: res.buffers.map((b) => new Float32Array(b)), w: res.w, h: res.h }
 }
 
+/** 결과 파일과, 화면에 못 보여 주는 결과(ZIP)일 때의 첫 프레임 PNG */
 export async function encodeAnimation(
   src: ImageData,
   spec: RenderSpec,
   seed: number,
-  enc: { format: 'GIF' | 'APNG' | 'MP4'; fps: number; transparent: boolean; compact: boolean },
+  enc: EncodeOptions,
   opts: JobOptions = {},
-): Promise<Blob> {
+): Promise<{ blob: Blob; preview?: Blob }> {
   const res = await run({ kind: 'encode', ...base(src, spec, seed), ...enc }, opts)
   if (res.type !== 'encoded') throw new Error('인코딩 결과가 없습니다.')
-  return new Blob([res.buffer], { type: res.mime })
+  return {
+    blob: new Blob([res.buffer], { type: res.mime }),
+    preview: res.preview ? new Blob([res.preview], { type: 'image/png' }) : undefined,
+  }
 }

@@ -3,7 +3,7 @@
  * 서버·계정 없이 설정을 보존/공유하기 위한 것. 알 수 없는 값은 버리고 기본값을 쓴다.
  */
 
-import type { ProcessingParams } from '../types'
+import type { OutputFormat, ProcessingParams } from '../types'
 import {
   DEFAULT_PARAMS,
   LINE_SENSITIVITY_LIMITS,
@@ -32,6 +32,7 @@ const NUM_KEYS: [string, NumKey, { min: number; max: number }][] = [
 ]
 
 const SCALES = ['1', '0.75', '0.5', '0.25', 'print300'] as const
+const FORMATS = ['GIF', 'APNG', 'MP4', 'PNG_SEQ', 'SPRITE'] as const satisfies readonly OutputFormat[]
 
 export function encodeSettings({ params: p, seed }: Settings): string {
   const q = new URLSearchParams({ v: '1' })
@@ -42,6 +43,7 @@ export function encodeSettings({ params: p, seed }: Settings): string {
   q.set('os', String(p.outputScale))
   q.set('bg', p.background === 'transparent' ? 't' : 'w')
   q.set('ac', p.apngCompact ? '1' : '0')
+  q.set('sl', p.spriteLayout === 'row' ? 'r' : 'g')
   q.set('seed', (seed >>> 0).toString(36))
   return q.toString()
 }
@@ -61,13 +63,15 @@ export function decodeSettings(str: string): { params: Partial<ProcessingParams>
   const lo = q.get('lo')
   if (lo === '0' || lo === '1') params.lineOnly = lo === '1'
   const fmt = q.get('fmt')
-  if (fmt === 'GIF' || fmt === 'APNG' || fmt === 'MP4') params.outputFormat = fmt
+  if (fmt && (FORMATS as readonly string[]).includes(fmt)) params.outputFormat = fmt as OutputFormat
   const os = q.get('os') as (typeof SCALES)[number] | null
   if (os && SCALES.includes(os)) params.outputScale = os === 'print300' ? 'print300' : (Number(os) as 1)
   const bg = q.get('bg')
   if (bg === 't' || bg === 'w') params.background = bg === 't' ? 'transparent' : 'white'
   const ac = q.get('ac')
   if (ac === '0' || ac === '1') params.apngCompact = ac === '1'
+  const sl = q.get('sl')
+  if (sl === 'g' || sl === 'r') params.spriteLayout = sl === 'r' ? 'row' : 'grid'
   const seedRaw = q.get('seed')
   const seed = seedRaw ? parseInt(seedRaw, 36) : NaN
   return { params, seed: Number.isFinite(seed) ? seed >>> 0 : undefined }

@@ -6,8 +6,9 @@ import type {
   OutputFormat,
   OutputScale,
   ProcessingParams,
+  SpriteLayout,
 } from '../types'
-import { estimateMemory, outputDims } from '../engine/encoder'
+import { estimateMemory, outputDims, sheetDims } from '../engine/encoder'
 import { formatBytes } from '../utils/format'
 import { PADDING_LIMITS } from '../constants/presets'
 import { useT, type Messages } from '../i18n'
@@ -32,12 +33,38 @@ interface Props {
   batchStatus?: string | null
 }
 
-function formats(t: Messages): { value: OutputFormat; label: string; hint: string }[] {
+interface FormatOption {
+  value: OutputFormat
+  label: string
+  hint: string
+}
+
+/** 애니메이션 한 파일 / 프레임 따로 — 두 묶음으로 보여 준다 */
+function formatGroups(t: Messages): { label: string; items: FormatOption[] }[] {
   return [
-    { value: 'GIF', label: 'GIF', hint: t.output.gifHint },
-    { value: 'APNG', label: 'APNG', hint: t.output.apngHint },
-    // C7: WebCodecs가 있는 브라우저에서만
-    ...(supportsMp4() ? [{ value: 'MP4' as const, label: 'MP4', hint: t.output.mp4Hint }] : []),
+    {
+      label: t.output.formatAnim,
+      items: [
+        { value: 'GIF', label: 'GIF', hint: t.output.gifHint },
+        { value: 'APNG', label: 'APNG', hint: t.output.apngHint },
+        // C7: WebCodecs가 있는 브라우저에서만
+        ...(supportsMp4() ? [{ value: 'MP4' as const, label: 'MP4', hint: t.output.mp4Hint }] : []),
+      ],
+    },
+    {
+      label: t.output.formatFrames,
+      items: [
+        { value: 'PNG_SEQ', label: t.output.formatLabel('PNG_SEQ'), hint: t.output.pngSeqHint },
+        { value: 'SPRITE', label: t.output.formatLabel('SPRITE'), hint: t.output.spriteHint },
+      ],
+    },
+  ]
+}
+
+function layouts(t: Messages): { value: SpriteLayout; label: string }[] {
+  return [
+    { value: 'grid', label: t.output.spriteGrid },
+    { value: 'row', label: t.output.spriteRow },
   ]
 }
 
@@ -102,7 +129,7 @@ export default function OutputControls({
 }: Props) {
   const batchRef = useRef<HTMLInputElement>(null)
   const t = useT()
-  const FORMATS = formats(t)
+  const GROUPS = formatGroups(t)
   const SCALES = scales(t)
   const BACKGROUNDS = backgrounds(t)
   const outSize = imageFile ? outputDims(imageFile, params) : null
@@ -111,7 +138,11 @@ export default function OutputControls({
   // 기기 메모리의 1/4 또는 300MB를 넘으면 경고
   const memLimitMB = deviceGB ? Math.min(300, deviceGB * 256) : 300
   const memWarn = memMB > memLimitMB
-  const formatHint = FORMATS.find((f) => f.value === params.outputFormat)?.hint
+  const formatHint = GROUPS.flatMap((g) => g.items).find((f) => f.value === params.outputFormat)?.hint
+  const isSprite = params.outputFormat === 'SPRITE'
+  const sheet = imageFile && isSprite ? sheetDims(imageFile, params) : null
+  const tooBig = !!sheet?.tooBig
+  const canGenerate = !!imageFile && !tooBig
 
   return (
     <section aria-label={t.output.region} className="flex flex-col h-full">
@@ -121,16 +152,23 @@ export default function OutputControls({
         {/* 포맷 */}
         <div>
           <p className="text-xs text-ink-secondary mb-1.5">{t.output.format}</p>
-          <div className="flex gap-3" role="radiogroup" aria-label={t.output.formatGroup}>
-            {FORMATS.map((f) => (
-              <Radio
-                key={f.value}
-                name="outputFormat"
-                value={f.value}
-                label={f.label}
-                checked={params.outputFormat === f.value}
-                onChange={(v) => onParamsChange({ outputFormat: v })}
-              />
+          <div className="flex flex-col gap-2" role="radiogroup" aria-label={t.output.formatGroup}>
+            {GROUPS.map((g) => (
+              <div key={g.label}>
+                <span className="block text-micro text-ink-subtle mb-1">{g.label}</span>
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  {g.items.map((f) => (
+                    <Radio
+                      key={f.value}
+                      name="outputFormat"
+                      value={f.value}
+                      label={f.label}
+                      checked={params.outputFormat === f.value}
+                      onChange={(v) => onParamsChange({ outputFormat: v })}
+                    />
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
           {formatHint && <p className="text-micro text-ink-subtle mt-1">{formatHint}</p>}
@@ -146,6 +184,25 @@ export default function OutputControls({
             </label>
           )}
         </div>
+
+        {/* 스프라이트 시트 배치 */}
+        {isSprite && (
+          <div>
+            <p className="text-xs text-ink-secondary mb-1.5">{t.output.spriteLayout}</p>
+            <div className="flex gap-3" role="radiogroup" aria-label={t.output.spriteLayoutGroup}>
+              {layouts(t).map((l) => (
+                <Radio
+                  key={l.value}
+                  name="spriteLayout"
+                  value={l.value}
+                  label={l.label}
+                  checked={params.spriteLayout === l.value}
+                  onChange={(v) => onParamsChange({ spriteLayout: v })}
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* 배경 */}
         <div>
@@ -221,6 +278,16 @@ export default function OutputControls({
               {t.output.sizeInfo(outSize.fullW, outSize.fullH, memMB)}
             </p>
           )}
+          {sheet && !tooBig && (
+            <p className="text-micro text-ink-subtle mt-0.5" data-testid="sheet-size">
+              {t.output.sheetInfo(sheet.cols, sheet.rows, sheet.width, sheet.height)}
+            </p>
+          )}
+          {sheet && tooBig && (
+            <p role="alert" className="text-micro text-danger mt-1">
+              {t.output.spriteTooBig(sheet.width, sheet.height)}
+            </p>
+          )}
           {memWarn && (
             <p role="status" className="text-micro text-warning mt-1">
               {t.output.memWarn}
@@ -256,15 +323,15 @@ export default function OutputControls({
           ) : (
             <button
               onClick={onGenerate}
-              disabled={!imageFile}
+              disabled={!canGenerate}
               className={[
                 'w-full py-3 rounded-xl text-sm font-semibold transition-colors duration-200',
-                imageFile
+                canGenerate
                   ? 'bg-brand text-white hover:bg-brand-hover active:bg-brand-active cursor-pointer'
                   : 'bg-surface-strong text-ink-subtle cursor-not-allowed',
               ].join(' ')}
             >
-              {t.output.generate(params.outputFormat)}
+              {t.output.generate(t.output.formatLabel(params.outputFormat))}
             </button>
           )}
 

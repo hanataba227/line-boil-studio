@@ -501,7 +501,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
           <div className="flex items-center justify-between">
             <span className="text-xs text-ink-muted">{t.sidebar.format}</span>
             <span className="text-xs font-medium text-ink-strong">
-              {params.outputFormat}
+              {t.output.formatLabel(params.outputFormat)}
             </span>
           </div>
           <div className="flex items-center justify-between">

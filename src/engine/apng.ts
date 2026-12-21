@@ -4,6 +4,8 @@
  * 프레임을 받는 즉시 필터링·압축(fdAT)하고 원본 픽셀은 버린다 → 프레임 수와 무관하게 메모리 일정.
  * - RGBA(풀컬러): 행마다 5가지 PNG 필터 중 오차합이 가장 작은 것 선택
  * - 인덱스(256색): 팔레트 + tRNS, 필터 없음
+ *
+ * encodePng: 같은 청크·필터 코드로 만드는 단일 RGBA PNG (PNG 프레임·스프라이트 시트용)
  */
 
 import { deflate } from 'pako'
@@ -201,4 +203,28 @@ export class ApngWriter {
     this.parts = []
     return out
   }
+}
+
+/** RGBA 픽셀 → PNG 한 장 (8비트 RGBA, 적응형 필터) */
+export function encodePng(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): Uint8Array {
+  const px = rgba instanceof Uint8Array ? rgba : new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.length)
+  const ihdr = new Uint8Array(13)
+  const v = new DataView(ihdr.buffer)
+  v.setUint32(0, width)
+  v.setUint32(4, height)
+  ihdr[8] = 8 // bit depth
+  ihdr[9] = 6 // RGBA
+  const parts = [
+    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflate(filterRgba(px, width, height), { level: 6 })),
+    chunk('IEND', new Uint8Array(0)),
+  ]
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let o = 0
+  for (const p of parts) {
+    out.set(p, o)
+    o += p.length
+  }
+  return out
 }

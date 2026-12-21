@@ -152,7 +152,7 @@ export default function PreviewPane({
             />
           ) : (
             <img
-              src={gifResult.objectUrl}
+              src={gifResult.previewUrl ?? gifResult.objectUrl}
               alt={t.preview.resultAlt}
               className="max-w-full max-h-72 object-contain"
             />
@@ -181,7 +181,7 @@ export default function PreviewPane({
               aria-label={t.preview.generating}
             />
             <p className="text-sm text-ink-secondary">
-              {t.preview.generatingFmt(params.outputFormat)} {progress !== null ? `${Math.round(progress * 100)}%` : ''}
+              {t.preview.generatingFmt(t.output.formatLabel(params.outputFormat))} {progress !== null ? `${Math.round(progress * 100)}%` : ''}
             </p>
           </div>
         )}
@@ -225,7 +225,7 @@ export default function PreviewPane({
         )}
         {showResult ? (
           <p className="text-micro text-ink-subtle">
-            {gifResult.width} × {gifResult.height} px · {gifResult.format} · {formatBytes(gifResult.blob.size)}
+            {gifResult.width} × {gifResult.height} px · {t.output.formatLabel(gifResult.format)} · {formatBytes(gifResult.blob.size)}
           </p>
         ) : (
           imageFile && <p className="text-micro text-ink-subtle">{zoomView ? t.preview.zoomHint : t.preview.hint}</p>

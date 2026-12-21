@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useReducer, useEffect, useRef, useState } from 'react'
 import type { ImageFile, ProcessingParams, PresetId } from './types'
-import { exportAnimation } from './engine/encoder'
+import { exportAnimation, revokeResult, sheetDims, SPRITE_TOO_BIG } from './engine/encoder'
 import { isAbortError } from './engine/frame-client'
 import { MP4_UNSUPPORTED, supportsMp4 } from './engine/mp4-dims'
 import { downloadBlob } from './utils/download'
@@ -61,9 +61,9 @@ export default function App() {
 
   // 결과가 교체/삭제되면 이전 objectUrl 해제
   useEffect(() => {
-    const url = state.gifResult?.objectUrl
+    const r = state.gifResult
     return () => {
-      if (url) URL.revokeObjectURL(url)
+      if (r) revokeResult(r)
     }
   }, [state.gifResult])
 
@@ -134,7 +134,7 @@ export default function App() {
         },
       })
       if (ctrl.signal.aborted) {
-        URL.revokeObjectURL(result.objectUrl)
+        revokeResult(result)
         return
       }
       dispatch({ type: 'DONE', payload: result })
@@ -143,7 +143,11 @@ export default function App() {
       if (isAbortError(err)) return
       dispatch({ type: 'STOP' })
       const raw = err instanceof Error ? err.message : t.app.genericError
-      const message = raw === MP4_UNSUPPORTED ? t.app.mp4Unsupported : raw
+      let message = raw === MP4_UNSUPPORTED ? t.app.mp4Unsupported : raw
+      if (raw === SPRITE_TOO_BIG) {
+        const s = sheetDims(state.imageFile, state.params)
+        message = t.output.spriteTooBig(s.width, s.height)
+      }
       dispatch({ type: 'SET_ERROR', payload: message })
     }
   }, [state.imageFile, state.params, state.seed, t])

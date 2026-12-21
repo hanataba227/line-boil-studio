@@ -15,6 +15,7 @@ const custom: ProcessingParams = {
   background: 'transparent',
   padding: 24,
   apngCompact: true,
+  spriteLayout: 'row',
 }
 
 describe('설정 직렬화', () => {
@@ -22,6 +23,14 @@ describe('설정 직렬화', () => {
     const decoded = decodeSettings(encodeSettings({ params: custom, seed: 123456789 }))
     expect(decoded?.params).toEqual(custom)
     expect(decoded?.seed).toBe(123456789)
+  })
+
+  it('프레임 형식(PNG 프레임·스프라이트)과 시트 배치도 왕복한다', () => {
+    for (const outputFormat of ['PNG_SEQ', 'SPRITE'] as const) {
+      const p = { ...custom, outputFormat }
+      expect(decodeSettings(encodeSettings({ params: p, seed: 1 }))?.params).toEqual(p)
+    }
+    expect(decodeSettings('v=1&sl=x')?.params).not.toHaveProperty('spriteLayout')
   })
 
   it('범위를 벗어난 값은 잘라내고, 잘못된 값은 버린다', () => {

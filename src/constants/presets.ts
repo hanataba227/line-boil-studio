@@ -78,6 +78,7 @@ export const DEFAULT_PARAMS: ProcessingParams = {
   background: 'white',
   padding: 0,
   apngCompact: false,
+  spriteLayout: 'grid',
 }
 
 /** 파라미터 허용 범위 (슬라이더·검증 공용) */

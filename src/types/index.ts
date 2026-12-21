@@ -28,7 +28,11 @@ export interface ModeParams {
   lineSensitivity: number
 }
 
-export type OutputFormat = 'GIF' | 'APNG' | 'MP4'
+/** 애니메이션(GIF·APNG·MP4) 또는 프레임 소재(PNG 프레임 ZIP·스프라이트 시트) */
+export type OutputFormat = 'GIF' | 'APNG' | 'MP4' | 'PNG_SEQ' | 'SPRITE'
+
+/** 스프라이트 시트 배치: 격자(정사각형에 가깝게) / 가로 한 줄 */
+export type SpriteLayout = 'grid' | 'row'
 
 /** 출력 크기: 원본 대비 배율, 또는 EXIF DPI 기준 300 DPI 환산 */
 export type OutputScale = 1 | 0.75 | 0.5 | 0.25 | 'print300'
@@ -43,6 +47,8 @@ export interface OutputParams {
   padding: number
   /** APNG를 256색으로 줄여 용량 절감 */
   apngCompact: boolean
+  /** 스프라이트 시트 배치 */
+  spriteLayout: SpriteLayout
 }
 
 export type ProcessingParams = EffectParams & ModeParams & OutputParams
@@ -52,8 +58,11 @@ export interface GIFResult {
   objectUrl: string
   filename: string
   format: OutputFormat
+  /** 결과 파일 크기(스프라이트는 시트 전체, PNG 프레임은 한 장) */
   width: number
   height: number
+  /** 결과 자체를 화면에 못 보여 줄 때(ZIP) 대신 보여 줄 첫 프레임 */
+  previewUrl?: string
 }
 
 /** 프리셋에 담기는 값: 효과 + 떨림 방식. 출력 설정은 담지 않는다 */

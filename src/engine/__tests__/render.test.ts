@@ -6,6 +6,18 @@ import { mulberry32 } from '../rng'
 import { encodeAnimation, renderPreviewFrames } from '../frame-client'
 import { buildSpec } from '../spec'
 import { DEFAULT_PARAMS } from '../../constants/presets'
+import { unzipSync } from 'fflate'
+import type { EncodeOptions } from '../job'
+
+/** 인코딩 공통 옵션 */
+const opt = (o: Partial<EncodeOptions> & Pick<EncodeOptions, 'format'>): EncodeOptions => ({
+  fps: 8,
+  transparent: false,
+  compact: false,
+  name: 'img',
+  spriteLayout: 'grid',
+  ...o,
+})
 
 function stripes(w: number, h: number, alpha = 255): ImageData {
   const img = new ImageData(w, h)
@@ -127,7 +139,7 @@ describe('인코딩 (Worker 없는 환경 → 인라인)', () => {
   })
 
   it('GIF: 헤더와 프레임 수가 맞다', async () => {
-    const blob = await encodeAnimation(stripes(16, 16), spec, 5, { format: 'GIF', fps: 8, transparent: false, compact: false })
+    const { blob } = await encodeAnimation(stripes(16, 16), spec, 5, opt({ format: 'GIF' }))
     const b = new Uint8Array(await bytesOf(blob))
     expect(String.fromCharCode(...b.slice(0, 6))).toBe('GIF89a')
     let gce = 0
@@ -140,7 +152,7 @@ describe('인코딩 (Worker 없는 환경 → 인라인)', () => {
     const src = stripes(16, 16)
     for (let i = 0; i < 256; i++) src.data[i * 4 + 3] = i % 16 < 8 ? 160 : 0
     const expected = generateFrames(src, spec, 9)
-    const blob = await encodeAnimation(src, spec, 9, { format: 'APNG', fps: 8, transparent: true, compact: false })
+    const { blob } = await encodeAnimation(src, spec, 9, opt({ format: 'APNG', transparent: true }))
     const decoded = UPNG.toRGBA8(UPNG.decode(await bytesOf(blob))).map((x) => new Uint8Array(x))
     expect(decoded).toHaveLength(3)
     decoded.forEach((frame, i) => {
@@ -156,11 +168,65 @@ describe('인코딩 (Worker 없는 환경 → 인라인)', () => {
     // 색이 많은 그라데이션 이미지
     const src = new ImageData(64, 64)
     for (let i = 0; i < 64 * 64; i++) src.data.set([i % 256, (i * 7) % 256, (i * 13) % 256, 255], i * 4)
-    const enc = { format: 'APNG' as const, fps: 8, transparent: false }
-    const full = await encodeAnimation(src, spec, 2, { ...enc, compact: false })
-    const compact = await encodeAnimation(src, spec, 2, { ...enc, compact: true })
+    const { blob: full } = await encodeAnimation(src, spec, 2, opt({ format: 'APNG' }))
+    const { blob: compact } = await encodeAnimation(src, spec, 2, opt({ format: 'APNG', compact: true }))
     expect(compact.size).toBeLessThan(full.size)
     expect(UPNG.decode(await bytesOf(compact)).frames).toHaveLength(3)
+  })
+
+  it('PNG 프레임: ZIP 안 PNG가 생성 프레임과 같고 frames.json·미리보기가 있다', async () => {
+    const src = stripes(16, 12)
+    const expected = generateFrames(src, spec, 4)
+    const { blob, preview } = await encodeAnimation(src, spec, 4, opt({ format: 'PNG_SEQ', fps: 12, name: 'cat' }))
+    expect(blob.type).toBe('application/zip')
+    const files = unzipSync(new Uint8Array(await bytesOf(blob)))
+    expect(Object.keys(files).sort()).toEqual(['cat_001.png', 'cat_002.png', 'cat_003.png', 'frames.json'])
+    expect(JSON.parse(new TextDecoder().decode(files['frames.json']))).toEqual({
+      fps: 12,
+      frameCount: 3,
+      width: 16,
+      height: 12,
+      loop: true,
+    })
+    expected.forEach((exp, i) => {
+      const img = UPNG.decode(files[`cat_00${i + 1}.png`].slice().buffer)
+      expect([img.width, img.height]).toEqual([16, 12])
+      expect(Array.from(new Uint8Array(UPNG.toRGBA8(img)[0]))).toEqual(Array.from(exp.data))
+    })
+    expect(preview).toBeDefined()
+    expect(new Uint8Array(await bytesOf(preview!))).toEqual(files['cat_001.png'])
+  })
+
+  it('스프라이트(격자): 3프레임 → 2×2 시트, 칸마다 생성 프레임, 빈 칸은 흰색', async () => {
+    const src = stripes(8, 6)
+    const expected = generateFrames(src, spec, 7)
+    const { blob, preview } = await encodeAnimation(src, spec, 7, opt({ format: 'SPRITE' }))
+    expect(blob.type).toBe('image/png')
+    expect(preview).toBeUndefined()
+    const img = UPNG.decode(await bytesOf(blob))
+    expect([img.width, img.height]).toEqual([16, 12])
+    const px = new Uint8Array(UPNG.toRGBA8(img)[0])
+    const at = (x: number, y: number) => Array.from(px.slice((y * 16 + x) * 4, (y * 16 + x) * 4 + 4))
+    expected.forEach((exp, i) => {
+      const x0 = (i % 2) * 8
+      const y0 = Math.floor(i / 2) * 6
+      for (let y = 0; y < 6; y++)
+        for (let x = 0; x < 8; x++) expect(at(x0 + x, y0 + y)).toEqual(Array.from(exp.data.slice((y * 8 + x) * 4, (y * 8 + x) * 4 + 4)))
+    })
+    expect(at(12, 9)).toEqual([255, 255, 255, 255])
+  })
+
+  it('스프라이트(가로 한 줄·투명): 시트가 가로로 이어지고 빈 칸 없음', async () => {
+    const { blob } = await encodeAnimation(stripes(8, 6), spec, 7, opt({ format: 'SPRITE', spriteLayout: 'row', transparent: true }))
+    const img = UPNG.decode(await bytesOf(blob))
+    expect([img.width, img.height]).toEqual([24, 6])
+  })
+
+  it('스프라이트가 한계를 넘으면 SPRITE_TOO_BIG', async () => {
+    const big: RenderSpec = { ...spec, frameCount: 2 }
+    await expect(encodeAnimation(new ImageData(4100, 1), big, 1, opt({ format: 'SPRITE', spriteLayout: 'row' }))).rejects.toThrow(
+      'SPRITE_TOO_BIG',
+    )
   })
 
   it('이미 취소된 signal이면 AbortError로 거부된다', async () => {

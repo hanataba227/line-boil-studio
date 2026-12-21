@@ -53,6 +53,38 @@ function renderOutputControls(
 }
 
 describe('OutputControls', () => {
+  it('프레임 묶음에 PNG 프레임·스프라이트 시트가 있고 고르면 형식이 바뀐다', () => {
+    const { onParamsChange } = renderOutputControls()
+    fireEvent.click(screen.getByLabelText('PNG 프레임'))
+    expect(onParamsChange).toHaveBeenCalledWith({ outputFormat: 'PNG_SEQ' })
+    fireEvent.click(screen.getByLabelText('스프라이트 시트'))
+    expect(onParamsChange).toHaveBeenCalledWith({ outputFormat: 'SPRITE' })
+  })
+
+  it('PNG 프레임: 안내 문구와 생성 버튼 이름, 256색 옵션 없음', () => {
+    renderOutputControls({ params: { ...defaultParams, outputFormat: 'PNG_SEQ' } })
+    expect(screen.getByText(/ZIP으로 받아요/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'PNG 프레임 생성하기' })).toBeEnabled()
+    expect(screen.queryByText('용량 줄이기 (256색)')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: '스프라이트 시트 배치 선택' })).not.toBeInTheDocument()
+  })
+
+  it('스프라이트: 배치를 고를 수 있고 시트 크기를 보여 준다', () => {
+    // 800×600, 3프레임, 격자 → 2열 × 2행
+    const { onParamsChange } = renderOutputControls({ params: { ...defaultParams, outputFormat: 'SPRITE', frameCount: 3 } })
+    expect(screen.getByTestId('sheet-size')).toHaveTextContent('시트 2열 × 2행 · 1600 × 1200 px')
+    fireEvent.click(screen.getByLabelText('가로 한 줄'))
+    expect(onParamsChange).toHaveBeenCalledWith({ spriteLayout: 'row' })
+  })
+
+  it('스프라이트 시트가 한계를 넘으면 생성 버튼을 막고 안내한다', () => {
+    // 800×600 × 12프레임 한 줄 → 9600×600 (긴 변 8192 초과)
+    renderOutputControls({ params: { ...defaultParams, outputFormat: 'SPRITE', frameCount: 12, spriteLayout: 'row' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('스프라이트 시트가 너무 커요 (9600×600)')
+    expect(screen.getByRole('button', { name: '스프라이트 시트 생성하기' })).toBeDisabled()
+    expect(screen.queryByTestId('sheet-size')).not.toBeInTheDocument()
+  })
+
   it('여러 장 선택 시 onBatch로 파일을 넘기고, 처리 중에는 진행 상태를 보여준다 (C8)', () => {
     const onBatch = vi.fn()
     const { rerender } = render(
@@ -80,7 +112,7 @@ describe('OutputControls', () => {
     renderOutputControls()
     const group = screen.getByRole('radiogroup', { name: '출력 포맷 선택' })
     const values = Array.from(group.querySelectorAll('input')).map((i) => i.value)
-    expect(values).toEqual(['GIF', 'APNG'])
+    expect(values).toEqual(['GIF', 'APNG', 'PNG_SEQ', 'SPRITE'])
   })
 
   it('WebCodecs를 지원하면 MP4도 표시하고, 투명 배경이면 흰 배경 안내 (C7)', () => {
@@ -89,7 +121,7 @@ describe('OutputControls', () => {
     try {
       renderOutputControls({ params: { ...defaultParams, outputFormat: 'MP4', background: 'transparent' } })
       const group = screen.getByRole('radiogroup', { name: '출력 포맷 선택' })
-      expect(Array.from(group.querySelectorAll('input')).map((i) => i.value)).toEqual(['GIF', 'APNG', 'MP4'])
+      expect(Array.from(group.querySelectorAll('input')).map((i) => i.value)).toEqual(['GIF', 'APNG', 'MP4', 'PNG_SEQ', 'SPRITE'])
       expect(screen.getByText(/MP4는 투명을 지원하지 않아/)).toBeInTheDocument()
     } finally {
       vi.unstubAllGlobals()
