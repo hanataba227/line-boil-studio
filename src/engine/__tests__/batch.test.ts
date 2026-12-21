@@ -15,9 +15,10 @@ vi.mock('../encoder', () => ({
   exportAnimation: async (
     img: { name: string },
     p: { outputFormat: string },
-    _s: number,
+    seed: number,
     opts: { onProgress?: (p: number) => void },
   ) => {
+    if (seed === 666) throw new Error('SPRITE_TOO_BIG')
     opts.onProgress?.(0.5)
     if (p.outputFormat === 'PNG_SEQ') {
       const zip = zipSync({ [`${img.name}_001.png`]: new Uint8Array([1]), 'frames.json': new Uint8Array([2]) })
@@ -27,7 +28,7 @@ vi.mock('../encoder', () => ({
   },
 }))
 
-const { exportBatch, uniqueName } = await import('../batch')
+const { exportBatch, exportVariations, uniqueName } = await import('../batch')
 
 function readZip(blob: Blob): Promise<Record<string, Uint8Array>> {
   return new Promise((resolve) => {
@@ -72,6 +73,39 @@ describe('일괄 처리 (C8)', () => {
       'lineboil_my.dog/frames.json',
       'lineboil_my.dog/my.dog_001.png',
     ])
+  })
+
+  it('변형 받기: 여럿이면 칸 구분자를 붙인 파일을 ZIP으로', async () => {
+    const img = { name: 'cat', width: 2, height: 2, dpi: null, dataUrl: '', format: 'PNG' as const }
+    const items = [
+      { params: DEFAULT_PARAMS, seed: 1, tag: 's1' },
+      { params: DEFAULT_PARAMS, seed: 2, tag: 'bold' },
+      { params: { ...DEFAULT_PARAMS, outputFormat: 'PNG_SEQ' as const }, seed: 3, tag: 'flow' },
+    ]
+    const progress: number[] = []
+    const res = await exportVariations(img, items, { onProgress: (p) => progress.push(p) })
+    expect(res).toMatchObject({ done: 3, failed: 0, filename: 'lineboil_cat_variations_T.zip' })
+    expect(Object.keys(await readZip(res.blob)).sort()).toEqual([
+      'lineboil_cat_bold.gif',
+      'lineboil_cat_flow/cat_001.png',
+      'lineboil_cat_flow/frames.json',
+      'lineboil_cat_s1.gif',
+    ])
+    expect(Math.max(...progress)).toBeLessThanOrEqual(1)
+  })
+
+  it('변형 받기: 하나면 ZIP 없이 그 파일만', async () => {
+    const img = { name: 'cat', width: 2, height: 2, dpi: null, dataUrl: '', format: 'PNG' as const }
+    const res = await exportVariations(img, [{ params: DEFAULT_PARAMS, seed: 1, tag: 'sz' }])
+    expect(res).toMatchObject({ done: 1, failed: 0, filename: 'lineboil_cat_sz.gif' })
+  })
+
+  it('변형 받기: 일부 실패는 건너뛰고, 모두 실패하면 첫 오류를 던진다', async () => {
+    const img = { name: 'cat', width: 2, height: 2, dpi: null, dataUrl: '', format: 'PNG' as const }
+    const ok = { params: DEFAULT_PARAMS, seed: 1, tag: 'a' }
+    const bad = { params: DEFAULT_PARAMS, seed: 666, tag: 'b' }
+    expect(await exportVariations(img, [ok, bad])).toMatchObject({ done: 1, failed: 1 })
+    await expect(exportVariations(img, [bad])).rejects.toThrow('SPRITE_TOO_BIG')
   })
 
   it('취소하면 AbortError', async () => {

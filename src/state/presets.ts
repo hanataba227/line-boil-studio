@@ -28,3 +28,19 @@ export function sanitizePresets(input: unknown): SavedPreset[] {
     return [{ id: p.id, name: p.name.trim().slice(0, 40), params, createdAt: Number(p.createdAt) || Date.now() }]
   })
 }
+
+/** 내 프리셋 저장 위치 (localStorage) */
+export const CUSTOM_PRESETS_KEY = 'line-boil-studio-custom-presets'
+
+export function loadCustomPresets(): SavedPreset[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_PRESETS_KEY)
+    return raw ? sanitizePresets(JSON.parse(raw)) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveCustomPresets(presets: SavedPreset[]): void {
+  localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(presets))
+}

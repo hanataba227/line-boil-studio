@@ -33,6 +33,20 @@ describe('PreviewPane', () => {
     expect(screen.getByText('🔍 확대')).toBeInTheDocument()
   })
 
+  it('단일/변형 전환: 변형을 켜면 그리드 자리에 내용을 보여 주고 단일 미리보기는 숨긴다', () => {
+    const onToggle = vi.fn()
+    const props = { imageFile: img, params: DEFAULT_PARAMS, seed: 1, gifResult: null, isProcessing: false, progress: null }
+    const { rerender } = render(<PreviewPane {...props} variations={{ open: false, onToggle, content: <p>GRID</p> }} />)
+    expect(screen.getByRole('button', { name: '단일' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('GRID')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '변형' }))
+    expect(onToggle).toHaveBeenCalledWith(true)
+    rerender(<PreviewPane {...props} variations={{ open: true, onToggle, content: <p>GRID</p> }} />)
+    expect(screen.getByText('GRID')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '변형' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Line Boil 실시간 미리보기').parentElement).toHaveClass('hidden')
+  })
+
   it('재생/일시정지 버튼', () => {
     const onTogglePlay = vi.fn()
     const { rerender } = render(

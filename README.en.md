@@ -25,6 +25,10 @@ Everything runs in your browser: your image is never uploaded to a server, and t
   - **🔍 Zoom**: renders the same pattern at full resolution; drag to pan
   - **Hold to compare** with the original, play / pause
 - **🎲 Reroll**: keep the settings and draw a new wobble pattern (seeded and reproducible)
+- **Variations**: play several results side by side and pick one
+  - Compare patterns: 4, 6 or 9 cells with the same settings and different patterns. "Reshuffle unselected" keeps the ones you like
+  - Compare presets: the 7 built-in presets plus your most recent custom presets with the same pattern (up to 9 cells)
+  - Click a cell to apply it; tick cells to download them with the current output settings (a ZIP for more than one)
 - Wobble style **Jittery / Smooth** (seamless loop), **Lines only** (backgrounds and fills stay still) with line sensitivity
 - Output formats **GIF / APNG / MP4**
   - APNG: full color with smooth transparency, plus a "Smaller file (256 colors)" option
@@ -37,7 +41,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 - **Copy settings link**: share your settings and wobble pattern in the URL; settings are saved automatically
 - 7 built-in presets by drawing type, with thumbnails made from your image; hover (long-press on mobile) to preview the motion
 - Your own presets: create, rename, export / import as JSON (wobble style included)
-- **Share** on mobile (Web Share), keyboard shortcuts (Space · R · Ctrl+Enter · Esc)
+- **Share** on mobile (Web Share), keyboard shortcuts (Space · R · V · 1–9 · Ctrl+Enter · Esc)
 - **Korean / English** pages, **PWA** (install to home screen, works offline)
 - Progress and cancel; all heavy work streams through a Web Worker
 
@@ -88,9 +92,9 @@ line-boil-studio/
 └── src/
     ├── App.tsx                    # Main screen
     ├── i18n/                      # Korean and English dictionaries
-    ├── state/                     # Reducer · saved settings / share links · preset validation
-    ├── hooks/useLivePreview.ts    # Live preview (GPU / CPU)
-    ├── components/                # Uploader · preview · parameters · output · sidebar · guide
+    ├── state/                     # Reducer · saved settings / share links · preset validation · variation state
+    ├── hooks/                     # Live preview (GPU / CPU) · preset thumbnails · variation cells
+    ├── components/                # Uploader · preview · variation grid · parameters · output · sidebar · guide
     ├── engine/                    # Noise, rendering, WebGL2, Worker jobs, GIF/APNG/MP4/PNG encoders, sprite sheets, batch ZIP
     └── utils/                     # Output size · file conversion · download
 ```

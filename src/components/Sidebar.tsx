@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import * as RadixSlider from '@radix-ui/react-slider'
 import type { EffectParams, ImageFile, PresetId, ProcessingParams, SavedPreset } from '../types'
-import { sanitizePresets } from '../state/presets'
+import { loadCustomPresets, sanitizePresets, saveCustomPresets } from '../state/presets'
 import { PARAM_LIMITS, PRESETS, matchesPreset } from '../constants/presets'
 import { useT, type Messages } from '../i18n'
 import { usePresetThumbnails } from '../hooks/usePresetThumbnails'
@@ -19,8 +19,6 @@ interface Props {
   /** 모든 설정을 기본값으로 */
   onReset?: () => void
 }
-
-const STORAGE_KEY = 'line-boil-studio-custom-presets'
 
 interface MiniSliderConfig {
   key: keyof EffectParams
@@ -41,15 +39,6 @@ function paramSliders(t: Messages): MiniSliderConfig[] {
   ]
 }
 
-function loadCustomPresets(): SavedPreset[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? sanitizePresets(JSON.parse(raw)) : []
-  } catch {
-    return []
-  }
-}
-
 const EXPORT_APP = 'line-boil-studio'
 
 function readText(file: File): Promise<string> {
@@ -59,10 +48,6 @@ function readText(file: File): Promise<string> {
     r.onerror = () => reject(r.error)
     r.readAsText(file)
   })
-}
-
-function saveCustomPresets(presets: SavedPreset[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(presets))
 }
 
 function generateId(): string {

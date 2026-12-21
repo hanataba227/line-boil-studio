@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import type { GIFResult, ImageFile, ProcessingParams } from '../types'
 import { useLivePreview } from '../hooks/useLivePreview'
 import { formatBytes } from '../utils/format'
 import { useT } from '../i18n'
 import { PREVIEW_MAX_PX } from '../constants/presets'
+import { CHECKER_STYLE } from './checker'
 
 /** 확대 미리보기 최대 해상도 (긴 변) */
 const ZOOM_MAX_PX = 2048
@@ -18,14 +19,8 @@ interface Props {
   /** 미리보기 재생 중 여부 (Space로 전환) */
   playing?: boolean
   onTogglePlay?: () => void
-}
-
-const CHECKER_STYLE: CSSProperties = {
-  backgroundColor: 'rgb(var(--surface))',
-  backgroundImage:
-    'linear-gradient(45deg,rgb(var(--line)) 25%,transparent 25%),linear-gradient(-45deg,rgb(var(--line)) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,rgb(var(--line)) 75%),linear-gradient(-45deg,transparent 75%,rgb(var(--line)) 75%)',
-  backgroundSize: '16px 16px',
-  backgroundPosition: '0 0,0 8px,8px -8px,-8px 0',
+  /** 변형 보기 (V1): 켜면 단일 미리보기 대신 content를 보여 준다 */
+  variations?: { open: boolean; onToggle: (open: boolean) => void; content: ReactNode }
 }
 
 export default function PreviewPane({
@@ -37,6 +32,7 @@ export default function PreviewPane({
   progress,
   playing = true,
   onTogglePlay,
+  variations,
 }: Props) {
   const t = useT()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -48,7 +44,8 @@ export default function PreviewPane({
   const [comparing, setComparing] = useState(false)
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
 
-  const showResult = !!gifResult && !isProcessing
+  const varOpen = !!variations?.open && !!imageFile
+  const showResult = !!gifResult && !isProcessing && !varOpen
   const transparentBg = params.background === 'transparent'
   const zoomView = zoomed && !showResult && !!imageFile
 
@@ -100,17 +97,44 @@ export default function PreviewPane({
         <h2 className="text-sm font-semibold text-ink-secondary">
           {showResult ? t.preview.result : t.preview.live}
         </h2>
-        {!showResult && imageFile && (
-          <span className="text-micro text-ink-subtle" aria-live="polite">
-            {preview.isRendering ? t.preview.updating : zoomView ? '' : t.preview.liveHint}
-          </span>
-        )}
+        <div className="flex items-center gap-2 min-w-0">
+          {!showResult && imageFile && (
+            <span className="text-micro text-ink-subtle truncate" aria-live="polite">
+              {varOpen ? t.variations.hint : preview.isRendering ? t.preview.updating : zoomView ? '' : t.preview.liveHint}
+            </span>
+          )}
+          {variations && imageFile && (
+            <div className="flex shrink-0 rounded-md border border-line overflow-hidden" role="group" aria-label={t.variations.viewGroup}>
+              {[
+                { open: false, label: t.variations.single, title: undefined },
+                { open: true, label: t.variations.open, title: t.variations.openTitle },
+              ].map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  aria-pressed={varOpen === o.open}
+                  title={o.title}
+                  onClick={() => variations.onToggle(o.open)}
+                  className={[
+                    'px-2 py-0.5 text-caption transition-colors duration-200 cursor-pointer',
+                    varOpen === o.open ? 'bg-brand text-white' : 'text-ink-secondary hover:bg-surface-hover',
+                  ].join(' ')}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
+
+      {varOpen && variations.content}
 
       <div
         ref={boxRef}
         className={[
           'relative rounded-xl border border-line flex-1 min-h-48',
+          varOpen ? 'hidden' : '',
           zoomView
             ? 'overflow-auto h-72 max-h-72 cursor-grab active:cursor-grabbing touch-none select-none'
             : 'overflow-hidden flex items-center justify-center',
@@ -193,7 +217,7 @@ export default function PreviewPane({
         )}
       </div>
 
-      <div className="flex items-center justify-between mt-1 min-h-5">
+      <div className={['flex items-center justify-between mt-1 min-h-5', varOpen ? 'hidden' : ''].join(' ')}>
         {imageFile && !showResult ? (
           <div className="flex items-center gap-3">
             {onTogglePlay && (

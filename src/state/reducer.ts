@@ -9,6 +9,7 @@ export type Action =
   | { type: 'SET_PARAMS'; payload: Partial<ProcessingParams> }
   | { type: 'SET_PRESET'; payload: PresetId }
   | { type: 'REROLL' }
+  | { type: 'SET_SEED'; payload: number }
   | { type: 'RESET' }
   | { type: 'START' }
   | { type: 'PROGRESS'; payload: number }
@@ -65,6 +66,9 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
       }
     case 'REROLL':
       return { ...state, seed: randomSeed(), gifResult: null }
+    case 'SET_SEED':
+      if (action.payload === state.seed) return state
+      return { ...state, seed: action.payload >>> 0, gifResult: null }
     case 'START':
       return { ...state, isProcessing: true, progress: 0, error: null }
     case 'PROGRESS':

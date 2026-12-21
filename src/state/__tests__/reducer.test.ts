@@ -44,6 +44,13 @@ describe('App reducer', () => {
     expect(detectPreset({ ...DEFAULT_PARAMS, strength: 0.1 + 0.2 + 0.7 })).toBe('subtle') // 부동소수 오차 허용
   })
 
+  it('SET_SEED는 시드를 정하고 결과를 비운다 (같은 시드면 그대로)', () => {
+    const s = reducer(withResult, { type: 'SET_SEED', payload: 12345 })
+    expect(s.seed).toBe(12345)
+    expect(s.gifResult).toBeNull()
+    expect(reducer(s, { type: 'SET_SEED', payload: 12345 })).toBe(s)
+  })
+
   it('다시 섞기는 시드를 바꾸고 결과를 비운다', () => {
     const s = reducer(withResult, { type: 'REROLL' })
     expect(s.seed).not.toBe(withResult.seed)

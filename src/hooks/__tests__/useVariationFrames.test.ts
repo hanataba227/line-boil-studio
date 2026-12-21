@@ -1,0 +1,86 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { renderHook, waitFor } from '@testing-library/react'
+import { DEFAULT_PARAMS } from '../../constants/presets'
+import type { ImageFile } from '../../types'
+
+const calls: { seed: number; signal?: AbortSignal; w: number }[] = []
+let gate: Promise<void> | null = null
+
+vi.mock('../../engine/image', () => ({
+  loadImage: vi.fn(async () => ({})),
+  rasterize: vi.fn((_img: unknown, w: number, h: number) => new ImageData(w, h)),
+}))
+
+vi.mock('../../engine/frame-client', () => ({
+  isAbortError: (e: unknown) => (e as Error)?.name === 'AbortError',
+  renderPreviewFrames: vi.fn(async (src: ImageData, _spec: unknown, seed: number, opts: { signal?: AbortSignal }) => {
+    calls.push({ seed, signal: opts.signal, w: src.width })
+    if (gate) await gate
+    if (opts.signal?.aborted) throw Object.assign(new Error('취소'), { name: 'AbortError' })
+    return [new ImageData(src.width, src.height)]
+  }),
+}))
+
+const { useVariationFrames, VARIATION_PX } = await import('../useVariationFrames')
+
+const image = (name: string, width = 960, height = 480): ImageFile => ({
+  name,
+  width,
+  height,
+  dpi: null,
+  dataUrl: `data:${name}`,
+  format: 'PNG',
+})
+const items = (seeds: number[]) => seeds.map((seed, i) => ({ key: `k${i}`, params: DEFAULT_PARAMS, seed }))
+
+beforeEach(() => {
+  calls.length = 0
+  gate = null
+})
+
+describe('useVariationFrames', () => {
+  it('칸을 240px로 차례대로 렌더해 모든 칸의 프레임을 돌려준다', async () => {
+    const img = image('a')
+    const { result } = renderHook(() => useVariationFrames(img, 'white', 0, items([1, 2, 3, 4])))
+    await waitFor(() => expect(Object.keys(result.current.frames)).toHaveLength(4))
+    expect(calls.map((c) => c.seed)).toEqual([1, 2, 3, 4])
+    expect(calls[0].w).toBe(VARIATION_PX)
+    await waitFor(() => expect(result.current.rendering).toBe(false))
+  })
+
+  it('닫혀 있으면(칸 없음) 아무것도 만들지 않는다', async () => {
+    renderHook(() => useVariationFrames(image('a'), 'white', 0, []))
+    await new Promise((r) => setTimeout(r, 250))
+    expect(calls).toHaveLength(0)
+  })
+
+  it('한 칸만 바뀌면 그 칸만 다시 만든다 (캐시)', async () => {
+    const img = image('a')
+    const { result, rerender } = renderHook(({ list }) => useVariationFrames(img, 'white', 0, list), {
+      initialProps: { list: items([1, 2, 3, 4]) },
+    })
+    await waitFor(() => expect(Object.keys(result.current.frames)).toHaveLength(4))
+    calls.length = 0
+    rerender({ list: items([1, 2, 9, 4]) })
+    await waitFor(() => expect(calls.map((c) => c.seed)).toEqual([9]))
+  })
+
+  it('만드는 중에 이미지를 바꾸면 이전 작업을 취소하고 새 이미지로 다시 시작한다', async () => {
+    let release!: () => void
+    gate = new Promise((r) => (release = r))
+    const list = items([1, 2])
+    const { result, rerender } = renderHook(({ img }) => useVariationFrames(img, 'white', 0, list), {
+      initialProps: { img: image('a') },
+    })
+    await waitFor(() => expect(calls).toHaveLength(1))
+    const first = calls[0].signal!
+    rerender({ img: image('b', 480, 960) })
+    expect(first.aborted).toBe(true)
+    release()
+    gate = null
+    await waitFor(() => expect(Object.keys(result.current.frames)).toHaveLength(2))
+    // 새 이미지(세로로 긴)는 높이가 240px → 폭 120px
+    expect(calls.slice(-2).map((c) => c.w)).toEqual([120, 120])
+    expect(result.current.frames.k0[0].width).toBe(120)
+  })
+})

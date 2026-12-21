@@ -5,6 +5,17 @@ import { isAbortError } from './engine/frame-client'
 import { MP4_UNSUPPORTED, supportsMp4 } from './engine/mp4-dims'
 import { downloadBlob } from './utils/download'
 import { initState, reducer } from './state/reducer'
+import { loadCustomPresets } from './state/presets'
+import {
+  cellParams,
+  cellTag,
+  initialVariations,
+  variationReducer,
+  type VariationCount,
+  type VariationMode,
+} from './state/variations'
+import { useVariationFrames } from './hooks/useVariationFrames'
+import VariationGrid from './components/VariationGrid'
 import { initialSettings, saveSettings, shareUrl } from './state/persist'
 import { randomSeed } from './engine/rng'
 import { track } from './analytics'
@@ -194,14 +205,116 @@ export default function App() {
     [state.params, state.seed, showToast, t],
   )
 
+  // ── 변형 보기 (V1–V8) ─────────────────────────────────────
+  const [vars, varDispatch] = useReducer(variationReducer, initialVariations)
+  const freshSeeds = () => Array.from({ length: 9 }, randomSeed)
+  const setVariationsOpen = useCallback(
+    (open: boolean) => {
+      if (!open) varDispatch({ type: 'CLOSE' })
+      else if (state.imageFile)
+        varDispatch({ type: 'OPEN', currentSeed: state.seed, seeds: freshSeeds(), custom: loadCustomPresets() })
+    },
+    [state.imageFile, state.seed],
+  )
+  // 이미지를 지우면 변형 보기도 닫는다
+  useEffect(() => {
+    if (!state.imageFile) varDispatch({ type: 'CLOSE' })
+  }, [state.imageFile])
+
+  const variationItems = useMemo(
+    () =>
+      vars.open
+        ? vars.cells.map((c) => ({ key: c.key, params: cellParams(c, state.params), seed: c.seed }))
+        : [],
+    [vars.open, vars.cells, state.params],
+  )
+  const variationFrames = useVariationFrames(state.imageFile, state.params.background, state.params.padding, variationItems)
+
+  /** V4: 칸의 시드(또는 프리셋)를 현재 설정에 적용하고 단일 미리보기로 */
+  const applyVariation = useCallback(
+    (index: number) => {
+      const cell = vars.cells[index]
+      if (!cell) return
+      if (cell.preset?.kind === 'builtin') dispatch({ type: 'SET_PRESET', payload: cell.preset.id })
+      else if (cell.preset?.kind === 'custom') dispatch({ type: 'SET_PARAMS', payload: cell.preset.preset.params })
+      dispatch({ type: 'SET_SEED', payload: cell.seed })
+      varDispatch({ type: 'CLOSE' })
+      track(`variation-apply-${vars.mode}`)
+    },
+    [vars.cells, vars.mode],
+  )
+
+  /** V5: 고른 칸을 현재 출력 설정으로 생성해 받기 (하나면 파일, 여럿이면 ZIP) */
+  const downloadVariations = useCallback(async () => {
+    const img = state.imageFile
+    const chosen = vars.cells.filter((c) => c.selected)
+    if (!img || chosen.length === 0) return
+    abortRef.current?.abort()
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
+    dispatch({ type: 'START' })
+    let lastPct = -1
+    try {
+      const { exportVariations } = await import('./engine/batch')
+      const res = await exportVariations(
+        img,
+        chosen.map((c) => ({ params: cellParams(c, state.params), seed: c.seed, tag: cellTag(c) })),
+        {
+          signal: ctrl.signal,
+          onProgress: (p) => {
+            const pct = Math.round(p * 100)
+            if (pct !== lastPct) {
+              lastPct = pct
+              dispatch({ type: 'PROGRESS', payload: p })
+            }
+          },
+        },
+      )
+      dispatch({ type: 'STOP' })
+      downloadBlob(res.blob, res.filename)
+      showToast(t.variations.saved(res.done, res.failed))
+      track('variation-download')
+    } catch (err) {
+      if (isAbortError(err)) return
+      dispatch({ type: 'STOP' })
+      const raw = err instanceof Error ? err.message : t.app.genericError
+      let message = raw === MP4_UNSUPPORTED ? t.app.mp4Unsupported : raw
+      if (raw === SPRITE_TOO_BIG) {
+        const s = sheetDims(img, state.params)
+        message = t.output.spriteTooBig(s.width, s.height)
+      }
+      dispatch({ type: 'SET_ERROR', payload: message })
+    }
+  }, [state.imageFile, state.params, vars.cells, showToast, t])
+
   const handleCancel = useCallback(() => {
     abortRef.current?.abort()
     dispatch({ type: 'STOP' })
   }, [])
 
   // C4: 단축키 — Space 재생/정지, R 다시 섞기, Ctrl/⌘+Enter 생성, Esc 취소
-  const shortcuts = useRef({ togglePlay, handleReroll, handleGenerate, handleCancel, isProcessing: false })
-  shortcuts.current = { togglePlay, handleReroll, handleGenerate, handleCancel, isProcessing: state.isProcessing }
+  const shortcuts = useRef({
+    togglePlay,
+    handleReroll,
+    handleGenerate,
+    handleCancel,
+    isProcessing: false,
+    varOpen: false,
+    varCells: 0,
+    setVariationsOpen,
+    applyVariation,
+  })
+  shortcuts.current = {
+    togglePlay,
+    handleReroll,
+    handleGenerate,
+    handleCancel,
+    isProcessing: state.isProcessing,
+    varOpen: vars.open,
+    varCells: vars.cells.length,
+    setVariationsOpen,
+    applyVariation,
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
@@ -223,6 +336,12 @@ export default function App() {
         k.togglePlay()
       } else if (e.key === 'r' || e.key === 'R') {
         k.handleReroll()
+      } else if (e.key === 'v' || e.key === 'V') {
+        // V: 변형 보기 켜고 끄기
+        k.setVariationsOpen(!k.varOpen)
+      } else if (k.varOpen && /^[1-9]$/.test(e.key) && Number(e.key) <= k.varCells) {
+        // 1~9: 해당 칸 적용
+        k.applyVariation(Number(e.key) - 1)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -374,8 +493,42 @@ export default function App() {
                 gifResult={state.gifResult}
                 isProcessing={state.isProcessing}
                 progress={state.progress}
-                playing={playing}
+                playing={playing && !vars.open}
                 onTogglePlay={togglePlay}
+                variations={
+                  state.imageFile
+                    ? {
+                        open: vars.open,
+                        onToggle: setVariationsOpen,
+                        content: (
+                          <VariationGrid
+                            imageFile={state.imageFile}
+                            params={state.params}
+                            seed={state.seed}
+                            state={vars}
+                            frames={variationFrames.frames}
+                            playing={playing}
+                            busy={state.isProcessing}
+                            onApply={applyVariation}
+                            onToggleSelect={(key) => varDispatch({ type: 'TOGGLE_SELECT', key })}
+                            onMode={(mode: VariationMode) =>
+                              varDispatch({
+                                type: 'SET_MODE',
+                                mode,
+                                currentSeed: state.seed,
+                                seeds: freshSeeds(),
+                                custom: loadCustomPresets(),
+                              })
+                            }
+                            onCount={(count: VariationCount) => varDispatch({ type: 'SET_COUNT', count, seeds: freshSeeds() })}
+                            onReshuffle={() => varDispatch({ type: 'RESHUFFLE', seeds: freshSeeds() })}
+                            onNewPattern={() => varDispatch({ type: 'NEW_PATTERN', seed: randomSeed() })}
+                            onDownload={downloadVariations}
+                          />
+                        ),
+                      }
+                    : undefined
+                }
               />
             </div>
 
