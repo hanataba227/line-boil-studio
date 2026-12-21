@@ -18,11 +18,14 @@
 
 ## ✨ 주요 기능
 
-- PNG / JPG 이미지 업로드 → Line Boil GIF 즉시 생성
+- PNG / JPG / WebP 업로드 (드래그앤드롭 · 클릭 · **Ctrl+V 붙여넣기**)
+- **실시간 미리보기** — 값을 바꾸면 축소 해상도로 즉시 재생 (최종 결과와 같은 모양)
+- **🎲 다시 섞기** — 같은 설정으로 떨림 패턴만 새로 뽑기 (시드 기반, 재현 가능)
+- 출력 포맷 **GIF / APNG** (APNG는 풀컬러 + 부드러운 투명)
+- 배경 **흰색 / 투명**, 출력 크기 **원본·75%·50%·25%·300 DPI 환산**
+- 진행률 표시 · 생성 취소 · 결과 파일 크기 표시
 - 3가지 빌트인 프리셋 (Subtle · Soft · Bold) + 커스텀 프리셋 생성/저장/이름 변경
-- 미니 슬라이더로 프리셋 파라미터 직접 조정
-- 원본 해상도 유지 옵션 제공(옵션 미적용시 300 DPI 출력 크기 자동 환산)
-- 생성된 GIF 미리보기 및 다운로드
+- 모든 처리는 Web Worker에서 수행 → 큰 이미지에서도 화면이 멈추지 않음
 
 ---
 
@@ -52,6 +55,8 @@
 
 > **추천:** 선화·스케치에는 Subtle, 채색 일러스트에는 Soft, 강조 효과에는 Bold를 시작점으로 삼아보세요.
 
+> 변형 강도·변형 규모는 **원본 해상도 기준 px** 값이에요. 출력 크기를 줄이면 같은 비율로 함께 줄어들어 모양이 유지돼요.
+
 ---
 
 ## 🗂️ 프로젝트 구조
@@ -64,25 +69,32 @@ line-boil-studio/
 ├── tsconfig.json
 ├── tailwind.config.js
 ├── src/
-│   ├── App.tsx                # 메인 앱 컴포넌트
-│   ├── main.tsx               # 엔트리 포인트
+│   ├── App.tsx                  # 메인 앱 컴포넌트
+│   ├── main.tsx                 # 엔트리 포인트 (HashRouter)
+│   ├── state/reducer.ts         # 앱 상태 (파라미터·시드·진행률)
+│   ├── hooks/useLivePreview.ts  # 실시간 미리보기 (디바운스 + 캔버스 재생)
 │   ├── components/
-│   │   ├── Sidebar.tsx        # 프리셋 선택/생성/저장/이름 변경
-│   │   ├── ParameterSliders.tsx # 5종 파라미터 슬라이더
-│   │   ├── ImageUploader.tsx  # 드래그앤드롭 업로드
-│   │   ├── GifPreview.tsx     # GIF 결과 미리보기
-│   │   └── OutputControls.tsx # 생성/다운로드 버튼
+│   │   ├── Sidebar.tsx          # 프리셋 선택/생성/저장/이름 변경
+│   │   ├── ParameterSliders.tsx # 5종 파라미터 슬라이더 + 다시 섞기
+│   │   ├── ImageUploader.tsx    # 드래그앤드롭 · 붙여넣기 업로드
+│   │   ├── PreviewPane.tsx      # 실시간 미리보기 / 최종 결과
+│   │   └── OutputControls.tsx   # 포맷·배경·크기, 생성/취소/다운로드
 │   ├── engine/
-│   │   ├── displacement.ts    # 변위 맵 생성
-│   │   ├── gaussian-blur.ts   # 가우시안 블러
-│   │   ├── remap.ts           # 픽셀 리매핑
-│   │   └── gif-encoder.ts     # GIF 인코딩
-│   ├── constants/
-│   │   └── presets.ts
+│   │   ├── rng.ts               # 시드 기반 난수 (mulberry32)
+│   │   ├── displacement.ts      # 변위 맵 생성
+│   │   ├── gaussian-blur.ts     # 가우시안 블러
+│   │   ├── remap.ts             # 픽셀 리매핑
+│   │   ├── frames.ts            # 프레임 생성 (알파 premultiply 처리)
+│   │   ├── frames.worker.ts     # 프레임 생성 / APNG 인코딩 Web Worker
+│   │   ├── frame-client.ts      # Worker 호출 · 취소
+│   │   ├── image.ts             # 이미지 로드 · 래스터화
+│   │   └── encoder.ts           # 최종 출력 (GIF / APNG)
+│   ├── constants/presets.ts     # 프리셋 · 파라미터 범위
 │   └── utils/
-│       └── dpi.ts
+│       ├── dpi.ts               # 출력 크기 계산
+│       └── format.ts
 └── .github/workflows/
-    └── deploy.yml             # GitHub Pages 자동 배포
+    └── deploy.yml               # lint → typecheck → test → build → GitHub Pages 배포
 ```
 
 ---
@@ -97,7 +109,21 @@ line-boil-studio/
 | [Tailwind CSS](https://tailwindcss.com)       | 스타일링                         |
 | [Radix UI](https://www.radix-ui.com)          | 슬라이더 · 토스트 등 UI 컴포넌트 |
 | [gif.js](https://jnordberg.github.io/gif.js/) | 클라이언트 사이드 GIF 인코딩     |
+| [UPNG.js](https://github.com/photopea/UPNG.js) | APNG 인코딩                      |
 | [GitHub Pages](https://pages.github.com)      | 정적 호스팅                      |
+
+---
+
+## 🧑‍💻 개발
+
+```bash
+npm ci
+npm run dev        # 개발 서버
+npm run check      # lint + typecheck + test
+npm run build      # 프로덕션 빌드 (dist/)
+```
+
+`main`에 push하면 GitHub Actions가 검증 후 GitHub Pages에 배포합니다. PR에서는 검증만 수행합니다.
 
 ---
 

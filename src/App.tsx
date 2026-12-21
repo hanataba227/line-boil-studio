@@ -1,112 +1,34 @@
 import { useCallback, useReducer, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { AppState, ImageFile, ProcessingParams, GIFResult, PresetName } from './types'
-import { DEFAULT_PARAMS, PRESETS } from './constants/presets'
-import { encodeGIF } from './engine/gif-encoder'
+import { ImageFile, ProcessingParams, PresetName } from './types'
+import { exportAnimation } from './engine/encoder'
+import { isAbortError } from './engine/frame-client'
+import { initialState, reducer } from './state/reducer'
 import ImageUploader from './components/ImageUploader'
 import ParameterSliders from './components/ParameterSliders'
-import GifPreview from './components/GifPreview'
+import PreviewPane from './components/PreviewPane'
 import OutputControls from './components/OutputControls'
 import Sidebar from './components/Sidebar'
-
-// ─── State & Reducer ──────────────────────────────────────────────────────────
-
-type Action =
-  | { type: 'SET_IMAGE'; payload: ImageFile }
-  | { type: 'SET_PARAMS'; payload: Partial<ProcessingParams> }
-  | { type: 'SET_PRESET'; payload: PresetName }
-  | { type: 'SET_GIF_RESULT'; payload: GIFResult | null }
-  | { type: 'SET_PROCESSING'; payload: boolean }
-  | { type: 'SET_ERROR'; payload: string | null }
-
-interface ExtendedAppState extends AppState {
-  error: string | null
-}
-
-const initialState: ExtendedAppState = {
-  imageFile: null,
-  params: DEFAULT_PARAMS,
-  activePreset: 'Subtle',
-  gifResult: null,
-  isProcessing: false,
-  error: null,
-}
-
-function detectPreset(params: ProcessingParams): PresetName {
-  for (const preset of PRESETS) {
-    const p = preset.params
-    if (
-      p.frameCount === params.frameCount &&
-      p.fps === params.fps &&
-      p.strength === params.strength &&
-      p.scale === params.scale &&
-      p.blurRatio === params.blurRatio
-    ) {
-      return preset.name
-    }
-  }
-  return 'Custom'
-}
-
-function reducer(state: ExtendedAppState, action: Action): ExtendedAppState {
-  switch (action.type) {
-    case 'SET_IMAGE':
-      return { ...state, imageFile: action.payload, gifResult: null, error: null }
-    case 'SET_PARAMS': {
-      const newParams = { ...state.params, ...action.payload }
-      const activePreset = detectPreset(newParams)
-      return { ...state, params: newParams, activePreset }
-    }
-    case 'SET_PRESET': {
-      if (action.payload === 'Custom') {
-        return { ...state, activePreset: 'Custom' }
-      }
-      const preset = PRESETS.find((p) => p.name === action.payload)
-      if (!preset) return state
-      return {
-        ...state,
-        activePreset: action.payload,
-        params: { ...state.params, ...preset.params },
-      }
-    }
-    case 'SET_GIF_RESULT':
-      return { ...state, gifResult: action.payload }
-    case 'SET_PROCESSING':
-      return { ...state, isProcessing: action.payload }
-    case 'SET_ERROR':
-      return { ...state, error: action.payload }
-    default:
-      return state
-  }
-}
 
 // ─── App Component ────────────────────────────────────────────────────────────
 
 export default function App() {
   const [state, dispatch] = useReducer(reducer, initialState)
-  const prevObjectUrlRef = useRef<string | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
 
-  // objectUrl 메모리 누수 방지
+  // 결과가 교체/삭제되면 이전 objectUrl 해제
   useEffect(() => {
-    if (state.gifResult?.objectUrl) {
-      const prev = prevObjectUrlRef.current
-      if (prev && prev !== state.gifResult.objectUrl) {
-        URL.revokeObjectURL(prev)
-      }
-      prevObjectUrlRef.current = state.gifResult.objectUrl
+    const url = state.gifResult?.objectUrl
+    return () => {
+      if (url) URL.revokeObjectURL(url)
     }
   }, [state.gifResult])
 
-  // 컴포넌트 언마운트 시 objectUrl 해제
-  useEffect(() => {
-    return () => {
-      if (prevObjectUrlRef.current) {
-        URL.revokeObjectURL(prevObjectUrlRef.current)
-      }
-    }
-  }, [])
+  // 언마운트 시 진행 중 작업 취소
+  useEffect(() => () => abortRef.current?.abort(), [])
 
   const handleImageUpload = useCallback((imageFile: ImageFile) => {
+    abortRef.current?.abort()
     dispatch({ type: 'SET_IMAGE', payload: imageFile })
   }, [])
 
@@ -118,25 +40,47 @@ export default function App() {
     dispatch({ type: 'SET_PRESET', payload: preset })
   }, [])
 
-  const handleGenerateGIF = useCallback(async () => {
+  const handleReroll = useCallback(() => dispatch({ type: 'REROLL' }), [])
+
+  const handleGenerate = useCallback(async () => {
     if (!state.imageFile) {
       dispatch({ type: 'SET_ERROR', payload: '이미지를 먼저 업로드해주세요.' })
       return
     }
+    abortRef.current?.abort()
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
+    dispatch({ type: 'START' })
 
-    dispatch({ type: 'SET_PROCESSING', payload: true })
-    dispatch({ type: 'SET_ERROR', payload: null })
-
+    let lastPct = -1
     try {
-      const result = await encodeGIF(state.imageFile, state.params)
-      dispatch({ type: 'SET_GIF_RESULT', payload: result })
+      const result = await exportAnimation(state.imageFile, state.params, state.seed, {
+        signal: ctrl.signal,
+        onProgress: (p) => {
+          const pct = Math.round(p * 100)
+          if (pct !== lastPct) {
+            lastPct = pct
+            dispatch({ type: 'PROGRESS', payload: p })
+          }
+        },
+      })
+      if (ctrl.signal.aborted) {
+        URL.revokeObjectURL(result.objectUrl)
+        return
+      }
+      dispatch({ type: 'DONE', payload: result })
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'GIF 생성 중 오류가 발생했습니다.'
+      if (isAbortError(err)) return
+      dispatch({ type: 'STOP' })
+      const message = err instanceof Error ? err.message : '생성 중 오류가 발생했습니다.'
       dispatch({ type: 'SET_ERROR', payload: message })
-    } finally {
-      dispatch({ type: 'SET_PROCESSING', payload: false })
     }
-  }, [state.imageFile, state.params])
+  }, [state.imageFile, state.params, state.seed])
+
+  const handleCancel = useCallback(() => {
+    abortRef.current?.abort()
+    dispatch({ type: 'STOP' })
+  }, [])
 
   const handleDownload = useCallback(() => {
     if (!state.gifResult) return
@@ -212,16 +156,24 @@ export default function App() {
         <div
           role="alert"
           aria-live="assertive"
-          className="bg-red-50 border-b border-red-200 px-4 py-2 text-sm text-red-700"
+          className="bg-red-50 border-b border-red-200 px-4 py-2 text-sm text-red-700 flex items-center gap-2"
         >
-          {state.error}
+          <span className="flex-1">{state.error}</span>
+          <button
+            onClick={() => dispatch({ type: 'SET_ERROR', payload: null })}
+            aria-label="오류 메시지 닫기"
+            className="px-2 text-red-500 hover:text-red-700 cursor-pointer"
+          >
+            ✕
+          </button>
         </div>
       )}
 
       {/* Main Layout */}
-      <div className="flex h-[calc(100vh-56px)] overflow-hidden">
+      {/* 모바일: 세로 스크롤 / md+: 본문 + 우측 사이드바 */}
+      <div className="flex flex-col md:flex-row md:h-[calc(100vh-56px)] md:overflow-hidden">
         {/* Main Content - 2x2 Grid */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+        <main className="flex-1 md:overflow-y-auto p-4 md:p-6">
           <div className="max-w-4xl mx-auto space-y-4">
             {/* 상단행: A(ImageUploader) | B(GifPreview) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4" style={{ minHeight: '320px' }}>
@@ -231,28 +183,35 @@ export default function App() {
                 imageFile={state.imageFile}
               />
 
-              {/* B: GIF 미리보기 */}
-              <GifPreview
+              {/* B: 실시간 미리보기 / 최종 결과 */}
+              <PreviewPane
+                imageFile={state.imageFile}
+                params={state.params}
+                seed={state.seed}
                 gifResult={state.gifResult}
                 isProcessing={state.isProcessing}
-                imageFile={state.imageFile}
+                progress={state.progress}
               />
             </div>
 
             {/* 하단행: C(ParameterSliders) | D(OutputControls) */}
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_200px] gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_220px] gap-4">
               {/* C: 파라미터 슬라이더 */}
               <ParameterSliders
                 params={state.params}
                 onChange={handleParamsChange}
+                onReroll={handleReroll}
               />
 
               {/* D: 출력 설정 */}
               <OutputControls
                 params={state.params}
+                imageFile={state.imageFile}
                 gifResult={state.gifResult}
                 isProcessing={state.isProcessing}
-                onGenerate={handleGenerateGIF}
+                progress={state.progress}
+                onGenerate={handleGenerate}
+                onCancel={handleCancel}
                 onParamsChange={handleParamsChange}
                 onDownload={handleDownload}
               />
@@ -260,8 +219,8 @@ export default function App() {
           </div>
         </main>
 
-        {/* Right Sidebar (md+) */}
-        <aside className="hidden md:block w-72 border-l border-gray-200 overflow-y-auto shrink-0">
+        {/* Sidebar: 모바일은 본문 아래, md+는 우측 */}
+        <aside className="w-full md:w-72 border-t md:border-t-0 md:border-l border-gray-200 md:overflow-y-auto shrink-0">
           <Sidebar
             params={state.params}
             activePreset={state.activePreset}

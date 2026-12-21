@@ -1,14 +1,17 @@
 import { useCallback } from 'react'
 import * as RadixSlider from '@radix-ui/react-slider'
-import { ProcessingParams } from '../types'
+import { EffectParams, ProcessingParams } from '../types'
+import { PARAM_LIMITS } from '../constants/presets'
 
 interface Props {
   params: ProcessingParams
   onChange: (params: Partial<ProcessingParams>) => void
+  /** 같은 설정으로 노이즈 패턴만 새로 뽑기 */
+  onReroll?: () => void
 }
 
 interface SliderConfig {
-  key: keyof Pick<ProcessingParams, 'frameCount' | 'fps' | 'strength' | 'scale' | 'blurRatio'>
+  key: keyof EffectParams
   label: string
   min: number
   max: number
@@ -16,50 +19,22 @@ interface SliderConfig {
   format: (v: number) => string
 }
 
-const SLIDERS: SliderConfig[] = [
-  {
-    key: 'frameCount',
-    label: '프레임 수',
-    min: 2,
-    max: 12,
-    step: 1,
-    format: (v) => `${v}`,
-  },
-  {
-    key: 'fps',
-    label: 'FPS',
-    min: 1,
-    max: 24,
-    step: 1,
-    format: (v) => `${v}`,
-  },
-  {
-    key: 'strength',
-    label: '변형 강도',
-    min: 0.1,
-    max: 5.0,
-    step: 0.1,
-    format: (v) => v.toFixed(1),
-  },
-  {
-    key: 'scale',
-    label: '변형 규모 (Scale)',
-    min: 4,
-    max: 64,
-    step: 4,
-    format: (v) => `${v}`,
-  },
-  {
-    key: 'blurRatio',
-    label: '블러 강도',
-    min: 0.01,
-    max: 0.20,
-    step: 0.01,
-    format: (v) => v.toFixed(2),
-  },
-]
+const LABELS: Record<keyof EffectParams, [string, (v: number) => string]> = {
+  frameCount: ['프레임 수', (v) => `${v}`],
+  fps: ['FPS', (v) => `${v}`],
+  strength: ['변형 강도', (v) => v.toFixed(1)],
+  scale: ['변형 규모 (Scale)', (v) => `${v}`],
+  blurRatio: ['블러 강도', (v) => v.toFixed(2)],
+}
 
-export default function ParameterSliders({ params, onChange }: Props) {
+const SLIDERS: SliderConfig[] = (Object.keys(LABELS) as (keyof EffectParams)[]).map((key) => ({
+  key,
+  label: LABELS[key][0],
+  format: LABELS[key][1],
+  ...PARAM_LIMITS[key],
+}))
+
+export default function ParameterSliders({ params, onChange, onReroll }: Props) {
   const handleChange = useCallback(
     (key: keyof ProcessingParams, value: number) => {
       onChange({ [key]: value })
@@ -69,7 +44,19 @@ export default function ParameterSliders({ params, onChange }: Props) {
 
   return (
     <section aria-label="파라미터 슬라이더">
-      <h2 className="text-sm font-semibold text-gray-700 mb-3">파라미터</h2>
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-sm font-semibold text-gray-700">파라미터</h2>
+        {onReroll && (
+          <button
+            type="button"
+            onClick={onReroll}
+            title="같은 설정으로 떨림 패턴만 새로 뽑기"
+            className="text-xs font-medium px-2.5 py-1 rounded-md border border-gray-200 text-gray-600 hover:border-[#6C63FF] hover:text-[#6C63FF] transition-colors duration-200 cursor-pointer"
+          >
+            🎲 다시 섞기
+          </button>
+        )}
+      </div>
       <div className="space-y-4">
         {SLIDERS.map((slider) => {
           const value = params[slider.key] as number

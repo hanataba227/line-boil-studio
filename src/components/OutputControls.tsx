@@ -1,139 +1,215 @@
-import { useCallback, useState } from 'react'
-import { GIFResult, ProcessingParams } from '../types'
+import type {
+  Background,
+  GIFResult,
+  ImageFile,
+  OutputFormat,
+  OutputScale,
+  ProcessingParams,
+} from '../types'
+import { calcOutputSize } from '../utils/dpi'
+import { formatBytes } from '../utils/format'
 
 interface Props {
   params: ProcessingParams
+  imageFile: ImageFile | null
   gifResult: GIFResult | null
   isProcessing: boolean
+  progress: number | null
   onGenerate: () => void
+  onCancel: () => void
   onParamsChange: (params: Partial<ProcessingParams>) => void
   onDownload: () => void
 }
 
-type OutputFormat = 'GIF' | 'WebP' | 'APNG'
+const FORMATS: { value: OutputFormat; label: string; hint: string }[] = [
+  { value: 'GIF', label: 'GIF', hint: '어디서나 재생 · 256색' },
+  { value: 'APNG', label: 'APNG', hint: '풀컬러 · 부드러운 투명' },
+]
 
-function isSafari(): boolean {
-  return /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
+const SCALES: { value: OutputScale; label: string }[] = [
+  { value: 1, label: '원본 (100%)' },
+  { value: 0.75, label: '75%' },
+  { value: 0.5, label: '50%' },
+  { value: 0.25, label: '25%' },
+  { value: 'print300', label: '300 DPI 환산' },
+]
+
+const BACKGROUNDS: { value: Background; label: string }[] = [
+  { value: 'white', label: '흰색' },
+  { value: 'transparent', label: '투명' },
+]
+
+function Radio<T extends string>({
+  name,
+  value,
+  checked,
+  label,
+  onChange,
+}: {
+  name: string
+  value: T
+  checked: boolean
+  label: string
+  onChange: (v: T) => void
+}) {
+  return (
+    <label className="flex items-center gap-1.5 cursor-pointer">
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={() => onChange(value)}
+        className="accent-[#6C63FF] cursor-pointer"
+      />
+      <span className="text-xs text-gray-700">{label}</span>
+    </label>
+  )
 }
-
-const OUTPUT_FORMATS: OutputFormat[] = ['GIF', 'WebP', 'APNG']
 
 export default function OutputControls({
   params,
+  imageFile,
   gifResult,
   isProcessing,
+  progress,
   onGenerate,
+  onCancel,
   onParamsChange,
   onDownload,
 }: Props) {
-  const [toast, setToast] = useState<string | null>(null)
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg)
-    setTimeout(() => setToast(null), 4000)
-  }, [])
-
-  const handleFormatChange = useCallback(
-    (format: OutputFormat) => {
-      if ((format === 'WebP' || format === 'APNG') && isSafari()) {
-        showToast('Safari는 WebP/APNG를 지원하지 않아 GIF로 저장합니다.')
-        onParamsChange({ outputFormat: 'GIF' })
-        return
-      }
-      onParamsChange({ outputFormat: format })
-    },
-    [onParamsChange, showToast],
-  )
+  const outSize = imageFile
+    ? calcOutputSize(imageFile.width, imageFile.height, imageFile.dpi, params.outputScale)
+    : null
+  const formatHint = FORMATS.find((f) => f.value === params.outputFormat)?.hint
 
   return (
     <section aria-label="출력 설정" className="flex flex-col h-full">
       <h2 className="text-sm font-semibold text-gray-700 mb-2">출력 설정</h2>
 
-      <div className="rounded-xl border border-gray-200 bg-[#F5F5F5] p-4 flex flex-col gap-4 flex-1">
-        {/* 포맷 선택 */}
+      <div className="rounded-xl border border-gray-200 bg-[#F5F5F5] p-4 flex flex-col gap-3 flex-1">
+        {/* 포맷 */}
         <div>
           <p className="text-xs text-gray-600 mb-1.5">출력 포맷</p>
-          <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="출력 포맷 선택">
-            {OUTPUT_FORMATS.map((fmt) => (
-              <label
-                key={fmt}
-                className="flex items-center gap-1.5 cursor-pointer"
-                aria-label={`출력 포맷: ${fmt}`}
-              >
-                <input
-                  type="radio"
-                  name="outputFormat"
-                  value={fmt}
-                  checked={params.outputFormat === fmt}
-                  onChange={() => handleFormatChange(fmt)}
-                  className="accent-[#6C63FF] cursor-pointer"
-                />
-                <span className="text-xs text-gray-700">{fmt}</span>
-              </label>
+          <div className="flex gap-3" role="radiogroup" aria-label="출력 포맷 선택">
+            {FORMATS.map((f) => (
+              <Radio
+                key={f.value}
+                name="outputFormat"
+                value={f.value}
+                label={f.label}
+                checked={params.outputFormat === f.value}
+                onChange={(v) => onParamsChange({ outputFormat: v })}
+              />
             ))}
           </div>
+          {formatHint && <p className="text-[10px] text-gray-400 mt-1">{formatHint}</p>}
         </div>
 
-        {/* 원본 해상도 유지 */}
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={params.preserveOriginalDpi}
-            onChange={(e) => onParamsChange({ preserveOriginalDpi: e.target.checked })}
-            className="accent-[#6C63FF] cursor-pointer w-4 h-4"
-            aria-label="원본 해상도 유지"
-          />
-          <span className="text-xs text-gray-700">원본 해상도 유지</span>
-        </label>
+        {/* 배경 */}
+        <div>
+          <p className="text-xs text-gray-600 mb-1.5">배경</p>
+          <div className="flex gap-3" role="radiogroup" aria-label="배경 선택">
+            {BACKGROUNDS.map((b) => (
+              <Radio
+                key={b.value}
+                name="background"
+                value={b.value}
+                label={b.label}
+                checked={params.background === b.value}
+                onChange={(v) => onParamsChange({ background: v })}
+              />
+            ))}
+          </div>
+          {params.background === 'transparent' && params.outputFormat === 'GIF' && (
+            <p className="text-[10px] text-amber-600 mt-1">
+              GIF 투명은 가장자리가 거칠 수 있어요. 깔끔한 투명은 APNG를 추천해요.
+            </p>
+          )}
+        </div>
 
-        {/* 버튼들 */}
-        <div className="flex flex-col gap-2 mt-auto">
-          <button
-            onClick={onGenerate}
-            disabled={isProcessing}
-            aria-label="GIF 만들기"
-            className={[
-              'w-full py-3 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer',
-              isProcessing
-                ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                : 'bg-[#6C63FF] text-white hover:bg-[#5b52e0] active:bg-[#4e47c8]',
-            ].join(' ')}
+        {/* 출력 크기 */}
+        <div>
+          <label htmlFor="output-scale" className="text-xs text-gray-600 mb-1.5 block">
+            출력 크기
+          </label>
+          <select
+            id="output-scale"
+            value={String(params.outputScale)}
+            onChange={(e) => {
+              const v = e.target.value
+              onParamsChange({ outputScale: v === 'print300' ? 'print300' : (Number(v) as OutputScale) })
+            }}
+            className="w-full text-xs rounded-md border border-gray-300 bg-white px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#6C63FF]"
           >
-            {isProcessing ? (
-              <span className="flex items-center justify-center gap-2">
-                <span
-                  className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"
-                  aria-hidden="true"
-                />
-                생성 중...
-              </span>
-            ) : (
-              '생성하기'
-            )}
-          </button>
+            {SCALES.map((s) => (
+              <option
+                key={String(s.value)}
+                value={String(s.value)}
+                disabled={s.value === 'print300' && !imageFile?.dpi}
+              >
+                {s.label}
+                {s.value === 'print300' && imageFile && !imageFile.dpi ? ' (DPI 정보 없음)' : ''}
+              </option>
+            ))}
+          </select>
+          {outSize && (
+            <p className="text-[10px] text-gray-400 mt-1" data-testid="output-size">
+              → {outSize.w} × {outSize.h} px
+            </p>
+          )}
+        </div>
 
-          {gifResult && (
+        {/* 버튼 */}
+        <div className="flex flex-col gap-2 mt-auto">
+          {isProcessing ? (
+            <>
+              <div
+                className="w-full h-2 rounded-full bg-gray-200 overflow-hidden"
+                role="progressbar"
+                aria-label="생성 진행률"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round((progress ?? 0) * 100)}
+              >
+                <div
+                  className="h-full bg-[#6C63FF] transition-[width] duration-150"
+                  style={{ width: `${Math.round((progress ?? 0) * 100)}%` }}
+                />
+              </div>
+              <button
+                onClick={onCancel}
+                className="w-full py-3 rounded-xl text-sm font-semibold border border-gray-300 text-gray-600 bg-white hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
+              >
+                취소
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={onGenerate}
+              disabled={!imageFile}
+              className={[
+                'w-full py-3 rounded-xl text-sm font-semibold transition-colors duration-200',
+                imageFile
+                  ? 'bg-[#6C63FF] text-white hover:bg-[#5b52e0] active:bg-[#4e47c8] cursor-pointer'
+                  : 'bg-gray-200 text-gray-400 cursor-not-allowed',
+              ].join(' ')}
+            >
+              {params.outputFormat} 생성하기
+            </button>
+          )}
+
+          {gifResult && !isProcessing && (
             <button
               onClick={onDownload}
               aria-label={`다운로드: ${gifResult.filename}`}
               className="w-full py-3 rounded-xl text-sm font-semibold border border-[#6C63FF] text-[#6C63FF] hover:bg-purple-50 transition-colors duration-200 cursor-pointer"
             >
-              다운로드
+              다운로드 · {formatBytes(gifResult.blob.size)}
             </button>
           )}
         </div>
       </div>
-
-      {/* Toast */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-4 right-4 z-50 bg-gray-900 text-white text-sm px-4 py-2 rounded-lg shadow-lg max-w-xs"
-        >
-          {toast}
-        </div>
-      )}
     </section>
   )
 }

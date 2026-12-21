@@ -7,7 +7,7 @@ declare module 'gif.js' {
     workerScript?: string
     repeat?: number
     background?: string
-    transparent?: string | null
+    transparent?: number | null
     dither?: boolean | string
     debug?: boolean
   }

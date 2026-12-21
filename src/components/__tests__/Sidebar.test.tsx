@@ -9,8 +9,9 @@ const defaultParams: ProcessingParams = {
   strength: 1.0,
   scale: 32,
   blurRatio: 0.02,
-  preserveOriginalDpi: false,
   outputFormat: 'GIF',
+  outputScale: 1,
+  background: 'white',
 }
 
 function renderSidebar(overrides: {
@@ -106,10 +107,21 @@ describe('Sidebar', () => {
     expect(screen.getByText('GIF')).toBeInTheDocument()
   })
 
-  it('preserveOriginalDpi 상태가 표시된다', () => {
-    renderSidebar({ params: { ...defaultParams, preserveOriginalDpi: true } })
+  it('출력 크기와 배경 설정이 표시된다', () => {
+    renderSidebar({ params: { ...defaultParams, outputScale: 0.5, background: 'transparent' } })
 
-    expect(screen.getByText('켜짐')).toBeInTheDocument()
+    expect(screen.getByText('50%')).toBeInTheDocument()
+    expect(screen.getByText('투명')).toBeInTheDocument()
+  })
+
+  it('손상된 localStorage 프리셋은 무시한다', () => {
+    localStorage.setItem(
+      'line-boil-studio-custom-presets',
+      JSON.stringify([{ id: 'x', name: '깨진 프리셋', params: { fps: 'abc' } }]),
+    )
+    renderSidebar()
+
+    expect(screen.queryByText('깨진 프리셋')).not.toBeInTheDocument()
   })
 
   // --- 프리셋 만들기 ---

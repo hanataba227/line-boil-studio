@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, DragEvent, ChangeEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, DragEvent, ChangeEvent } from 'react'
 import { ImageFile } from '../types'
 
 interface Props {
@@ -7,6 +7,13 @@ interface Props {
 }
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20MB
+
+const ACCEPTED_TYPES: Record<string, ImageFile['format']> = {
+  'image/png': 'PNG',
+  'image/jpeg': 'JPG',
+  'image/jpg': 'JPG',
+  'image/webp': 'WebP',
+}
 
 function parseDpiFromExif(file: File): Promise<number | null> {
   return new Promise((resolve) => {
@@ -119,8 +126,9 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
     async (file: File) => {
       setError(null)
 
-      if (!['image/png', 'image/jpeg', 'image/jpg'].includes(file.type)) {
-        setError('PNG, JPG 파일만 지원합니다.')
+      const format = ACCEPTED_TYPES[file.type]
+      if (!format) {
+        setError('PNG, JPG, WebP 파일만 지원합니다.')
         return
       }
 
@@ -139,10 +147,7 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
 
         const { width, height } = await getImageDimensions(dataUrl)
 
-        const format: ImageFile['format'] =
-          file.type === 'image/png' ? 'PNG' : 'JPG'
-
-        const baseName = file.name.replace(/\.[^/.]+$/, '')
+        const baseName = file.name.replace(/\.[^/.]+$/, '') || 'pasted'
 
         onUpload({
           name: baseName,
@@ -160,6 +165,22 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
     },
     [onUpload],
   )
+
+  // 클립보드 붙여넣기 (Ctrl+V / Cmd+V)
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
+      const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith('image/'))
+      const file = item?.getAsFile()
+      if (file) {
+        e.preventDefault()
+        processFile(file)
+      }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [processFile])
 
   const handleDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
     e.preventDefault()
@@ -221,7 +242,7 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
         <input
           ref={inputRef}
           type="file"
-          accept="image/png,image/jpeg,image/jpg"
+          accept="image/png,image/jpeg,image/jpg,image/webp"
           onChange={handleFileChange}
           className="hidden"
           aria-hidden="true"
@@ -272,7 +293,7 @@ export default function ImageUploader({ onUpload, imageFile }: Props) {
             <p className="text-sm font-medium text-gray-700">
               {isDragging ? '여기에 놓으세요' : '이미지를 드래그하거나 클릭하여 선택'}
             </p>
-            <p className="text-xs text-gray-400">PNG, JPG 지원 · 최대 20MB</p>
+            <p className="text-xs text-gray-400">PNG, JPG, WebP · 최대 20MB · Ctrl+V로 붙여넣기</p>
           </div>
         )}
       </div>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hanataba227.github.io/line-boil-studio/sitemap.xml

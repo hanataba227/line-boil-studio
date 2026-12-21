@@ -73,7 +73,7 @@ describe('ImageUploader', () => {
     // 파일 input이 hidden으로 존재한다
     const fileInput = document.querySelector('input[type="file"]')
     expect(fileInput).toBeInTheDocument()
-    expect(fileInput).toHaveAttribute('accept', 'image/png,image/jpeg,image/jpg')
+    expect(fileInput).toHaveAttribute('accept', 'image/png,image/jpeg,image/jpg,image/webp')
   })
 
   it('20MB 초과 파일에 대해 에러 메시지를 표시한다', async () => {
@@ -113,10 +113,10 @@ describe('ImageUploader', () => {
     expect(errorMsg.textContent).toMatch(/PNG|JPG/)
   })
 
-  it('텍스트 "PNG, JPG 지원 · 최대 20MB"가 표시된다', () => {
+  it('지원 포맷·용량·붙여넣기 안내가 표시된다', () => {
     const onUpload = vi.fn()
     render(<ImageUploader onUpload={onUpload} imageFile={null} />)
 
-    expect(screen.getByText(/PNG, JPG 지원 · 최대 20MB/)).toBeInTheDocument()
+    expect(screen.getByText(/PNG, JPG, WebP · 최대 20MB · Ctrl\+V로 붙여넣기/)).toBeInTheDocument()
   })
 })

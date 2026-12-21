@@ -1,61 +1,40 @@
 import { describe, it, expect } from 'vitest'
-import { calcOutputSize } from '../dpi'
+import { calcOutputSize, fitWithin } from '../dpi'
 
 describe('calcOutputSize', () => {
-  it('dpi=null이면 원본 크기를 반환한다', () => {
-    const result = calcOutputSize(800, 600, null, false)
-    expect(result.w).toBe(800)
-    expect(result.h).toBe(600)
+  it('배율 1이면 원본 크기 그대로', () => {
+    expect(calcOutputSize(800, 600, 72, 1)).toEqual({ w: 800, h: 600 })
   })
 
-  it('preserveOriginalDpi=true이면 원본 크기를 반환한다', () => {
-    // dpi=72이지만 preserveOriginalDpi=true이므로 원본 크기 반환
-    const result = calcOutputSize(800, 600, 72, true)
-    expect(result.w).toBe(800)
-    expect(result.h).toBe(600)
+  it('숫자 배율을 적용한다', () => {
+    expect(calcOutputSize(800, 600, null, 0.5)).toEqual({ w: 400, h: 300 })
+    expect(calcOutputSize(801, 601, null, 0.25)).toEqual({ w: 200, h: 150 })
   })
 
-  it('dpi=72일 때 300/72 배율로 확대한다', () => {
-    const origW = 720
-    const origH = 540
-    const result = calcOutputSize(origW, origH, 72, false)
-
-    // 예상: 720/72*300 = 3000, 540/72*300 = 2250
-    expect(result.w).toBe(3000)
-    expect(result.h).toBe(2250)
+  it("'print300'은 DPI 기준 300 DPI로 환산한다", () => {
+    // 600px @150DPI = 4인치 → 300DPI에서 1200px
+    expect(calcOutputSize(600, 300, 150, 'print300')).toEqual({ w: 1200, h: 600 })
   })
 
-  it('dpi=300이면 원본 크기를 반환한다', () => {
-    // dpi === TARGET_DPI(300)이므로 변환 없이 원본 크기 반환
-    const result = calcOutputSize(1200, 900, 300, false)
-    expect(result.w).toBe(1200)
-    expect(result.h).toBe(900)
+  it("'print300'에서 DPI 정보가 없으면 원본 크기", () => {
+    expect(calcOutputSize(800, 600, null, 'print300')).toEqual({ w: 800, h: 600 })
   })
 
-  it('결과가 4096px를 초과하면 4096으로 클램핑한다', () => {
-    // origW=1400, dpi=72 → 1400/72*300 ≈ 5833 → 4096으로 클램핑
-    const result = calcOutputSize(1400, 200, 72, false)
-    expect(result.w).toBeLessThanOrEqual(4096)
-    expect(result.h).toBeLessThanOrEqual(4096)
+  it('긴 변이 4096px를 넘으면 비율 유지하며 축소한다', () => {
+    expect(calcOutputSize(8192, 4096, null, 1)).toEqual({ w: 4096, h: 2048 })
+    expect(calcOutputSize(1000, 2000, 72, 'print300')).toEqual({ w: 2048, h: 4096 })
   })
 
-  it('클램핑 시 width만 제한되고 height는 비율 유지한다', () => {
-    // origW=2000, origH=100, dpi=72
-    // 변환: w=2000/72*300≈8333, h=100/72*300≈417
-    // w>4096이므로 ratio=4096/8333≈0.4916
-    // 결과: w=4096, h=round(417*0.4916)≈205
-    const result = calcOutputSize(2000, 100, 72, false)
-    expect(result.w).toBe(4096)
-
-    // 비율 확인: w/h ≈ origW/origH = 20/1
-    const origRatio = 2000 / 100
-    const resultRatio = result.w / result.h
-    expect(resultRatio).toBeCloseTo(origRatio, 0)
+  it('최소 1px을 보장한다', () => {
+    expect(calcOutputSize(2, 1, null, 0.25)).toEqual({ w: 1, h: 1 })
   })
+})
 
-  it('dpi=null이고 원본이 4096 초과면 클램핑한다', () => {
-    const result = calcOutputSize(5000, 3000, null, false)
-    expect(result.w).toBeLessThanOrEqual(4096)
-    expect(result.h).toBeLessThanOrEqual(4096)
+describe('fitWithin', () => {
+  it('긴 변을 maxPx로 맞춘다', () => {
+    expect(fitWithin(1000, 500, 480)).toEqual({ w: 480, h: 240 })
+  })
+  it('작은 이미지는 확대하지 않는다', () => {
+    expect(fitWithin(200, 100, 480)).toEqual({ w: 200, h: 100 })
   })
 })

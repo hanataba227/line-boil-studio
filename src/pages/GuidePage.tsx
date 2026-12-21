@@ -203,6 +203,34 @@ export default function GuidePage() {
           </div>
         </section>
 
+        {/* 섹션 4: 출력 설정 */}
+        <section>
+          <div className="flex items-center gap-2 mb-4">
+            <Palette className="w-5 h-5" style={{ color: '#6C63FF' }} />
+            <h2 className="text-xl font-bold">출력 설정 & 팁</h2>
+          </div>
+          <ul className="space-y-2 text-sm text-gray-600 list-disc pl-5">
+                <li>
+                  <span className="font-medium text-gray-800">실시간 미리보기</span> — 이미지를 올리거나 값을 바꾸면 축소 해상도로 바로 재생돼요. 최종 결과와 같은 모양이에요.
+                </li>
+                <li>
+                  <span className="font-medium text-gray-800">🎲 다시 섞기</span> — 설정은 그대로 두고 떨림 패턴만 새로 뽑아요. 마음에 드는 패턴이 나올 때까지 눌러보세요.
+                </li>
+                <li>
+                  <span className="font-medium text-gray-800">GIF / APNG</span> — GIF는 어디서나 재생되지만 256색이에요. APNG는 풀컬러에 부드러운 투명을 지원하지만 용량이 커요.
+                </li>
+                <li>
+                  <span className="font-medium text-gray-800">배경</span> — 투명을 고르면 PNG의 투명 영역을 유지해요. 깔끔한 투명 가장자리가 필요하면 APNG를 쓰세요.
+                </li>
+                <li>
+                  <span className="font-medium text-gray-800">출력 크기</span> — 원본·75%·50%·25% 중 고를 수 있어요. 크기를 줄이면 생성이 빨라지고 파일이 가벼워져요. EXIF DPI 정보가 있는 사진은 300 DPI 환산도 가능해요.
+                </li>
+                <li>
+                  <span className="font-medium text-gray-800">붙여넣기</span> — 캡처한 이미지를 Ctrl+V(⌘+V)로 바로 붙여넣을 수 있어요.
+                </li>
+          </ul>
+        </section>
+
         {/* 하단: GitHub + 건의함 */}
         <section className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-200">
           <a

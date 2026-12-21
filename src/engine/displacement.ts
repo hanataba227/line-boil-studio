@@ -58,6 +58,7 @@ export interface DisplacementMap {
  * @param scale    노이즈 공간 크기 (클수록 변위가 넓은 영역에 분포)
  * @param strength 픽셀 단위 최대 변위
  * @param blurRatio 블러 비율 (저해상도 단계에서 적용)
+ * @param rand     [0,1) 난수 함수 (시드 고정 시 mulberry32 사용)
  * @returns        { dx, dy } — 각각 width * height 크기의 Float32Array
  */
 export function generateDisplacementMap(
@@ -66,6 +67,7 @@ export function generateDisplacementMap(
   scale: number,
   strength: number,
   blurRatio: number = 0,
+  rand: () => number = Math.random,
 ): DisplacementMap {
   if (width <= 0 || height <= 0) {
     throw new Error(`generateDisplacementMap: width(${width}), height(${height}) must be positive`)
@@ -81,8 +83,8 @@ export function generateDisplacementMap(
   const rawDx = new Float32Array(noiseH * noiseW)
   const rawDy = new Float32Array(noiseH * noiseW)
   for (let i = 0; i < noiseH * noiseW; i++) {
-    rawDx[i] = Math.random()
-    rawDy[i] = Math.random()
+    rawDx[i] = rand()
+    rawDy[i] = rand()
   }
 
   // 저해상도 단계에서 가우시안 블러 적용 (연산량 대폭 절감)

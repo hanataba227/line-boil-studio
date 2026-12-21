@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import * as RadixSlider from '@radix-ui/react-slider'
-import { ProcessingParams, PresetName, SavedPreset } from '../types'
-import { PRESETS } from '../constants/presets'
+import { EffectParams, ProcessingParams, PresetName, SavedPreset } from '../types'
+import { PARAM_LIMITS, PRESETS } from '../constants/presets'
 
 interface Props {
   params: ProcessingParams
@@ -13,7 +13,7 @@ interface Props {
 const STORAGE_KEY = 'line-boil-studio-custom-presets'
 
 interface MiniSliderConfig {
-  key: keyof Omit<ProcessingParams, 'preserveOriginalDpi' | 'outputFormat'>
+  key: keyof EffectParams
   label: string
   min: number
   max: number
@@ -22,17 +22,27 @@ interface MiniSliderConfig {
 }
 
 const PARAM_SLIDERS: MiniSliderConfig[] = [
-  { key: 'frameCount', label: '프레임 수', min: 2, max: 12, step: 1, format: (v) => `${v}` },
-  { key: 'fps', label: 'FPS', min: 1, max: 24, step: 1, format: (v) => `${v}` },
-  { key: 'strength', label: '변형 강도', min: 0.1, max: 5.0, step: 0.1, format: (v) => v.toFixed(1) },
-  { key: 'scale', label: 'Scale', min: 4, max: 64, step: 4, format: (v) => `${v}` },
-  { key: 'blurRatio', label: '블러 강도', min: 0.01, max: 0.20, step: 0.01, format: (v) => v.toFixed(2) },
+  { key: 'frameCount', label: '프레임 수', ...PARAM_LIMITS.frameCount, format: (v) => `${v}` },
+  { key: 'fps', label: 'FPS', ...PARAM_LIMITS.fps, format: (v) => `${v}` },
+  { key: 'strength', label: '변형 강도', ...PARAM_LIMITS.strength, format: (v) => v.toFixed(1) },
+  { key: 'scale', label: 'Scale', ...PARAM_LIMITS.scale, format: (v) => `${v}` },
+  { key: 'blurRatio', label: '블러 강도', ...PARAM_LIMITS.blurRatio, format: (v) => v.toFixed(2) },
 ]
 
 function loadCustomPresets(): SavedPreset[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw) as SavedPreset[]
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    // 손상된 항목은 건너뛴다
+    return parsed.filter(
+      (p): p is SavedPreset =>
+        !!p &&
+        typeof p.id === 'string' &&
+        typeof p.name === 'string' &&
+        PARAM_SLIDERS.every(({ key }) => typeof p.params?.[key] === 'number'),
+    )
   } catch {
     // ignore
   }
@@ -47,7 +57,7 @@ function generateId(): string {
   return `preset_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-type DraftParams = Omit<ProcessingParams, 'preserveOriginalDpi' | 'outputFormat'>
+type DraftParams = EffectParams
 
 const DEFAULT_DRAFT: DraftParams = {
   frameCount: 3,
@@ -387,9 +397,17 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-xs text-gray-500">원본 DPI 유지</span>
+            <span className="text-xs text-gray-500">출력 크기</span>
             <span className="text-xs font-medium text-gray-800">
-              {params.preserveOriginalDpi ? '켜짐' : '꺼짐'}
+              {params.outputScale === 'print300'
+                ? '300 DPI 환산'
+                : `${Math.round(params.outputScale * 100)}%`}
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-gray-500">배경</span>
+            <span className="text-xs font-medium text-gray-800">
+              {params.background === 'transparent' ? '투명' : '흰색'}
             </span>
           </div>
         </div>

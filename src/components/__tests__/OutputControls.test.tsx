@@ -1,16 +1,18 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import OutputControls from '../OutputControls'
-import { ProcessingParams, GIFResult } from '../../types'
+import { ProcessingParams, GIFResult, ImageFile } from '../../types'
+import { DEFAULT_PARAMS } from '../../constants/presets'
 
-const defaultParams: ProcessingParams = {
-  frameCount: 3,
-  fps: 8,
-  strength: 1.0,
-  scale: 32,
-  blurRatio: 0.02,
-  preserveOriginalDpi: false,
-  outputFormat: 'GIF',
+const defaultParams: ProcessingParams = { ...DEFAULT_PARAMS }
+
+const mockImage: ImageFile = {
+  name: 'test',
+  width: 800,
+  height: 600,
+  dpi: null,
+  dataUrl: 'data:image/png;base64,xxx',
+  format: 'PNG',
 }
 
 const mockGifResult: GIFResult = {
@@ -22,121 +24,113 @@ const mockGifResult: GIFResult = {
   height: 600,
 }
 
-function renderOutputControls(overrides: {
-  params?: ProcessingParams
-  gifResult?: GIFResult | null
-  isProcessing?: boolean
-} = {}) {
-  const onGenerate = vi.fn()
-  const onParamsChange = vi.fn()
-  const onDownload = vi.fn()
-
+function renderOutputControls(
+  overrides: {
+    params?: ProcessingParams
+    imageFile?: ImageFile | null
+    gifResult?: GIFResult | null
+    isProcessing?: boolean
+    progress?: number | null
+  } = {},
+) {
+  const handlers = {
+    onGenerate: vi.fn(),
+    onCancel: vi.fn(),
+    onParamsChange: vi.fn(),
+    onDownload: vi.fn(),
+  }
   const utils = render(
     <OutputControls
       params={overrides.params ?? defaultParams}
+      imageFile={overrides.imageFile === undefined ? mockImage : overrides.imageFile}
       gifResult={overrides.gifResult ?? null}
       isProcessing={overrides.isProcessing ?? false}
-      onGenerate={onGenerate}
-      onParamsChange={onParamsChange}
-      onDownload={onDownload}
+      progress={overrides.progress ?? null}
+      {...handlers}
     />,
   )
-
-  return { ...utils, onGenerate, onParamsChange, onDownload }
+  return { ...utils, ...handlers }
 }
 
 describe('OutputControls', () => {
   it('section에 "출력 설정" aria-label이 있다', () => {
     renderOutputControls()
-
     expect(screen.getByRole('region', { name: '출력 설정' })).toBeInTheDocument()
   })
 
-  it('GIF, WebP, APNG 포맷 라디오 버튼이 렌더링된다', () => {
+  it('실제로 지원하는 GIF, APNG 포맷만 표시한다', () => {
     renderOutputControls()
-
-    const radioGroup = screen.getByRole('radiogroup', { name: '출력 포맷 선택' })
-    expect(radioGroup).toBeInTheDocument()
-
-    const radios = screen.getAllByRole('radio')
-    expect(radios).toHaveLength(3)
+    const group = screen.getByRole('radiogroup', { name: '출력 포맷 선택' })
+    const values = Array.from(group.querySelectorAll('input')).map((i) => i.value)
+    expect(values).toEqual(['GIF', 'APNG'])
   })
 
-  it('현재 outputFormat에 해당하는 라디오가 체크되어 있다', () => {
-    renderOutputControls({ params: { ...defaultParams, outputFormat: 'WebP' } })
-
-    const radios = screen.getAllByRole('radio')
-    const webpRadio = radios.find((r) => (r as HTMLInputElement).value === 'WebP')
-    expect(webpRadio).toBeChecked()
-  })
-
-  it('포맷 라디오 변경 시 onParamsChange가 호출된다', () => {
+  it('포맷 변경 시 onParamsChange가 호출된다', () => {
     const { onParamsChange } = renderOutputControls()
-
-    const radios = screen.getAllByRole('radio')
-    const webpRadio = radios.find((r) => (r as HTMLInputElement).value === 'WebP')!
-    fireEvent.click(webpRadio)
-
-    expect(onParamsChange).toHaveBeenCalledWith({ outputFormat: 'WebP' })
+    fireEvent.click(screen.getByDisplayValue('APNG'))
+    expect(onParamsChange).toHaveBeenCalledWith({ outputFormat: 'APNG' })
   })
 
-  it('"원본 해상도 유지" 체크박스가 렌더링된다', () => {
-    renderOutputControls()
-
-    const checkbox = screen.getByLabelText('원본 해상도 유지')
-    expect(checkbox).toBeInTheDocument()
-    expect(checkbox).not.toBeChecked()
-  })
-
-  it('체크박스 변경 시 onParamsChange가 호출된다', () => {
+  it('배경 변경 시 onParamsChange가 호출된다', () => {
     const { onParamsChange } = renderOutputControls()
-
-    const checkbox = screen.getByLabelText('원본 해상도 유지')
-    fireEvent.click(checkbox)
-
-    expect(onParamsChange).toHaveBeenCalledWith({ preserveOriginalDpi: true })
+    fireEvent.click(screen.getByDisplayValue('transparent'))
+    expect(onParamsChange).toHaveBeenCalledWith({ background: 'transparent' })
   })
 
-  it('"생성하기" 버튼이 렌더링된다', () => {
+  it('GIF + 투명 조합이면 APNG 추천 안내를 보여준다', () => {
+    renderOutputControls({ params: { ...defaultParams, background: 'transparent' } })
+    expect(screen.getByText(/APNG를 추천/)).toBeInTheDocument()
+  })
+
+  it('출력 크기 변경 시 배율과 예상 픽셀이 반영된다', () => {
+    const { onParamsChange } = renderOutputControls({
+      params: { ...defaultParams, outputScale: 0.5 },
+    })
+    expect(screen.getByTestId('output-size')).toHaveTextContent('400 × 300 px')
+    fireEvent.change(screen.getByLabelText('출력 크기'), { target: { value: '0.25' } })
+    expect(onParamsChange).toHaveBeenCalledWith({ outputScale: 0.25 })
+  })
+
+  it('DPI 정보가 없으면 300 DPI 환산 옵션이 비활성화된다', () => {
     renderOutputControls()
-
-    expect(screen.getByLabelText('GIF 만들기')).toBeInTheDocument()
-    expect(screen.getByText('생성하기')).toBeInTheDocument()
+    const opt = screen.getByRole('option', { name: /300 DPI 환산/ }) as HTMLOptionElement
+    expect(opt.disabled).toBe(true)
   })
 
-  it('생성하기 버튼 클릭 시 onGenerate가 호출된다', () => {
+  it('DPI 정보가 있으면 300 DPI 환산 옵션을 선택할 수 있다', () => {
+    renderOutputControls({ imageFile: { ...mockImage, dpi: 150 } })
+    const opt = screen.getByRole('option', { name: /300 DPI 환산/ }) as HTMLOptionElement
+    expect(opt.disabled).toBe(false)
+  })
+
+  it('이미지가 없으면 생성 버튼이 비활성화된다', () => {
+    renderOutputControls({ imageFile: null })
+    expect(screen.getByRole('button', { name: 'GIF 생성하기' })).toBeDisabled()
+  })
+
+  it('생성 버튼 클릭 시 onGenerate가 호출된다', () => {
     const { onGenerate } = renderOutputControls()
-
-    fireEvent.click(screen.getByLabelText('GIF 만들기'))
-
+    fireEvent.click(screen.getByRole('button', { name: 'GIF 생성하기' }))
     expect(onGenerate).toHaveBeenCalledTimes(1)
   })
 
-  it('isProcessing이 true이면 생성 버튼이 비활성화된다', () => {
-    renderOutputControls({ isProcessing: true })
-
-    const btn = screen.getByLabelText('GIF 만들기')
-    expect(btn).toBeDisabled()
-    expect(screen.getByText('생성 중...')).toBeInTheDocument()
+  it('생성 중에는 진행률과 취소 버튼을 보여준다', () => {
+    const { onCancel } = renderOutputControls({ isProcessing: true, progress: 0.42 })
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42')
+    fireEvent.click(screen.getByRole('button', { name: '취소' }))
+    expect(onCancel).toHaveBeenCalledTimes(1)
   })
 
-  it('gifResult가 없으면 다운로드 버튼이 없다', () => {
-    renderOutputControls({ gifResult: null })
-
-    expect(screen.queryByText('다운로드')).not.toBeInTheDocument()
-  })
-
-  it('gifResult가 있으면 다운로드 버튼이 표시된다', () => {
-    renderOutputControls({ gifResult: mockGifResult })
-
-    expect(screen.getByText('다운로드')).toBeInTheDocument()
-  })
-
-  it('다운로드 버튼 클릭 시 onDownload가 호출된다', () => {
+  it('결과가 있으면 파일 크기와 함께 다운로드 버튼을 보여준다', () => {
     const { onDownload } = renderOutputControls({ gifResult: mockGifResult })
-
-    fireEvent.click(screen.getByText('다운로드'))
-
+    const btn = screen.getByRole('button', { name: /다운로드/ })
+    expect(btn).toHaveTextContent('3 B')
+    fireEvent.click(btn)
     expect(onDownload).toHaveBeenCalledTimes(1)
+  })
+
+  it('결과가 없으면 다운로드 버튼이 없다', () => {
+    renderOutputControls()
+    expect(screen.queryByRole('button', { name: /다운로드/ })).not.toBeInTheDocument()
   })
 })
