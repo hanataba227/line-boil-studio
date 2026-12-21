@@ -32,6 +32,8 @@ export default function App() {
   }, [])
   const abortRef = useRef<AbortController | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [playing, setPlaying] = useState(true)
+  const togglePlay = useCallback(() => setPlaying((p) => !p), [])
 
   const showToast = useCallback((msg: string) => setToast(msg), [])
   useEffect(() => {
@@ -134,6 +136,36 @@ export default function App() {
   const handleCancel = useCallback(() => {
     abortRef.current?.abort()
     dispatch({ type: 'STOP' })
+  }, [])
+
+  // C4: 단축키 — Space 재생/정지, R 다시 섞기, Ctrl/⌘+Enter 생성, Esc 취소
+  const shortcuts = useRef({ togglePlay, handleReroll, handleGenerate, handleCancel, isProcessing: false })
+  shortcuts.current = { togglePlay, handleReroll, handleGenerate, handleCancel, isProcessing: state.isProcessing }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+      const k = shortcuts.current
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault()
+        if (!k.isProcessing) k.handleGenerate()
+        return
+      }
+      if (e.key === 'Escape' && k.isProcessing) {
+        k.handleCancel()
+        return
+      }
+      if (typing || e.ctrlKey || e.metaKey || e.altKey) return
+      // 슬라이더 썸(role=slider)·버튼에 포커스가 있으면 Space는 그 요소의 동작
+      if (e.key === ' ' && !(el && (el.getAttribute('role') === 'slider' || el.tagName === 'BUTTON'))) {
+        e.preventDefault()
+        k.togglePlay()
+      } else if (e.key === 'r' || e.key === 'R') {
+        k.handleReroll()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   const handleDownload = useCallback(() => {
@@ -256,6 +288,8 @@ export default function App() {
                 gifResult={state.gifResult}
                 isProcessing={state.isProcessing}
                 progress={state.progress}
+                playing={playing}
+                onTogglePlay={togglePlay}
               />
             </div>
 

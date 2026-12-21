@@ -206,6 +206,9 @@ export default function GuideSection() {
                   <span className="font-medium text-gray-800">출력 크기</span> — 원본·75%·50%·25% 중 고를 수 있어요. 크기를 줄이면 생성이 빨라지고 파일이 가벼워져요. EXIF DPI 정보가 있는 사진은 300 DPI 환산도 가능해요.
                 </li>
                 <li>
+                  <span className="font-medium text-gray-800">단축키</span> — Space 재생/정지 · R 다시 섞기 · Ctrl(⌘)+Enter 생성 · Esc 생성 취소. 미리보기를 누르고 있으면 원본과 비교돼요.
+                </li>
+                <li>
                   <span className="font-medium text-gray-800">붙여넣기</span> — 캡처한 이미지를 Ctrl+V(⌘+V)로 바로 붙여넣을 수 있어요.
                 </li>
           </ul>

@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import type { GIFResult, ImageFile, ProcessingParams } from '../types'
 import { useLivePreview } from '../hooks/useLivePreview'
 import { formatBytes } from '../utils/format'
@@ -10,6 +10,9 @@ interface Props {
   gifResult: GIFResult | null
   isProcessing: boolean
   progress: number | null
+  /** 미리보기 재생 중 여부 (Space로 전환) */
+  playing?: boolean
+  onTogglePlay?: () => void
 }
 
 const CHECKER_STYLE: CSSProperties = {
@@ -27,9 +30,14 @@ export default function PreviewPane({
   gifResult,
   isProcessing,
   progress,
+  playing = true,
+  onTogglePlay,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const preview = useLivePreview(canvasRef, imageFile, params, seed)
+  const preview = useLivePreview(canvasRef, imageFile, params, seed, playing)
+  // C6: 누르고 있는 동안 원본 표시
+  const [comparing, setComparing] = useState(false)
+  const stopCompare = () => setComparing(false)
 
   const showResult = !!gifResult && !isProcessing
   const transparentBg = params.background === 'transparent'
@@ -53,7 +61,27 @@ export default function PreviewPane({
           transparentBg ? '' : 'bg-[#F5F5F5]',
         ].join(' ')}
         style={transparentBg ? CHECKER_STYLE : undefined}
+        onPointerDown={() => imageFile && setComparing(true)}
+        onPointerUp={stopCompare}
+        onPointerLeave={stopCompare}
+        onPointerCancel={stopCompare}
+        onContextMenu={(e) => e.preventDefault()}
+        title={imageFile ? '누르고 있으면 원본을 보여줘요' : undefined}
       >
+        {comparing && imageFile && (
+          <img
+            src={imageFile.dataUrl}
+            alt="원본 비교"
+            className="absolute inset-0 m-auto max-w-full max-h-72 object-contain z-10"
+            style={transparentBg ? CHECKER_STYLE : { background: '#F5F5F5' }}
+            draggable={false}
+          />
+        )}
+        {comparing && (
+          <span className="absolute top-2 left-2 z-20 text-[10px] font-semibold bg-gray-900/80 text-white px-2 py-0.5 rounded">
+            원본
+          </span>
+        )}
         {showResult && (
           <img
             src={gifResult.objectUrl}
@@ -97,11 +125,26 @@ export default function PreviewPane({
         )}
       </div>
 
-      {showResult && (
-        <p className="text-[10px] text-gray-400 text-center mt-1">
-          {gifResult.width} × {gifResult.height} px · {gifResult.format} · {formatBytes(gifResult.blob.size)}
-        </p>
-      )}
+      <div className="flex items-center justify-between mt-1 min-h-5">
+        {imageFile && !showResult && onTogglePlay ? (
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            className="text-[11px] text-gray-500 hover:text-[#6C63FF] cursor-pointer"
+          >
+            {playing ? '⏸ 일시정지' : '▶ 재생'}
+          </button>
+        ) : (
+          <span />
+        )}
+        {showResult ? (
+          <p className="text-[10px] text-gray-400">
+            {gifResult.width} × {gifResult.height} px · {gifResult.format} · {formatBytes(gifResult.blob.size)}
+          </p>
+        ) : (
+          imageFile && <p className="text-[10px] text-gray-400">누르고 있으면 원본 · Space 재생/정지</p>
+        )}
+      </div>
     </section>
   )
 }
