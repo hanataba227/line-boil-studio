@@ -1,17 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import GuidePage from '../GuidePage'
+import GuideSection from '../GuideSection'
 
 function renderGuidePage() {
-  return render(
-    <MemoryRouter>
-      <GuidePage />
-    </MemoryRouter>
-  )
+  return render(<GuideSection />)
 }
 
-describe('GuidePage', () => {
+describe('GuideSection', () => {
   it('3개 섹션 헤딩이 모두 표시된다 (소개, 파라미터 설명, 프리셋 기본값)', () => {
     renderGuidePage()
 
@@ -69,12 +64,15 @@ describe('GuidePage', () => {
     expect(screen.getByText(/선화\/스케치에는 Subtle/)).toBeInTheDocument()
   })
 
-  it('홈으로 돌아가는 링크(to="/")가 있다', () => {
-    renderGuidePage()
+  it('id="guide" 앵커가 있다 (헤더 "사용법" 링크·예전 #/guide 주소 대상)', () => {
+    const { container } = renderGuidePage()
+    expect(container.querySelector('#guide')).toBeInTheDocument()
+  })
 
-    const homeLink = screen.getByRole('link', { name: /홈으로 돌아가기/i })
-    expect(homeLink).toBeInTheDocument()
-    expect(homeLink).toHaveAttribute('href', '/')
+  it('FAQ 질문이 표시된다', () => {
+    renderGuidePage()
+    expect(screen.getByText('자주 묻는 질문')).toBeInTheDocument()
+    expect(screen.getByText('이미지가 서버로 전송되나요?')).toBeInTheDocument()
   })
 
   it('입력 이미지와 출력 GIF 예시 이미지가 렌더링된다', () => {

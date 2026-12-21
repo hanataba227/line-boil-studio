@@ -1,5 +1,4 @@
 import { useCallback, useReducer, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
 import { ImageFile, ProcessingParams, PresetName } from './types'
 import { exportAnimation } from './engine/encoder'
 import { isAbortError } from './engine/frame-client'
@@ -9,6 +8,11 @@ import ParameterSliders from './components/ParameterSliders'
 import PreviewPane from './components/PreviewPane'
 import OutputControls from './components/OutputControls'
 import Sidebar from './components/Sidebar'
+import GuideSection from './components/GuideSection'
+
+function scrollToGuide() {
+  document.getElementById('guide')?.scrollIntoView({ behavior: 'smooth' })
+}
 
 // ─── App Component ────────────────────────────────────────────────────────────
 
@@ -26,6 +30,14 @@ export default function App() {
 
   // 언마운트 시 진행 중 작업 취소
   useEffect(() => () => abortRef.current?.abort(), [])
+
+  // 예전 사용법 주소(#/guide)로 들어오면 하단 사용법으로 이동
+  useEffect(() => {
+    if (window.location.hash.startsWith('#/guide') || window.location.hash === '#guide') {
+      history.replaceState(null, '', window.location.pathname + window.location.search)
+      requestAnimationFrame(scrollToGuide)
+    }
+  }, [])
 
   const handleImageUpload = useCallback((imageFile: ImageFile) => {
     abortRef.current?.abort()
@@ -93,8 +105,15 @@ export default function App() {
   return (
     <div className="min-h-screen bg-white text-[#1A1A1A]">
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center">
-        <Link to="/" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
+      <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-gray-200 px-4 flex items-center">
+        <a
+          href="./"
+          onClick={(e) => {
+            e.preventDefault()
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+          className="flex items-center gap-3 hover:opacity-80 transition-opacity"
+        >
           <div
             className="w-8 h-8 rounded-lg flex items-center justify-center"
             style={{ backgroundColor: '#6C63FF' }}
@@ -119,7 +138,7 @@ export default function App() {
           <h1 className="text-lg font-bold tracking-tight" style={{ color: '#1A1A1A' }}>
             Line Boil Studio
           </h1>
-        </Link>
+        </a>
 
         <div className="ml-auto flex items-center gap-1">
           <a
@@ -140,14 +159,18 @@ export default function App() {
           >
             건의함
           </a>
-          <Link
-            to="/guide"
-            title="파라미터 설명 및 프리셋 안내"
+          <a
+            href="#guide"
+            onClick={(e) => {
+              e.preventDefault()
+              scrollToGuide()
+            }}
+            title="파라미터 설명 · FAQ"
             className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100"
             style={{ color: '#6C63FF' }}
           >
             <span>사용법</span>
-          </Link>
+          </a>
         </div>
       </header>
 
@@ -171,9 +194,9 @@ export default function App() {
 
       {/* Main Layout */}
       {/* 모바일: 세로 스크롤 / md+: 본문 + 우측 사이드바 */}
-      <div className="flex flex-col md:flex-row md:h-[calc(100vh-56px)] md:overflow-hidden">
+      <div className="flex flex-col md:flex-row">
         {/* Main Content - 2x2 Grid */}
-        <main className="flex-1 md:overflow-y-auto p-4 md:p-6">
+        <main className="flex-1 min-w-0 p-4 md:p-6">
           <div className="max-w-4xl mx-auto space-y-4">
             {/* 상단행: A(ImageUploader) | B(GifPreview) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4" style={{ minHeight: '320px' }}>
@@ -220,7 +243,7 @@ export default function App() {
         </main>
 
         {/* Sidebar: 모바일은 본문 아래, md+는 우측 */}
-        <aside className="w-full md:w-72 border-t md:border-t-0 md:border-l border-gray-200 md:overflow-y-auto shrink-0">
+        <aside className="w-full md:w-72 border-t md:border-t-0 md:border-l border-gray-200 shrink-0 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] md:overflow-y-auto">
           <Sidebar
             params={state.params}
             activePreset={state.activePreset}
@@ -229,6 +252,8 @@ export default function App() {
           />
         </aside>
       </div>
+
+      <GuideSection />
     </div>
   )
 }

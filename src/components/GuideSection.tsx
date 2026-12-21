@@ -1,60 +1,40 @@
-import { Link } from 'react-router-dom'
-import { BookOpen, SlidersHorizontal, Palette, Code2, MessageSquarePlus } from 'lucide-react'
+import { BookOpen, SlidersHorizontal, Palette, Code2, MessageSquarePlus, HelpCircle } from 'lucide-react'
 
-export default function GuidePage() {
+const FAQ: [string, string][] = [
+  [
+    'Line Boil(라인 보일)이 뭔가요?',
+    '손그림 애니메이션에서 같은 그림을 여러 번 다시 그려 선이 미세하게 일렁이는 효과예요. 이 도구는 이미지 한 장을 살짝씩 다르게 비틀어 그 느낌을 만들어요.',
+  ],
+  [
+    '이미지가 서버로 전송되나요?',
+    '아니요. 모든 처리는 브라우저 안에서 이루어지고, 이미지는 어디에도 업로드되지 않아요. 로그인도 필요 없어요.',
+  ],
+  [
+    'GIF와 APNG 중 무엇을 골라야 하나요?',
+    '카카오톡·메신저·대부분의 사이트에 올릴 거라면 GIF가 무난해요. 색이 많은 그림이나 깔끔한 투명 배경이 필요하면 APNG가 더 예뻐요(용량은 더 커요).',
+  ],
+  [
+    '배경까지 같이 일렁여서 지저분해요.',
+    '"선만 떨기"를 켜면 어두운 선 주변만 움직이고 배경과 채색 면은 그대로 둬요. 민감도로 선으로 볼 범위를 조절하세요.',
+  ],
+  [
+    '파일 용량을 줄이고 싶어요.',
+    '출력 크기를 50% 이하로 줄이거나 프레임 수를 줄여보세요. APNG는 "용량 줄이기(256색)"를 켜면 보통 몇 배 작아져요.',
+  ],
+  [
+    '마음에 드는 설정을 다른 사람과 공유할 수 있나요?',
+    '"설정 링크 복사"를 누르면 현재 설정과 떨림 패턴이 담긴 주소가 복사돼요. 그 주소로 열면 같은 설정이 그대로 적용돼요.',
+  ],
+]
+
+/** 메인 페이지 하단 사용법·FAQ 섹션 */
+export default function GuideSection() {
   const basePath = import.meta.env.BASE_URL
 
   return (
-    <div className="min-h-screen bg-white text-[#1A1A1A]">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center gap-3">
-        <Link
-          to="/"
-          className="flex items-center gap-3 hover:opacity-80 transition-opacity"
-          aria-label="홈으로 돌아가기"
-        >
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center"
-            style={{ backgroundColor: '#6C63FF' }}
-            aria-hidden="true"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="white"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M5 5 C 8 3, 16 9, 19 7" />
-              <path d="M5 10 C 8 8, 16 14, 19 12" />
-              <path d="M5 15 C 8 13, 16 19, 19 17" />
-              <path d="M5 20 C 8 18, 16 24, 19 22" />
-            </svg>
-          </div>
-          <h1 className="text-lg font-bold tracking-tight" style={{ color: '#1A1A1A' }}>
-            Line Boil Studio
-          </h1>
-        </Link>
-        <span className="text-sm font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
-          사용법
-        </span>
+    <section id="guide" aria-label="사용법" className="border-t border-gray-200 bg-white">
+      <div className="max-w-3xl mx-auto px-4 py-12 space-y-12">
 
-        <div className="ml-auto">
-          <Link
-            to="/"
-            className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-gray-100"
-            style={{ color: '#6C63FF' }}
-          >
-            <span>메인으로</span>
-          </Link>
-        </div>
-      </header>
-
-      {/* Content */}
-      <main className="max-w-3xl mx-auto px-4 py-8 space-y-12">
         {/* 섹션 1: 앱 소개 */}
         <section>
           <div className="flex items-center gap-2 mb-4">
@@ -231,6 +211,25 @@ export default function GuidePage() {
           </ul>
         </section>
 
+        {/* 섹션 5: FAQ */}
+        <section>
+          <div className="flex items-center gap-2 mb-4">
+            <HelpCircle className="w-5 h-5" style={{ color: '#6C63FF' }} />
+            <h2 className="text-xl font-bold">자주 묻는 질문</h2>
+          </div>
+          <div className="space-y-2">
+            {FAQ.map(([q, a]) => (
+              <details key={q} className="group border border-gray-200 rounded-lg px-4 py-3">
+                <summary className="cursor-pointer text-sm font-medium text-gray-800 list-none flex justify-between">
+                  {q}
+                  <span className="text-gray-400 group-open:rotate-45 transition-transform">+</span>
+                </summary>
+                <p className="mt-2 text-sm text-gray-600 leading-relaxed">{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
         {/* 하단: GitHub + 건의함 */}
         <section className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-200">
           <a
@@ -258,7 +257,7 @@ export default function GuidePage() {
             </div>
           </a>
         </section>
-      </main>
-    </div>
+      </div>
+    </section>
   )
 }
