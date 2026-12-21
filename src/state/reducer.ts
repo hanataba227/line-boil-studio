@@ -9,6 +9,7 @@ export type Action =
   | { type: 'SET_PARAMS'; payload: Partial<ProcessingParams> }
   | { type: 'SET_PRESET'; payload: PresetName }
   | { type: 'REROLL' }
+  | { type: 'RESET' }
   | { type: 'START' }
   | { type: 'PROGRESS'; payload: number }
   | { type: 'DONE'; payload: GIFResult }
@@ -30,7 +31,7 @@ export const initialState: ExtendedAppState = {
   error: null,
 }
 
-function detectPreset(params: ProcessingParams): PresetName {
+export function detectPreset(params: ProcessingParams): PresetName {
   for (const preset of PRESETS) {
     const p = preset.params
     if (
@@ -68,6 +69,14 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
         gifResult: null,
       }
     }
+    case 'RESET':
+      return {
+        ...state,
+        params: DEFAULT_PARAMS,
+        activePreset: detectPreset(DEFAULT_PARAMS),
+        seed: randomSeed(),
+        gifResult: null,
+      }
     case 'REROLL':
       return { ...state, seed: randomSeed(), gifResult: null }
     case 'START':
@@ -82,5 +91,15 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
       return { ...state, error: action.payload }
     default:
       return state
+  }
+}
+
+/** 저장된 설정·공유 링크를 반영한 초기 상태 */
+export function initState(settings: { params: ProcessingParams; seed: number }): ExtendedAppState {
+  return {
+    ...initialState,
+    params: settings.params,
+    seed: settings.seed,
+    activePreset: detectPreset(settings.params),
   }
 }

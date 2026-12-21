@@ -8,6 +8,8 @@ interface Props {
   activePreset: PresetName
   onPresetSelect: (preset: PresetName) => void
   onParamsChange?: (params: Partial<ProcessingParams>) => void
+  /** 모든 설정을 기본값으로 */
+  onReset?: () => void
 }
 
 const STORAGE_KEY = 'line-boil-studio-custom-presets'
@@ -67,7 +69,7 @@ const DEFAULT_DRAFT: DraftParams = {
   blurRatio: 0.02,
 }
 
-export default function Sidebar({ params, activePreset, onPresetSelect, onParamsChange }: Props) {
+export default function Sidebar({ params, activePreset, onPresetSelect, onParamsChange, onReset }: Props) {
   const [customPresets, setCustomPresets] = useState<SavedPreset[]>([])
   const [isCreating, setIsCreating] = useState(false)
   const [newPresetName, setNewPresetName] = useState('')
@@ -365,9 +367,18 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
 
       {/* 섹션 3: 현재 설정 */}
       <section aria-label="현재 설정">
-        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-          현재 설정
-        </h3>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">현재 설정</h3>
+          {onReset && (
+            <button
+              onClick={onReset}
+              className="text-[11px] text-gray-400 hover:text-[#6C63FF] cursor-pointer"
+              title="모든 설정을 기본값으로 되돌리기"
+            >
+              초기화
+            </button>
+          )}
+        </div>
         <div className="bg-[#F5F5F5] rounded-lg p-3 space-y-1.5">
           <div className="flex items-center justify-between pb-1.5 border-b border-gray-200">
             <span className="text-xs text-gray-500">활성 프리셋</span>

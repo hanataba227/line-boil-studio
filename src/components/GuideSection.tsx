@@ -32,7 +32,7 @@ export default function GuideSection() {
   const basePath = import.meta.env.BASE_URL
 
   return (
-    <section id="guide" aria-label="사용법" className="border-t border-gray-200 bg-white">
+    <section id="guide" aria-label="사용법" className="scroll-mt-14 border-t border-gray-200 bg-white">
       <div className="max-w-3xl mx-auto px-4 py-12 space-y-12">
 
         {/* 섹션 1: 앱 소개 */}

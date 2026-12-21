@@ -1,8 +1,10 @@
-import { useCallback, useReducer, useEffect, useRef } from 'react'
+import { useCallback, useReducer, useEffect, useRef, useState } from 'react'
 import { ImageFile, ProcessingParams, PresetName } from './types'
 import { exportAnimation } from './engine/encoder'
 import { isAbortError } from './engine/frame-client'
-import { initialState, reducer } from './state/reducer'
+import { initState, reducer } from './state/reducer'
+import { initialSettings, saveSettings, shareUrl } from './state/persist'
+import { randomSeed } from './engine/rng'
 import ImageUploader from './components/ImageUploader'
 import ParameterSliders from './components/ParameterSliders'
 import PreviewPane from './components/PreviewPane'
@@ -17,8 +19,31 @@ function scrollToGuide() {
 // ─── App Component ────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [state, dispatch] = useReducer(reducer, initialState)
+  // 초기화 함수는 순수해야 한다 (StrictMode에서 두 번 호출됨) — 주소 정리는 effect에서
+  const [state, dispatch] = useReducer(reducer, undefined, () =>
+    initState(initialSettings(window.location.hash, randomSeed())),
+  )
+
+  // 공유 링크(#v=1&...)로 들어왔으면 적용 후 주소창을 깨끗하게
+  useEffect(() => {
+    if (window.location.hash.startsWith('#v=')) {
+      history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+  }, [])
   const abortRef = useRef<AbortController | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const showToast = useCallback((msg: string) => setToast(msg), [])
+  useEffect(() => {
+    if (!toast) return
+    const id = setTimeout(() => setToast(null), 2500)
+    return () => clearTimeout(id)
+  }, [toast])
+
+  // C2: 설정이 바뀔 때마다 저장 → 새로고침해도 유지
+  useEffect(() => {
+    saveSettings({ params: state.params, seed: state.seed })
+  }, [state.params, state.seed])
 
   // 결과가 교체/삭제되면 이전 objectUrl 해제
   useEffect(() => {
@@ -33,10 +58,15 @@ export default function App() {
 
   // 예전 사용법 주소(#/guide)로 들어오면 하단 사용법으로 이동
   useEffect(() => {
-    if (window.location.hash.startsWith('#/guide') || window.location.hash === '#guide') {
-      history.replaceState(null, '', window.location.pathname + window.location.search)
-      requestAnimationFrame(scrollToGuide)
+    const check = () => {
+      if (window.location.hash.startsWith('#/guide') || window.location.hash === '#guide') {
+        history.replaceState(null, '', window.location.pathname + window.location.search)
+        requestAnimationFrame(scrollToGuide)
+      }
     }
+    check()
+    window.addEventListener('hashchange', check)
+    return () => window.removeEventListener('hashchange', check)
   }, [])
 
   const handleImageUpload = useCallback((imageFile: ImageFile) => {
@@ -53,6 +83,18 @@ export default function App() {
   }, [])
 
   const handleReroll = useCallback(() => dispatch({ type: 'REROLL' }), [])
+  const handleReset = useCallback(() => dispatch({ type: 'RESET' }), [])
+
+  // C1: 현재 설정 + 시드를 담은 링크 복사
+  const handleCopyLink = useCallback(async () => {
+    const url = shareUrl({ params: state.params, seed: state.seed })
+    try {
+      await navigator.clipboard.writeText(url)
+      showToast('설정 링크를 복사했어요. 이 주소로 열면 같은 효과가 적용돼요.')
+    } catch {
+      window.prompt('아래 링크를 복사하세요', url)
+    }
+  }, [state.params, state.seed, showToast])
 
   const handleGenerate = useCallback(async () => {
     if (!state.imageFile) {
@@ -224,6 +266,7 @@ export default function App() {
                 params={state.params}
                 onChange={handleParamsChange}
                 onReroll={handleReroll}
+                onCopyLink={handleCopyLink}
               />
 
               {/* D: 출력 설정 */}
@@ -249,11 +292,22 @@ export default function App() {
             activePreset={state.activePreset}
             onPresetSelect={handlePresetSelect}
             onParamsChange={handleParamsChange}
+            onReset={handleReset}
           />
         </aside>
       </div>
 
       <GuideSection />
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white text-sm px-4 py-2 rounded-lg shadow-lg max-w-[90vw]"
+        >
+          {toast}
+        </div>
+      )}
     </div>
   )
 }

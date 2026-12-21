@@ -8,6 +8,8 @@ interface Props {
   onChange: (params: Partial<ProcessingParams>) => void
   /** 같은 설정으로 노이즈 패턴만 새로 뽑기 */
   onReroll?: () => void
+  /** 현재 설정 링크 복사 */
+  onCopyLink?: () => void
 }
 
 interface SliderConfig {
@@ -34,7 +36,7 @@ const SLIDERS: SliderConfig[] = (Object.keys(LABELS) as (keyof EffectParams)[]).
   ...PARAM_LIMITS[key],
 }))
 
-export default function ParameterSliders({ params, onChange, onReroll }: Props) {
+export default function ParameterSliders({ params, onChange, onReroll, onCopyLink }: Props) {
   const handleChange = useCallback(
     (key: keyof ProcessingParams, value: number) => {
       onChange({ [key]: value })
@@ -46,6 +48,17 @@ export default function ParameterSliders({ params, onChange, onReroll }: Props) 
     <section aria-label="파라미터 슬라이더">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-semibold text-gray-700">파라미터</h2>
+        <div className="flex gap-1.5">
+        {onCopyLink && (
+          <button
+            type="button"
+            onClick={onCopyLink}
+            title="현재 설정과 떨림 패턴을 담은 링크 복사"
+            className="text-xs font-medium px-2.5 py-1 rounded-md border border-gray-200 text-gray-600 hover:border-[#6C63FF] hover:text-[#6C63FF] transition-colors duration-200 cursor-pointer"
+          >
+            🔗 설정 링크 복사
+          </button>
+        )}
         {onReroll && (
           <button
             type="button"
@@ -56,6 +69,7 @@ export default function ParameterSliders({ params, onChange, onReroll }: Props) 
             🎲 다시 섞기
           </button>
         )}
+        </div>
       </div>
       <div className="space-y-4">
         {SLIDERS.map((slider) => {
