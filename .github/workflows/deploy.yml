@@ -29,6 +29,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:run
       - run: npm run build
+        env:
+          # 설정 → Secrets and variables → Actions → Variables 에 등록하면 방문 통계 활성화 (없으면 비활성)
+          VITE_GOATCOUNTER_CODE: ${{ vars.VITE_GOATCOUNTER_CODE }}
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

@@ -5,6 +5,7 @@ import { isAbortError } from './engine/frame-client'
 import { initState, reducer } from './state/reducer'
 import { initialSettings, saveSettings, shareUrl } from './state/persist'
 import { randomSeed } from './engine/rng'
+import { track } from './analytics'
 import ImageUploader from './components/ImageUploader'
 import ParameterSliders from './components/ParameterSliders'
 import PreviewPane from './components/PreviewPane'
@@ -93,6 +94,7 @@ export default function App() {
     try {
       await navigator.clipboard.writeText(url)
       showToast('설정 링크를 복사했어요. 이 주소로 열면 같은 효과가 적용돼요.')
+      track('share-link')
     } catch {
       window.prompt('아래 링크를 복사하세요', url)
     }
@@ -125,6 +127,7 @@ export default function App() {
         return
       }
       dispatch({ type: 'DONE', payload: result })
+      track(`generate-${state.params.outputFormat}`)
     } catch (err) {
       if (isAbortError(err)) return
       dispatch({ type: 'STOP' })
@@ -180,6 +183,7 @@ export default function App() {
     if (!shareFile) return
     try {
       await navigator.share({ files: [shareFile], title: 'Line Boil Studio' })
+      track('share')
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return // 사용자가 닫음
       showToast('공유하지 못했어요. 다운로드 후 직접 보내주세요.')
