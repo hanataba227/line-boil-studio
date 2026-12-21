@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import * as RadixSlider from '@radix-ui/react-slider'
 import { EffectParams, ProcessingParams, PresetName, SavedPreset } from '../types'
+import { sanitizePresets } from '../state/presets'
 import { PARAM_LIMITS, PRESETS } from '../constants/presets'
 
 interface Props {
@@ -34,21 +35,21 @@ const PARAM_SLIDERS: MiniSliderConfig[] = [
 function loadCustomPresets(): SavedPreset[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    // 손상된 항목은 건너뛴다
-    return parsed.filter(
-      (p): p is SavedPreset =>
-        !!p &&
-        typeof p.id === 'string' &&
-        typeof p.name === 'string' &&
-        PARAM_SLIDERS.every(({ key }) => typeof p.params?.[key] === 'number'),
-    )
+    return raw ? sanitizePresets(JSON.parse(raw)) : []
   } catch {
-    // ignore
+    return []
   }
-  return []
+}
+
+const EXPORT_APP = 'line-boil-studio'
+
+function readText(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result))
+    r.onerror = () => reject(r.error)
+    r.readAsText(file)
+  })
 }
 
 function saveCustomPresets(presets: SavedPreset[]) {
@@ -76,6 +77,8 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
   const [draftParams, setDraftParams] = useState<DraftParams>(DEFAULT_DRAFT)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
+  const [ioMessage, setIoMessage] = useState<string | null>(null)
+  const importRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setCustomPresets(loadCustomPresets())
@@ -149,6 +152,45 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
     setRenamingId(saved.id)
     setRenameValue(saved.name)
   }, [])
+
+  // C5: 내 프리셋 JSON 내보내기 / 가져오기 (계정 대신 파일로 백업·공유)
+  const handleExport = useCallback(() => {
+    const blob = new Blob(
+      [JSON.stringify({ app: EXPORT_APP, version: 1, presets: customPresets }, null, 2)],
+      { type: 'application/json' },
+    )
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'line-boil-presets.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }, [customPresets])
+
+  const handleImportFile = useCallback(
+    async (file: File) => {
+      try {
+        const data = JSON.parse(await readText(file))
+        const incoming = sanitizePresets(Array.isArray(data) ? data : data?.presets)
+        if (incoming.length === 0) {
+          setIoMessage('가져올 프리셋이 없어요. 파일을 확인해주세요.')
+          return
+        }
+        // 같은 id는 새 id로 — 기존 프리셋을 덮어쓰지 않는다
+        const ids = new Set(customPresets.map((p) => p.id))
+        const merged = [
+          ...customPresets,
+          ...incoming.map((p) => (ids.has(p.id) ? { ...p, id: generateId() } : p)),
+        ]
+        setCustomPresets(merged)
+        saveCustomPresets(merged)
+        setIoMessage(`프리셋 ${incoming.length}개를 가져왔어요.`)
+      } catch {
+        setIoMessage('JSON 파일을 읽을 수 없어요.')
+      }
+    },
+    [customPresets],
+  )
 
   const handleConfirmRename = useCallback(() => {
     const trimmed = renameValue.trim()
@@ -262,6 +304,30 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
             </div>
           </div>
         )}
+
+        <div className="mt-2 flex items-center gap-3 text-[11px]">
+          {customPresets.length > 0 && (
+            <button onClick={handleExport} className="text-gray-400 hover:text-[#6C63FF] cursor-pointer">
+              내보내기
+            </button>
+          )}
+          <button onClick={() => importRef.current?.click()} className="text-gray-400 hover:text-[#6C63FF] cursor-pointer">
+            가져오기
+          </button>
+          <input
+            ref={importRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            aria-label="프리셋 파일 가져오기"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) handleImportFile(f)
+              e.target.value = ''
+            }}
+          />
+        </div>
+        {ioMessage && <p className="mt-1 text-[11px] text-gray-500" role="status">{ioMessage}</p>}
       </section>
 
       {/* 섹션 2: 프리셋 만들기 */}

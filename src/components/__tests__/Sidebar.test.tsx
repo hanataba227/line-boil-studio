@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import Sidebar from '../Sidebar'
+import { sanitizePresets } from '../../state/presets'
 import { ProcessingParams } from '../../types'
 import { DEFAULT_PARAMS } from '../../constants/presets'
 
@@ -283,5 +284,31 @@ describe('Sidebar', () => {
     fireEvent.keyDown(input, { key: 'Escape' })
 
     expect(screen.queryByPlaceholderText('프리셋 이름 입력')).not.toBeInTheDocument()
+  })
+})
+
+describe('프리셋 내보내기/가져오기 (C5)', () => {
+  it('sanitizePresets: 잘못된 항목은 버리고 범위 밖 값은 잘라낸다', () => {
+    const out = sanitizePresets([
+      { id: 'a', name: '좋음', params: { frameCount: 99, fps: 8, strength: 1, scale: 32, blurRatio: 0.02 } },
+      { id: 'b', name: '깨짐', params: { fps: 8 } },
+      { id: 'c', name: '  ', params: { frameCount: 3, fps: 8, strength: 1, scale: 32, blurRatio: 0.02 } },
+      null,
+    ])
+    expect(out).toHaveLength(1)
+    expect(out[0].params.frameCount).toBe(12)
+  })
+
+  it('JSON 파일을 가져오면 목록에 추가된다', async () => {
+    render(<Sidebar params={defaultParams} activePreset="Subtle" onPresetSelect={vi.fn()} onParamsChange={vi.fn()} />)
+    const json = JSON.stringify({
+      app: 'line-boil-studio',
+      version: 1,
+      presets: [{ id: 'x1', name: '가져온 프리셋', params: { frameCount: 4, fps: 10, strength: 2, scale: 16, blurRatio: 0.1 } }],
+    })
+    const file = new File([json], 'p.json', { type: 'application/json' })
+    fireEvent.change(screen.getByLabelText('프리셋 파일 가져오기'), { target: { files: [file] } })
+    expect(await screen.findByText('가져온 프리셋')).toBeInTheDocument()
+    expect(screen.getByText('프리셋 1개를 가져왔어요.')).toBeInTheDocument()
   })
 })
