@@ -25,7 +25,7 @@ export function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError'
 }
 
-type Done = Extract<JobMessage, { type: 'frames' | 'encoded' }>
+type Done = Extract<JobMessage, { type: 'frames' | 'noise' | 'encoded' }>
 
 function run(req: JobRequest, opts: JobOptions): Promise<Done> {
   const { signal, onProgress } = opts
@@ -89,6 +89,17 @@ export async function renderPreviewFrames(
   const res = await run({ kind: 'frames', ...base(src, spec, seed) }, opts)
   if (res.type !== 'frames') throw new Error('프레임 결과가 없습니다.')
   return res.buffers.map((b) => new ImageData(new Uint8ClampedArray(b), src.width, src.height))
+}
+
+/** GPU 미리보기용 노이즈 필드 (프레임별 dx,dy 인터리브) */
+export async function renderNoiseFields(
+  spec: RenderSpec,
+  seed: number,
+  opts: JobOptions = {},
+): Promise<{ fields: Float32Array[]; w: number; h: number }> {
+  const res = await run({ kind: 'noise', width: 0, height: 0, buffer: new ArrayBuffer(0), spec, seed }, opts)
+  if (res.type !== 'noise') throw new Error('노이즈 결과가 없습니다.')
+  return { fields: res.buffers.map((b) => new Float32Array(b)), w: res.w, h: res.h }
 }
 
 export async function encodeAnimation(

@@ -1,24 +1,33 @@
 /**
- * 실시간 미리보기 (CPU / Worker)
+ * 실시간 미리보기
  *
- * 이미지·파라미터·시드가 바뀌면 축소 해상도에서 프레임을 다시 만들고(디바운스),
- * 캔버스에 fps 속도로 반복 재생한다. 최종 출력과 같은 RenderSpec 규칙을 쓰므로
- * 같은 시드면 같은 모양이다.
+ * - GPU(WebGL2) 경로 (A6): Worker는 작은 노이즈 필드만 만들고, 변위는 셰이더가 매 프레임 계산.
+ *   변형 강도·선만 떨기·민감도는 uniform이라 슬라이더를 움직이는 즉시 반영된다.
+ * - CPU 경로 (폴백): Worker가 축소 해상도 프레임을 통째로 만들어 캔버스에 재생.
+ *
+ * 두 경로 모두 최종 출력과 같은 RenderSpec 규칙을 써서 같은 시드면 같은 모양이다.
+ * maxPx를 키우면(B4 확대) 같은 패턴을 더 높은 해상도로 본다.
  */
 
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { ImageFile, ProcessingParams } from '../types'
 import { PREVIEW_MAX_PX } from '../constants/presets'
 import { fitWithin } from '../utils/dpi'
 import { loadImage, rasterize } from '../engine/image'
-import { isAbortError, renderPreviewFrames } from '../engine/frame-client'
+import { isAbortError, renderNoiseFields, renderPreviewFrames } from '../engine/frame-client'
 import { buildSpec, scaledPadding } from '../engine/spec'
+import { GlBoilRenderer } from '../engine/webgl'
 
 const DEBOUNCE_MS = 180
+const GPU_DEBOUNCE_MS = 40
+/** CPU 폴백은 프레임을 통째로 메모리에 들고 있어 확대 해상도를 낮게 제한 */
+const CPU_MAX_PX = 1024
 
 export interface LivePreviewState {
   isRendering: boolean
   error: string | null
+  /** GPU 경로 사용 중 */
+  gpu: boolean
 }
 
 export function useLivePreview(
@@ -27,15 +36,32 @@ export function useLivePreview(
   params: ProcessingParams,
   seed: number,
   playing = true,
+  maxPx = PREVIEW_MAX_PX,
 ): LivePreviewState {
   const [src, setSrc] = useState<{ data: ImageData; factor: number } | null>(null)
   const [frames, setFrames] = useState<ImageData[]>([])
   const [isRendering, setIsRendering] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const { background, padding } = params
+  // GPU 렌더러: 캔버스 하나에 컨텍스트 종류는 하나뿐이라 마운트 때 한 번 결정한다
+  const [gl, setGl] = useState<GlBoilRenderer | null>(null)
+  const [glDecided, setGlDecided] = useState(false)
+  useLayoutEffect(() => {
+    let r: GlBoilRenderer | null = null
+    try {
+      r = GlBoilRenderer.create(canvasRef.current)
+    } catch {
+      r = null
+    }
+    setGl(r)
+    setGlDecided(true)
+    return () => r?.dispose()
+  }, [canvasRef])
 
-  // 1) 이미지/배경/여백이 바뀌면 축소 원본 준비
+  const { background, padding } = params
+  const limit = gl ? Math.min(maxPx, gl.maxSize) : Math.min(maxPx, CPU_MAX_PX)
+
+  // 1) 이미지/배경/여백/해상도가 바뀌면 축소 원본 준비
   useEffect(() => {
     setFrames([])
     setSrc(null)
@@ -44,7 +70,7 @@ export function useLivePreview(
     loadImage(imageFile.dataUrl)
       .then((img) => {
         if (cancelled) return
-        const { w, h } = fitWithin(imageFile.width, imageFile.height, PREVIEW_MAX_PX)
+        const { w, h } = fitWithin(imageFile.width, imageFile.height, limit)
         const factor = w / imageFile.width
         setSrc({ data: rasterize(img, w, h, background, scaledPadding(padding, factor)), factor })
       })
@@ -54,19 +80,67 @@ export function useLivePreview(
     return () => {
       cancelled = true
     }
-  }, [imageFile, background, padding])
+  }, [imageFile, background, padding, limit])
 
-  // 2) 효과 파라미터/시드가 바뀌면 프레임 재생성 (fps는 재생에만 영향)
-  const { frameCount, strength, scale, blurRatio, style, lineOnly, lineSensitivity } = params
+  const { frameCount, strength, scale, blurRatio, style, lineOnly, lineSensitivity, fps } = params
+
+  // ── GPU 경로 ──────────────────────────────────────────────
+  const [glVersion, setGlVersion] = useState(0)
+
   useEffect(() => {
-    if (!src || !imageFile) return
+    if (!gl || !src) return
+    gl.setSource(src.data)
+    setGlVersion((v) => v + 1)
+  }, [gl, src])
+
+  // 노이즈 필드는 모양(시드·프레임 수·규모·블러·방식·여백)이 바뀔 때만 다시 만든다
+  useEffect(() => {
+    if (!gl || !imageFile) return
     const ctrl = new AbortController()
-    const spec = buildSpec(
-      { ...params, frameCount, strength, scale, blurRatio, style, lineOnly, lineSensitivity, padding },
-      imageFile.width,
-      imageFile.height,
-      src.factor,
-    )
+    const spec = buildSpec({ ...params, padding }, imageFile.width, imageFile.height, 1)
+    const timer = setTimeout(() => {
+      setIsRendering(true)
+      setError(null)
+      renderNoiseFields(spec, seed, { signal: ctrl.signal })
+        .then(({ fields, w, h }) => {
+          gl.setFields(fields, w, h)
+          setGlVersion((v) => v + 1)
+          setIsRendering(false)
+        })
+        .catch((err: unknown) => {
+          if (isAbortError(err)) return
+          setError(err instanceof Error ? err.message : String(err))
+          setIsRendering(false)
+        })
+    }, GPU_DEBOUNCE_MS)
+    return () => {
+      clearTimeout(timer)
+      ctrl.abort()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gl, imageFile, frameCount, scale, blurRatio, style, padding, seed])
+
+  const frameIdx = useRef(0)
+  useEffect(() => {
+    if (!gl || !src || !gl.ready) return
+    const u = { strength: strength * src.factor, lineOnly, lineThreshold: 1 - lineSensitivity }
+    const draw = (advance: boolean) => {
+      if (advance) frameIdx.current = (frameIdx.current + 1) % gl.frameCount
+      gl.draw(frameIdx.current % gl.frameCount, u)
+    }
+    draw(false)
+    if (!playing) return
+    const id = setInterval(() => draw(true), 1000 / fps)
+    return () => clearInterval(id)
+  }, [gl, src, glVersion, strength, lineOnly, lineSensitivity, fps, playing])
+
+  // ── CPU 경로 (WebGL2 미지원) ──────────────────────────────
+  const cpu = glDecided && !gl
+
+  useEffect(() => {
+    if (!cpu || !src || !imageFile) return
+    const ctrl = new AbortController()
+    const spec = buildSpec({ ...params, padding }, imageFile.width, imageFile.height, src.factor)
     const timer = setTimeout(() => {
       setIsRendering(true)
       setError(null)
@@ -87,14 +161,11 @@ export function useLivePreview(
     }
     // params 전체가 아니라 프레임 모양에 영향을 주는 값만 의존
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, imageFile, frameCount, strength, scale, blurRatio, style, lineOnly, lineSensitivity, padding, seed])
+  }, [cpu, src, imageFile, frameCount, strength, scale, blurRatio, style, lineOnly, lineSensitivity, padding, seed])
 
-  // 3) 캔버스 재생
-  const fps = params.fps
-  const frameIdx = useRef(0)
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || frames.length === 0) return
+    if (!cpu || !canvas || frames.length === 0) return
     const { width, height } = frames[0]
     canvas.width = width
     canvas.height = height
@@ -108,7 +179,7 @@ export function useLivePreview(
     if (!playing) return
     const id = setInterval(draw, 1000 / fps)
     return () => clearInterval(id)
-  }, [canvasRef, frames, fps, playing])
+  }, [cpu, canvasRef, frames, fps, playing])
 
-  return { isRendering, error }
+  return { isRendering, error, gpu: !!gl }
 }

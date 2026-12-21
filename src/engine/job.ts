@@ -2,12 +2,13 @@
  * 작업 실행기 — Worker와 인라인 폴백이 같은 코드를 쓴다.
  *
  * 'frames': 미리보기용 프레임 배열 반환 (작은 해상도)
+ * 'noise' : GPU 미리보기용 노이즈 필드만 (dx,dy 인터리브)
  * 'encode': 프레임을 하나씩 렌더하자마자 인코딩 (GIF / APNG) → 결과 바이트만 반환
  */
 
 import { GIFEncoder, applyPalette, quantize, type ColorFormat, type Palette } from 'gifenc'
 import { ApngWriter } from './apng'
-import { forEachFrame, generateFrames, type RenderSpec } from './render'
+import { forEachFrame, generateFrames, noiseFrames, type RenderSpec } from './render'
 
 interface JobBase {
   width: number
@@ -19,6 +20,7 @@ interface JobBase {
 
 export type JobRequest =
   | (JobBase & { kind: 'frames' })
+  | (JobBase & { kind: 'noise' })
   | (JobBase & {
       kind: 'encode'
       format: 'GIF' | 'APNG'
@@ -31,6 +33,7 @@ export type JobRequest =
 export type JobMessage =
   | { type: 'progress'; done: number; total: number }
   | { type: 'frames'; buffers: ArrayBuffer[] }
+  | { type: 'noise'; buffers: ArrayBuffer[]; w: number; h: number }
   | { type: 'encoded'; buffer: ArrayBuffer; mime: string }
   | { type: 'error'; message: string }
 
@@ -103,6 +106,19 @@ function encodeApng(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData
 
 export function executeJob(req: JobRequest, post: Post): void {
   try {
+    if (req.kind === 'noise') {
+      const buffers: ArrayBuffer[] = []
+      for (const f of noiseFrames(req.spec, req.seed)) {
+        const rg = new Float32Array(f.w * f.h * 2)
+        for (let i = 0; i < f.w * f.h; i++) {
+          rg[2 * i] = f.dx[i]
+          rg[2 * i + 1] = f.dy[i]
+        }
+        buffers.push(rg.buffer)
+      }
+      post({ type: 'noise', buffers, w: req.spec.noiseW, h: req.spec.noiseH }, buffers)
+      return
+    }
     const src = new ImageData(new Uint8ClampedArray(req.buffer), req.width, req.height)
     if (req.kind === 'frames') {
       const frames = generateFrames(src, req.spec, req.seed, (done, total) =>

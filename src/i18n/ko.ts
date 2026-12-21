@@ -63,6 +63,7 @@ export const ko = {
     zoomIn: '🔍 확대',
     zoomOut: '🔍 맞춤',
     zoomTitle: '원본 해상도로 확대해서 세부 확인 (드래그로 이동)',
+    zoomHint: '드래그로 이동 · Space 재생/정지',
     gpu: 'GPU',
   },
   params: {

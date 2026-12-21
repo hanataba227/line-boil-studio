@@ -64,6 +64,7 @@ export const en: Messages = {
     zoomIn: '🔍 Zoom',
     zoomOut: '🔍 Fit',
     zoomTitle: 'Zoom to full resolution to check details (drag to pan)',
+    zoomHint: 'Drag to pan · Space play/pause',
     gpu: 'GPU',
   },
   params: {

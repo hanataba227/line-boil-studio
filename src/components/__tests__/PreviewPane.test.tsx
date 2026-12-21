@@ -21,6 +21,18 @@ describe('PreviewPane', () => {
     expect(screen.queryByAltText('원본 비교')).not.toBeInTheDocument()
   })
 
+  it('확대 버튼으로 확대/맞춤 전환, 확대 중에는 누르기 비교 대신 이동 (B4)', () => {
+    render(<PreviewPane imageFile={img} params={DEFAULT_PARAMS} seed={1} gifResult={null} isProcessing={false} progress={null} />)
+    fireEvent.click(screen.getByText('🔍 확대'))
+    expect(screen.getByText('🔍 맞춤')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/드래그로 이동/)).toBeInTheDocument()
+    const box = screen.getByLabelText('Line Boil 실시간 미리보기').parentElement!
+    fireEvent.pointerDown(box)
+    expect(screen.queryByAltText('원본 비교')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('🔍 맞춤'))
+    expect(screen.getByText('🔍 확대')).toBeInTheDocument()
+  })
+
   it('재생/일시정지 버튼', () => {
     const onTogglePlay = vi.fn()
     const { rerender } = render(

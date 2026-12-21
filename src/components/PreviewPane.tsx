@@ -1,8 +1,12 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { GIFResult, ImageFile, ProcessingParams } from '../types'
 import { useLivePreview } from '../hooks/useLivePreview'
 import { formatBytes } from '../utils/format'
 import { useT } from '../i18n'
+import { PREVIEW_MAX_PX } from '../constants/presets'
+
+/** 확대 미리보기 최대 해상도 (긴 변) */
+const ZOOM_MAX_PX = 2048
 
 interface Props {
   imageFile: ImageFile | null
@@ -36,13 +40,59 @@ export default function PreviewPane({
 }: Props) {
   const t = useT()
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const preview = useLivePreview(canvasRef, imageFile, params, seed, playing)
+  const boxRef = useRef<HTMLDivElement>(null)
+  // B4: 확대 — 같은 패턴을 원본에 가까운 해상도로 렌더하고 드래그로 이동
+  const [zoomed, setZoomed] = useState(false)
+  const preview = useLivePreview(canvasRef, imageFile, params, seed, playing, zoomed ? ZOOM_MAX_PX : PREVIEW_MAX_PX)
   // C6: 누르고 있는 동안 원본 표시
   const [comparing, setComparing] = useState(false)
-  const stopCompare = () => setComparing(false)
+  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
 
   const showResult = !!gifResult && !isProcessing
   const transparentBg = params.background === 'transparent'
+  const zoomView = zoomed && !showResult && !!imageFile
+
+  useEffect(() => {
+    if (!imageFile) setZoomed(false)
+  }, [imageFile])
+
+  // 확대 직후(캔버스가 커지면) 가운데부터 보이게 — 사용자가 끌어서 옮긴 뒤에는 그대로
+  const panned = useRef(false)
+  useEffect(() => {
+    const box = boxRef.current
+    const canvas = canvasRef.current
+    if (!zoomView || !box || !canvas) return
+    panned.current = false
+    const center = () => {
+      if (panned.current) return
+      box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2
+      box.scrollTop = (box.scrollHeight - box.clientHeight) / 2
+    }
+    center()
+    const ro = new ResizeObserver(center)
+    ro.observe(canvas)
+    return () => ro.disconnect()
+  }, [zoomView])
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!imageFile) return
+    if (zoomView) {
+      const box = e.currentTarget
+      drag.current = { x: e.clientX, y: e.clientY, left: box.scrollLeft, top: box.scrollTop }
+      box.setPointerCapture?.(e.pointerId)
+    } else setComparing(true)
+  }
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current
+    if (!d) return
+    panned.current = true
+    e.currentTarget.scrollLeft = d.left - (e.clientX - d.x)
+    e.currentTarget.scrollTop = d.top - (e.clientY - d.y)
+  }
+  const stopPointer = () => {
+    setComparing(false)
+    drag.current = null
+  }
 
   return (
     <section aria-label={t.preview.region} className="flex flex-col h-full">
@@ -52,23 +102,28 @@ export default function PreviewPane({
         </h2>
         {!showResult && imageFile && (
           <span className="text-[10px] text-gray-400" aria-live="polite">
-            {preview.isRendering ? t.preview.updating : t.preview.liveHint}
+            {preview.isRendering ? t.preview.updating : zoomView ? '' : t.preview.liveHint}
           </span>
         )}
       </div>
 
       <div
+        ref={boxRef}
         className={[
-          'relative rounded-xl border border-gray-200 overflow-hidden flex items-center justify-center flex-1 min-h-48',
+          'relative rounded-xl border border-gray-200 flex-1 min-h-48',
+          zoomView
+            ? 'overflow-auto h-72 max-h-72 cursor-grab active:cursor-grabbing touch-none select-none'
+            : 'overflow-hidden flex items-center justify-center',
           transparentBg ? '' : 'bg-[#F5F5F5]',
         ].join(' ')}
         style={transparentBg ? CHECKER_STYLE : undefined}
-        onPointerDown={() => imageFile && setComparing(true)}
-        onPointerUp={stopCompare}
-        onPointerLeave={stopCompare}
-        onPointerCancel={stopCompare}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={stopPointer}
+        onPointerLeave={zoomView ? undefined : stopPointer}
+        onPointerCancel={stopPointer}
         onContextMenu={(e) => e.preventDefault()}
-        title={imageFile ? t.preview.holdTitle : undefined}
+        title={imageFile ? (zoomView ? t.preview.zoomTitle : t.preview.holdTitle) : undefined}
       >
         {comparing && imageFile && (
           <img
@@ -96,7 +151,7 @@ export default function PreviewPane({
           ref={canvasRef}
           aria-label={t.preview.canvasLabel}
           className={[
-            'max-w-full max-h-72 object-contain',
+            zoomView ? 'block max-w-none m-auto' : 'max-w-full max-h-72 object-contain',
             showResult || !imageFile ? 'hidden' : '',
             preview.isRendering ? 'opacity-70' : '',
           ].join(' ')}
@@ -128,14 +183,32 @@ export default function PreviewPane({
       </div>
 
       <div className="flex items-center justify-between mt-1 min-h-5">
-        {imageFile && !showResult && onTogglePlay ? (
-          <button
-            type="button"
-            onClick={onTogglePlay}
-            className="text-[11px] text-gray-500 hover:text-[#6C63FF] cursor-pointer"
-          >
-            {playing ? t.preview.pause : t.preview.play}
-          </button>
+        {imageFile && !showResult ? (
+          <div className="flex items-center gap-3">
+            {onTogglePlay && (
+              <button
+                type="button"
+                onClick={onTogglePlay}
+                className="text-[11px] text-gray-500 hover:text-[#6C63FF] cursor-pointer"
+              >
+                {playing ? t.preview.pause : t.preview.play}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setZoomed((z) => !z)}
+              aria-pressed={zoomed}
+              title={t.preview.zoomTitle}
+              className="text-[11px] text-gray-500 hover:text-[#6C63FF] cursor-pointer"
+            >
+              {zoomed ? t.preview.zoomOut : t.preview.zoomIn}
+            </button>
+            {preview.gpu && (
+              <span className="text-[9px] font-semibold text-gray-300" title="WebGL2">
+                {t.preview.gpu}
+              </span>
+            )}
+          </div>
         ) : (
           <span />
         )}
@@ -144,7 +217,7 @@ export default function PreviewPane({
             {gifResult.width} × {gifResult.height} px · {gifResult.format} · {formatBytes(gifResult.blob.size)}
           </p>
         ) : (
-          imageFile && <p className="text-[10px] text-gray-400">{t.preview.hint}</p>
+          imageFile && <p className="text-[10px] text-gray-400">{zoomView ? t.preview.zoomHint : t.preview.hint}</p>
         )}
       </div>
     </section>
