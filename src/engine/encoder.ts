@@ -2,7 +2,7 @@
  * 최종 애니메이션 출력
  *
  * 1. 원본을 출력 크기(+여백)로 래스터화
- * 2. Worker에서 프레임을 하나씩 렌더 → 즉시 인코딩 (GIF / APNG)
+ * 2. Worker에서 프레임을 하나씩 렌더 → 즉시 인코딩 (GIF / APNG / MP4)
  */
 
 import type { GIFResult, ImageFile, ProcessingParams } from '../types'
@@ -11,6 +11,7 @@ import { calcOutputSize } from '../utils/dpi'
 import { loadImage, rasterize } from './image'
 import { AbortError, encodeAnimation, type JobOptions } from './frame-client'
 import { buildSpec, scaledPadding } from './spec'
+import { evenDims } from './mp4-dims'
 
 export function validateParams(p: ProcessingParams): void {
   for (const key of Object.keys(PARAM_LIMITS) as (keyof typeof PARAM_LIMITS)[]) {
@@ -37,7 +38,11 @@ export function outputDims(img: ImageFile, params: ProcessingParams) {
   const { w, h } = calcOutputSize(img.width, img.height, img.dpi, params.outputScale)
   const factor = w / img.width
   const pad = scaledPadding(params.padding, factor)
-  return { w, h, pad, factor, fullW: w + 2 * pad, fullH: h + 2 * pad }
+  let fullW = w + 2 * pad
+  let fullH = h + 2 * pad
+  // H.264는 짝수 크기만 — 홀수면 마지막 행/열을 잘라낸다
+  if (params.outputFormat === 'MP4') ({ w: fullW, h: fullH } = evenDims(fullW, fullH))
+  return { w, h, pad, factor, fullW, fullH }
 }
 
 /**
@@ -62,27 +67,24 @@ export async function exportAnimation(
 
   const image = await loadImage(img.dataUrl)
   if (opts.signal?.aborted) throw new AbortError()
-  const src = rasterize(image, w, h, params.background, pad)
+  const mp4 = params.outputFormat === 'MP4'
+  // MP4는 투명을 지원하지 않아 흰 배경으로
+  const background = mp4 ? 'white' : params.background
+  const src = rasterize(image, w, h, background, pad)
   const spec = buildSpec(params, img.width, img.height, factor)
 
-  let blob: Blob
-  if (params.outputFormat === 'MP4') {
-    const { encodeMp4 } = await import('./mp4')
-    blob = await encodeMp4(src, spec, seed, params.fps, opts)
-  } else {
-    blob = await encodeAnimation(
-      src,
-      spec,
-      seed,
-      {
-        format: params.outputFormat,
-        fps: params.fps,
-        transparent: params.background === 'transparent',
-        compact: params.apngCompact,
-      },
-      opts,
-    )
-  }
+  const blob = await encodeAnimation(
+    src,
+    spec,
+    seed,
+    {
+      format: params.outputFormat,
+      fps: params.fps,
+      transparent: background === 'transparent',
+      compact: params.apngCompact,
+    },
+    opts,
+  )
   opts.onProgress?.(1)
 
   return {

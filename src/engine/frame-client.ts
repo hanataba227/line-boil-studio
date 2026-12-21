@@ -106,7 +106,7 @@ export async function encodeAnimation(
   src: ImageData,
   spec: RenderSpec,
   seed: number,
-  enc: { format: 'GIF' | 'APNG'; fps: number; transparent: boolean; compact: boolean },
+  enc: { format: 'GIF' | 'APNG' | 'MP4'; fps: number; transparent: boolean; compact: boolean },
   opts: JobOptions = {},
 ): Promise<Blob> {
   const res = await run({ kind: 'encode', ...base(src, spec, seed), ...enc }, opts)

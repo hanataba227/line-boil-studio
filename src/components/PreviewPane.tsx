@@ -139,13 +139,24 @@ export default function PreviewPane({
             {t.common.original}
           </span>
         )}
-        {showResult && (
-          <img
-            src={gifResult.objectUrl}
-            alt={t.preview.resultAlt}
-            className="max-w-full max-h-72 object-contain"
-          />
-        )}
+        {showResult &&
+          (gifResult.format === 'MP4' ? (
+            <video
+              src={gifResult.objectUrl}
+              aria-label={t.preview.resultAlt}
+              className="max-w-full max-h-72 object-contain"
+              autoPlay
+              loop
+              muted
+              playsInline
+            />
+          ) : (
+            <img
+              src={gifResult.objectUrl}
+              alt={t.preview.resultAlt}
+              className="max-w-full max-h-72 object-contain"
+            />
+          ))}
 
         <canvas
           ref={canvasRef}

@@ -3,7 +3,7 @@
  *
  * 'frames': 미리보기용 프레임 배열 반환 (작은 해상도)
  * 'noise' : GPU 미리보기용 노이즈 필드만 (dx,dy 인터리브)
- * 'encode': 프레임을 하나씩 렌더하자마자 인코딩 (GIF / APNG) → 결과 바이트만 반환
+ * 'encode': 프레임을 하나씩 렌더하자마자 인코딩 (GIF / APNG / MP4) → 결과 바이트만 반환
  */
 
 import { GIFEncoder, applyPalette, quantize, type ColorFormat, type Palette } from 'gifenc'
@@ -23,7 +23,7 @@ export type JobRequest =
   | (JobBase & { kind: 'noise' })
   | (JobBase & {
       kind: 'encode'
-      format: 'GIF' | 'APNG'
+      format: 'GIF' | 'APNG' | 'MP4'
       fps: number
       transparent: boolean
       /** APNG 256색 모드 */
@@ -36,6 +36,8 @@ export type JobMessage =
   | { type: 'noise'; buffers: ArrayBuffer[]; w: number; h: number }
   | { type: 'encoded'; buffer: ArrayBuffer; mime: string }
   | { type: 'error'; message: string }
+
+const MIME = { GIF: 'image/gif', APNG: 'image/png', MP4: 'video/mp4' } as const
 
 export type Post = (msg: JobMessage, transfer?: Transferable[]) => void
 
@@ -104,7 +106,7 @@ function encodeApng(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData
   return writer!.finish()
 }
 
-export function executeJob(req: JobRequest, post: Post): void {
+export async function executeJob(req: JobRequest, post: Post): Promise<void> {
   try {
     if (req.kind === 'noise') {
       const buffers: ArrayBuffer[] = []
@@ -128,9 +130,16 @@ export function executeJob(req: JobRequest, post: Post): void {
       post({ type: 'frames', buffers }, buffers)
       return
     }
-    const bytes = req.format === 'APNG' ? encodeApng(req, src, post) : encodeGif(req, src, post)
+    let bytes: Uint8Array
+    if (req.format === 'MP4') {
+      // mediabunny는 MP4를 고를 때만 불러온다
+      const { encodeMp4 } = await import('./mp4')
+      bytes = await encodeMp4(src, req.spec, req.seed, req.fps, (done, total) => post({ type: 'progress', done, total }))
+    } else {
+      bytes = req.format === 'APNG' ? encodeApng(req, src, post) : encodeGif(req, src, post)
+    }
     const buffer = bytes.slice().buffer as ArrayBuffer
-    post({ type: 'encoded', buffer, mime: req.format === 'APNG' ? 'image/png' : 'image/gif' }, [buffer])
+    post({ type: 'encoded', buffer, mime: MIME[req.format] }, [buffer])
   } catch (err) {
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) })
   }

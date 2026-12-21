@@ -25,6 +25,7 @@ export const en: Messages = {
     needImage: 'Please upload an image first.',
     genericError: 'Something went wrong while generating.',
     shareFailed: "Couldn't share. Please download and send it manually.",
+    mp4Unsupported: 'This browser (or resolution) cannot create MP4. Try a smaller output size or use GIF.',
     batchDone: (n: number) => `Saved ${n} images as a ZIP.`,
   },
   uploader: {

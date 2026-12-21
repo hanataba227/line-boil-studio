@@ -10,6 +10,7 @@ import { estimateMemory, outputDims } from '../engine/encoder'
 import { formatBytes } from '../utils/format'
 import { PADDING_LIMITS } from '../constants/presets'
 import { useT, type Messages } from '../i18n'
+import { supportsMp4 } from '../engine/mp4-dims'
 
 interface Props {
   params: ProcessingParams
@@ -29,6 +30,8 @@ function formats(t: Messages): { value: OutputFormat; label: string; hint: strin
   return [
     { value: 'GIF', label: 'GIF', hint: t.output.gifHint },
     { value: 'APNG', label: 'APNG', hint: t.output.apngHint },
+    // C7: WebCodecs가 있는 브라우저에서만
+    ...(supportsMp4() ? [{ value: 'MP4' as const, label: 'MP4', hint: t.output.mp4Hint }] : []),
   ]
 }
 
@@ -154,6 +157,9 @@ export default function OutputControls({
             <p className="text-[10px] text-amber-600 mt-1">
               {t.output.gifTransparentWarn}
             </p>
+          )}
+          {params.background === 'transparent' && params.outputFormat === 'MP4' && (
+            <p className="text-[10px] text-amber-600 mt-1">{t.output.mp4TransparentWarn}</p>
           )}
         </div>
 

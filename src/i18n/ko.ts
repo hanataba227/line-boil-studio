@@ -24,6 +24,7 @@ export const ko = {
     needImage: '이미지를 먼저 업로드해주세요.',
     genericError: '생성 중 오류가 발생했습니다.',
     shareFailed: '공유하지 못했어요. 다운로드 후 직접 보내주세요.',
+    mp4Unsupported: '이 브라우저(또는 해상도)에서는 MP4를 만들 수 없어요. 출력 크기를 줄이거나 GIF를 써주세요.',
     batchDone: (n: number) => `${n}장을 ZIP으로 저장했어요.`,
   },
   uploader: {

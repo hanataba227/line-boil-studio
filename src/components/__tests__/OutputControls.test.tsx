@@ -65,6 +65,19 @@ describe('OutputControls', () => {
     expect(values).toEqual(['GIF', 'APNG'])
   })
 
+  it('WebCodecs를 지원하면 MP4도 표시하고, 투명 배경이면 흰 배경 안내 (C7)', () => {
+    vi.stubGlobal('VideoEncoder', class {})
+    vi.stubGlobal('VideoFrame', class {})
+    try {
+      renderOutputControls({ params: { ...defaultParams, outputFormat: 'MP4', background: 'transparent' } })
+      const group = screen.getByRole('radiogroup', { name: '출력 포맷 선택' })
+      expect(Array.from(group.querySelectorAll('input')).map((i) => i.value)).toEqual(['GIF', 'APNG', 'MP4'])
+      expect(screen.getByText(/MP4는 투명을 지원하지 않아/)).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('포맷 변경 시 onParamsChange가 호출된다', () => {
     const { onParamsChange } = renderOutputControls()
     fireEvent.click(screen.getByDisplayValue('APNG'))

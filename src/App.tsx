@@ -2,6 +2,7 @@ import { useCallback, useMemo, useReducer, useEffect, useRef, useState } from 'r
 import { ImageFile, ProcessingParams, PresetName } from './types'
 import { exportAnimation } from './engine/encoder'
 import { isAbortError } from './engine/frame-client'
+import { MP4_UNSUPPORTED, supportsMp4 } from './engine/mp4-dims'
 import { initState, reducer } from './state/reducer'
 import { initialSettings, saveSettings, shareUrl } from './state/persist'
 import { randomSeed } from './engine/rng'
@@ -26,6 +27,13 @@ export default function App() {
   const [state, dispatch] = useReducer(reducer, undefined, () =>
     initState(initialSettings(window.location.hash, randomSeed())),
   )
+
+  // MP4를 지원하지 않는 브라우저에서 MP4 설정이 넘어오면 GIF로
+  useEffect(() => {
+    if (state.params.outputFormat === 'MP4' && !supportsMp4()) {
+      dispatch({ type: 'SET_PARAMS', payload: { outputFormat: 'GIF' } })
+    }
+  }, [state.params.outputFormat])
 
   // 공유 링크(#v=1&...)로 들어왔으면 적용 후 주소창을 깨끗하게
   useEffect(() => {
@@ -133,7 +141,8 @@ export default function App() {
     } catch (err) {
       if (isAbortError(err)) return
       dispatch({ type: 'STOP' })
-      const message = err instanceof Error ? err.message : t.app.genericError
+      const raw = err instanceof Error ? err.message : t.app.genericError
+      const message = raw === MP4_UNSUPPORTED ? t.app.mp4Unsupported : raw
       dispatch({ type: 'SET_ERROR', payload: message })
     }
   }, [state.imageFile, state.params, state.seed, t])
