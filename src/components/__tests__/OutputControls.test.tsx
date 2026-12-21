@@ -102,6 +102,33 @@ describe('OutputControls', () => {
     expect(screen.queryByText(/50% 이하를 권장/)).not.toBeInTheDocument()
   })
 
+  it('APNG일 때만 용량 줄이기 옵션을 보여준다', () => {
+    const { onParamsChange, rerender } = renderOutputControls()
+    expect(screen.queryByLabelText('용량 줄이기 (256색)')).not.toBeInTheDocument()
+    rerender(
+      <OutputControls
+        params={{ ...defaultParams, outputFormat: 'APNG' }}
+        imageFile={mockImage}
+        gifResult={null}
+        isProcessing={false}
+        progress={null}
+        onGenerate={vi.fn()}
+        onCancel={vi.fn()}
+        onParamsChange={onParamsChange}
+        onDownload={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByLabelText('용량 줄이기 (256색)'))
+    expect(onParamsChange).toHaveBeenCalledWith({ apngCompact: true })
+  })
+
+  it('여백을 주면 출력 크기에 사방 여백이 더해진다', () => {
+    const { onParamsChange } = renderOutputControls({ params: { ...defaultParams, padding: 20 } })
+    expect(screen.getByTestId('output-size')).toHaveTextContent('840 × 640 px')
+    fireEvent.change(screen.getByLabelText(/가장자리 여백/), { target: { value: '32' } })
+    expect(onParamsChange).toHaveBeenCalledWith({ padding: 32 })
+  })
+
   it('DPI 정보가 없으면 300 DPI 환산 옵션이 비활성화된다', () => {
     renderOutputControls()
     const opt = screen.getByRole('option', { name: /300 DPI 환산/ }) as HTMLOptionElement

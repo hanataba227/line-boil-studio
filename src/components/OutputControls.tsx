@@ -8,6 +8,7 @@ import type {
 } from '../types'
 import { estimateMemory, outputDims } from '../engine/encoder'
 import { formatBytes } from '../utils/format'
+import { PADDING_LIMITS } from '../constants/presets'
 
 interface Props {
   params: ProcessingParams
@@ -23,7 +24,7 @@ interface Props {
 
 const FORMATS: { value: OutputFormat; label: string; hint: string }[] = [
   { value: 'GIF', label: 'GIF', hint: '어디서나 재생 · 256색' },
-  { value: 'APNG', label: 'APNG', hint: '풀컬러 · 부드러운 투명' },
+  { value: 'APNG', label: 'APNG', hint: '풀컬러 · 부드러운 투명 · 용량 큼' },
 ]
 
 const SCALES: { value: OutputScale; label: string }[] = [
@@ -107,6 +108,17 @@ export default function OutputControls({
             ))}
           </div>
           {formatHint && <p className="text-[10px] text-gray-400 mt-1">{formatHint}</p>}
+          {params.outputFormat === 'APNG' && (
+            <label className="flex items-center gap-1.5 mt-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={params.apngCompact}
+                onChange={(e) => onParamsChange({ apngCompact: e.target.checked })}
+                className="accent-[#6C63FF] cursor-pointer"
+              />
+              <span className="text-xs text-gray-700">용량 줄이기 (256색)</span>
+            </label>
+          )}
         </div>
 
         {/* 배경 */}
@@ -129,6 +141,25 @@ export default function OutputControls({
               GIF 투명은 가장자리가 거칠 수 있어요. 깔끔한 투명은 APNG를 추천해요.
             </p>
           )}
+        </div>
+
+        {/* 여백 */}
+        <div>
+          <label htmlFor="padding" className="text-xs text-gray-600 mb-1.5 flex justify-between">
+            <span>가장자리 여백</span>
+            <span className="font-semibold text-[#6C63FF]">{params.padding}px</span>
+          </label>
+          <input
+            id="padding"
+            type="range"
+            min={PADDING_LIMITS.min}
+            max={PADDING_LIMITS.max}
+            step={PADDING_LIMITS.step}
+            value={params.padding}
+            onChange={(e) => onParamsChange({ padding: Number(e.target.value) })}
+            className="w-full accent-[#6C63FF] cursor-pointer"
+          />
+          <p className="text-[10px] text-gray-400">테두리에 닿은 선이 늘어나 보이면 여백을 주세요</p>
         </div>
 
         {/* 출력 크기 */}
