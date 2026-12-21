@@ -2,14 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import Sidebar from '../Sidebar'
 import { sanitizePresets } from '../../state/presets'
-import { ProcessingParams } from '../../types'
-import { DEFAULT_PARAMS } from '../../constants/presets'
+import type { PresetId, ProcessingParams } from '../../types'
+import { DEFAULT_PARAMS, PRESETS } from '../../constants/presets'
 
 const defaultParams: ProcessingParams = { ...DEFAULT_PARAMS }
 
 function renderSidebar(overrides: {
   params?: ProcessingParams
-  activePreset?: 'Subtle' | 'Soft' | 'Bold' | 'Custom'
+  activePreset?: PresetId | null
 } = {}) {
   const onPresetSelect = vi.fn()
   const onParamsChange = vi.fn()
@@ -17,7 +17,7 @@ function renderSidebar(overrides: {
   const utils = render(
     <Sidebar
       params={overrides.params ?? defaultParams}
-      activePreset={overrides.activePreset ?? 'Subtle'}
+      activePreset={overrides.activePreset === undefined ? 'subtle' : overrides.activePreset}
       onPresetSelect={onPresetSelect}
       onParamsChange={onParamsChange}
     />,
@@ -56,31 +56,58 @@ describe('Sidebar', () => {
 
   // --- 프리셋 표시 ---
 
-  it('기본 프리셋(Subtle, Soft, Bold) 버튼이 렌더링된다', () => {
+  it('기본 프리셋 7종이 이름과 설명이 있는 카드로 렌더링된다', () => {
     renderSidebar()
 
-    expect(screen.getByText('Subtle (섬세)')).toBeInTheDocument()
-    expect(screen.getByText('Soft (부드러움)')).toBeInTheDocument()
-    expect(screen.getByText('Bold (역동적)')).toBeInTheDocument()
+    for (const name of ['섬세하게', '부드럽게', '강하게', '선만 떨기', '흐르듯이', '글자·로고', '거친 손맛']) {
+      expect(screen.getByLabelText(`${name} 프리셋으로 전환`)).toBeInTheDocument()
+    }
+    expect(screen.getAllByRole('button', { name: /프리셋으로 전환$/ })).toHaveLength(PRESETS.length)
+    expect(screen.getByText('채색은 두고 선만 움직여요')).toBeInTheDocument()
   })
 
   it('활성 프리셋 버튼에 aria-pressed="true"가 설정된다', () => {
-    renderSidebar({ activePreset: 'Soft' })
+    renderSidebar({ activePreset: 'soft' })
 
-    const softBtn = screen.getByLabelText('Soft (부드러움) 프리셋으로 전환')
-    expect(softBtn).toHaveAttribute('aria-pressed', 'true')
-
-    const subtleBtn = screen.getByLabelText('Subtle (섬세) 프리셋으로 전환')
-    expect(subtleBtn).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByLabelText('부드럽게 프리셋으로 전환')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('섬세하게 프리셋으로 전환')).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('프리셋 버튼 클릭 시 onPresetSelect가 호출된다', () => {
-    const { onPresetSelect } = renderSidebar({ activePreset: 'Subtle' })
+  it('프리셋 버튼 클릭 시 onPresetSelect가 id로 호출된다', () => {
+    const { onPresetSelect } = renderSidebar({ activePreset: 'subtle' })
 
-    fireEvent.click(screen.getByLabelText('Bold (역동적) 프리셋으로 전환'))
+    fireEvent.click(screen.getByLabelText('강하게 프리셋으로 전환'))
 
     expect(onPresetSelect).toHaveBeenCalledTimes(1)
-    expect(onPresetSelect).toHaveBeenCalledWith('Bold')
+    expect(onPresetSelect).toHaveBeenCalledWith('bold')
+  })
+
+  it('어느 프리셋과도 같지 않으면 "직접 조절 중"을 표시한다', () => {
+    renderSidebar({ activePreset: null, params: { ...defaultParams, strength: 4.2 } })
+
+    // 프리셋 제목 옆 표시 + 현재 설정의 활성 프리셋 칸
+    expect(screen.getAllByText('직접 조절 중')).toHaveLength(2)
+    for (const btn of screen.getAllByRole('button', { name: /프리셋으로 전환$/ })) {
+      expect(btn).toHaveAttribute('aria-pressed', 'false')
+    }
+  })
+
+  it('현재 설정이 내 프리셋과 같으면 그 카드를 활성으로 표시한다', () => {
+    const mine = { frameCount: 5, fps: 10, strength: 2.2, scale: 20, blurRatio: 0.05, style: 'smooth', lineOnly: false, lineSensitivity: 0.6 } as const
+    localStorage.setItem(
+      'line-boil-studio-custom-presets',
+      JSON.stringify([{ id: 'm1', name: '인스타용', params: mine, createdAt: 1 }]),
+    )
+    renderSidebar({ activePreset: null, params: { ...defaultParams, ...mine } })
+
+    expect(screen.getByLabelText('인스타용 프리셋으로 전환')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('직접 조절 중')).not.toBeInTheDocument()
+  })
+
+  it('현재 설정에 떨림 방식이 표시된다', () => {
+    renderSidebar({ params: { ...defaultParams, style: 'smooth', lineOnly: true } })
+
+    expect(screen.getByText('부드럽게 · 선만')).toBeInTheDocument()
   })
 
   // --- 현재 설정 표시 ---
@@ -172,6 +199,18 @@ describe('Sidebar', () => {
     const savedData = JSON.parse(localStorageMock.setItem.mock.calls[0][1])
     expect(savedData).toHaveLength(1)
     expect(savedData[0].name).toBe('내 프리셋 1')
+  })
+
+  it('새 프리셋에는 현재 떨림 방식·선만 떨기 설정도 저장된다', () => {
+    renderSidebar({ params: { ...defaultParams, style: 'smooth', lineOnly: true, lineSensitivity: 0.75 } })
+
+    fireEvent.click(screen.getByText('+ 새 프리셋 만들기'))
+    expect(screen.getByText('떨림 방식(부드럽게 · 선만)도 함께 저장돼요.')).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('프리셋 이름 입력'), { target: { value: '흐르는 선' } })
+    fireEvent.click(screen.getByText('저장'))
+
+    const saved = JSON.parse(localStorageMock.setItem.mock.calls[0][1])
+    expect(saved[0].params).toMatchObject({ style: 'smooth', lineOnly: true, lineSensitivity: 0.75 })
   })
 
   it('저장 후 입력 폼이 닫히고 내 프리셋 목록에 표시된다', () => {
@@ -299,8 +338,25 @@ describe('프리셋 내보내기/가져오기 (C5)', () => {
     expect(out[0].params.frameCount).toBe(12)
   })
 
+  it('sanitizePresets: v1(효과 값만) 항목은 떨림 방식을 기본값으로 채운다', () => {
+    const [p] = sanitizePresets([
+      { id: 'a', name: 'v1', params: { frameCount: 3, fps: 8, strength: 1, scale: 32, blurRatio: 0.02 } },
+    ])
+    expect(p.params).toMatchObject({ style: 'jitter', lineOnly: false, lineSensitivity: 0.6 })
+  })
+
+  it('sanitizePresets: v2 떨림 방식은 유지하고, 잘못된 값은 기본값·범위로 고친다', () => {
+    const effect = { frameCount: 3, fps: 8, strength: 1, scale: 32, blurRatio: 0.02 }
+    const [ok, bad] = sanitizePresets([
+      { id: 'a', name: 'ok', params: { ...effect, style: 'smooth', lineOnly: true, lineSensitivity: 0.3 } },
+      { id: 'b', name: 'bad', params: { ...effect, style: 'wavy', lineOnly: 'yes', lineSensitivity: 5 } },
+    ])
+    expect(ok.params).toMatchObject({ style: 'smooth', lineOnly: true, lineSensitivity: 0.3 })
+    expect(bad.params).toMatchObject({ style: 'jitter', lineOnly: false, lineSensitivity: 0.9 })
+  })
+
   it('JSON 파일을 가져오면 목록에 추가된다', async () => {
-    render(<Sidebar params={defaultParams} activePreset="Subtle" onPresetSelect={vi.fn()} onParamsChange={vi.fn()} />)
+    render(<Sidebar params={defaultParams} activePreset="subtle" onPresetSelect={vi.fn()} onParamsChange={vi.fn()} />)
     const json = JSON.stringify({
       app: 'line-boil-studio',
       version: 1,

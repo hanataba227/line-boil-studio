@@ -1,3 +1,5 @@
+import type { PresetId } from '../types'
+
 /** 한국어 (원본 사전) — en.ts는 이 구조를 그대로 따라야 한다 */
 export const ko = {
   lang: 'ko' as 'ko' | 'en',
@@ -148,12 +150,21 @@ export const ko = {
     size: '출력 크기',
     sizePrint: '300 DPI 환산',
     background: '배경',
+    custom: '직접 조절 중',
+    style: '떨림 방식',
+    lineOnlySuffix: ' · 선만',
+    createMode: (mode: string) => `떨림 방식(${mode})도 함께 저장돼요.`,
   },
-  presetLabels: {
-    Subtle: 'Subtle (섬세)',
-    Soft: 'Soft (부드러움)',
-    Bold: 'Bold (역동적)',
-  },
+  /** 기본 프리셋 이름·설명 (id는 constants/presets.ts) */
+  presets: {
+    subtle: { name: '섬세하게', desc: '선화·스케치' },
+    soft: { name: '부드럽게', desc: '채색 일러스트' },
+    bold: { name: '강하게', desc: '강조 효과' },
+    'line-only': { name: '선만 떨기', desc: '채색은 두고 선만 움직여요' },
+    flow: { name: '흐르듯이', desc: '몽환적인 분위기, 긴 루프' },
+    text: { name: '글자·로고', desc: '타이틀, 로고, 말풍선' },
+    rough: { name: '거친 손맛', desc: '낙서, 크레용 느낌' },
+  } satisfies Record<PresetId, { name: string; desc: string }>,
 }
 
 export type Messages = typeof ko

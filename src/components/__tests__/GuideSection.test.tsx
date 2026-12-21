@@ -44,16 +44,18 @@ describe('GuideSection', () => {
     expect(blurElements.length).toBeGreaterThanOrEqual(1)
   })
 
-  it('프리셋 테이블에 3개 프리셋(Subtle, Soft, Bold)이 모두 포함된다', () => {
+  it('프리셋 테이블에 기본 프리셋 7종이 모두 포함된다', () => {
     renderGuidePage()
 
     // 프리셋 테이블의 행들 (PresetPanel 버튼과 구분하기 위해 role=cell 기준)
     const cells = screen.getAllByRole('cell')
     const cellTexts = cells.map((cell) => cell.textContent)
 
-    expect(cellTexts).toContain('Subtle')
-    expect(cellTexts).toContain('Soft')
-    expect(cellTexts).toContain('Bold')
+    for (const name of ['섬세하게', '부드럽게', '강하게', '선만 떨기', '흐르듯이', '글자·로고', '거친 손맛']) {
+      expect(cellTexts).toContain(name)
+    }
+    expect(cellTexts).toContain('끊어지게 · 선만')
+    expect(cellTexts).toContain('부드럽게')
   })
 
   it('추천 팁(Tip) 텍스트가 표시된다', () => {
@@ -61,7 +63,7 @@ describe('GuideSection', () => {
 
     expect(screen.getByText('Tip')).toBeInTheDocument()
     // Tip 다음에 이어지는 추천 문구 확인
-    expect(screen.getByText(/선화\/스케치에는 Subtle/)).toBeInTheDocument()
+    expect(screen.getByText(/그림 종류에 맞는 프리셋/)).toBeInTheDocument()
   })
 
   it('id="guide" 앵커가 있다 (헤더 "사용법" 링크·예전 #/guide 주소 대상)', () => {

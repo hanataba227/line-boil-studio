@@ -1,5 +1,5 @@
-import { AppState, ImageFile, ProcessingParams, GIFResult, PresetName } from '../types'
-import { DEFAULT_PARAMS, PRESETS } from '../constants/presets'
+import type { AppState, ImageFile, ProcessingParams, GIFResult, PresetId } from '../types'
+import { DEFAULT_PARAMS, PRESETS, matchesPreset, pickPresetParams } from '../constants/presets'
 import { randomSeed } from '../engine/rng'
 
 // ─── State & Reducer ──────────────────────────────────────────────────────────
@@ -7,7 +7,7 @@ import { randomSeed } from '../engine/rng'
 export type Action =
   | { type: 'SET_IMAGE'; payload: ImageFile }
   | { type: 'SET_PARAMS'; payload: Partial<ProcessingParams> }
-  | { type: 'SET_PRESET'; payload: PresetName }
+  | { type: 'SET_PRESET'; payload: PresetId }
   | { type: 'REROLL' }
   | { type: 'RESET' }
   | { type: 'START' }
@@ -24,27 +24,16 @@ export const initialState: ExtendedAppState = {
   imageFile: null,
   params: DEFAULT_PARAMS,
   seed: randomSeed(),
-  activePreset: 'Subtle',
+  activePreset: 'subtle',
   gifResult: null,
   isProcessing: false,
   progress: null,
   error: null,
 }
 
-export function detectPreset(params: ProcessingParams): PresetName {
-  for (const preset of PRESETS) {
-    const p = preset.params
-    if (
-      p.frameCount === params.frameCount &&
-      p.fps === params.fps &&
-      p.strength === params.strength &&
-      p.scale === params.scale &&
-      p.blurRatio === params.blurRatio
-    ) {
-      return preset.name
-    }
-  }
-  return 'Custom'
+/** 현재 설정과 같은 기본 프리셋 (없으면 null) */
+export function detectPreset(params: ProcessingParams): PresetId | null {
+  return PRESETS.find((p) => matchesPreset(params, p.params))?.id ?? null
 }
 
 /** 설정이 바뀌면 이전 결과는 현재 설정과 다르므로 비운다 (다운로드 = 항상 현재 설정) */
@@ -57,15 +46,12 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
       return { ...state, params, activePreset: detectPreset(params), gifResult: null }
     }
     case 'SET_PRESET': {
-      if (action.payload === 'Custom') {
-        return { ...state, activePreset: 'Custom' }
-      }
-      const preset = PRESETS.find((p) => p.name === action.payload)
+      const preset = PRESETS.find((p) => p.id === action.payload)
       if (!preset) return state
       return {
         ...state,
-        activePreset: action.payload,
-        params: { ...state.params, ...preset.params },
+        activePreset: preset.id,
+        params: { ...state.params, ...pickPresetParams(preset.params) },
         gifResult: null,
       }
     }

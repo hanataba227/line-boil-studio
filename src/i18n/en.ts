@@ -149,10 +149,18 @@ export const en: Messages = {
     size: 'Output size',
     sizePrint: '300 DPI',
     background: 'Background',
+    custom: 'Custom',
+    style: 'Wobble',
+    lineOnlySuffix: ' · lines only',
+    createMode: (mode: string) => `The wobble style (${mode}) is saved too.`,
   },
-  presetLabels: {
-    Subtle: 'Subtle',
-    Soft: 'Soft',
-    Bold: 'Bold',
+  presets: {
+    subtle: { name: 'Subtle', desc: 'Line art & sketches' },
+    soft: { name: 'Soft', desc: 'Colored illustrations' },
+    bold: { name: 'Bold', desc: 'Strong emphasis' },
+    'line-only': { name: 'Lines only', desc: 'Only the lines move, fills stay still' },
+    flow: { name: 'Flow', desc: 'Dreamy mood, longer loop' },
+    text: { name: 'Text & logo', desc: 'Titles, logos, speech bubbles' },
+    rough: { name: 'Rough', desc: 'Doodles, crayon feel' },
   },
 }

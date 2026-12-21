@@ -56,18 +56,21 @@ export interface GIFResult {
   height: number
 }
 
-export type PresetName = 'Subtle' | 'Soft' | 'Bold' | 'Custom'
+/** 프리셋에 담기는 값: 효과 + 떨림 방식. 출력 설정은 담지 않는다 */
+export type PresetParams = EffectParams & ModeParams
 
+export type PresetId = 'subtle' | 'soft' | 'bold' | 'line-only' | 'flow' | 'text' | 'rough'
+
+/** 기본 프리셋 — 이름·설명은 i18n(t.presets[id]) */
 export interface Preset {
-  name: PresetName
-  label: string
-  params: EffectParams
+  id: PresetId
+  params: PresetParams
 }
 
 export interface SavedPreset {
   id: string
   name: string
-  params: EffectParams
+  params: PresetParams
   createdAt: number
 }
 
@@ -75,7 +78,8 @@ export interface AppState {
   imageFile: ImageFile | null
   params: ProcessingParams
   seed: number
-  activePreset: PresetName
+  /** 현재 설정과 같은 기본 프리셋 (없으면 null = 직접 조절 중) */
+  activePreset: PresetId | null
   gifResult: GIFResult | null
   isProcessing: boolean
   /** 0–1, 생성 중이 아닐 때는 null */

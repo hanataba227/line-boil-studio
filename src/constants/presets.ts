@@ -1,40 +1,68 @@
-import { Preset, ProcessingParams } from '../types'
+import type { Preset, PresetParams, ProcessingParams } from '../types'
+
+/** 기본 프리셋 — 이름·설명은 i18n(t.presets[id]), 출력 설정은 담지 않는다 */
+const JITTER = { style: 'jitter', lineOnly: false, lineSensitivity: 0.6 } as const
 
 export const PRESETS: Preset[] = [
+  { id: 'subtle', params: { frameCount: 3, fps: 8, strength: 1.0, scale: 32, blurRatio: 0.02, ...JITTER } },
+  { id: 'soft', params: { frameCount: 3, fps: 8, strength: 1.0, scale: 32, blurRatio: 0.1, ...JITTER } },
+  { id: 'bold', params: { frameCount: 3, fps: 8, strength: 2.0, scale: 16, blurRatio: 0.1, ...JITTER } },
   {
-    name: 'Subtle',
-    label: 'Subtle (섬세)',
-    params: {
-      frameCount: 3,
-      fps: 8,
-      strength: 1.0,
-      scale: 32,
-      blurRatio: 0.02,
-    },
+    id: 'line-only',
+    params: { frameCount: 3, fps: 8, strength: 1.2, scale: 24, blurRatio: 0.04, ...JITTER, lineOnly: true },
   },
   {
-    name: 'Soft',
-    label: 'Soft (부드러움)',
-    params: {
-      frameCount: 3,
-      fps: 8,
-      strength: 1.0,
-      scale: 32,
-      blurRatio: 0.10,
-    },
+    id: 'flow',
+    params: { frameCount: 8, fps: 12, strength: 1.0, scale: 32, blurRatio: 0.08, ...JITTER, style: 'smooth' },
   },
   {
-    name: 'Bold',
-    label: 'Bold (역동적)',
+    id: 'text',
     params: {
       frameCount: 3,
-      fps: 8,
-      strength: 2.0,
-      scale: 16,
-      blurRatio: 0.10,
+      fps: 6,
+      strength: 0.6,
+      scale: 12,
+      blurRatio: 0.05,
+      ...JITTER,
+      lineOnly: true,
+      lineSensitivity: 0.5,
     },
   },
+  { id: 'rough', params: { frameCount: 4, fps: 10, strength: 3.0, scale: 8, blurRatio: 0.02, ...JITTER } },
 ]
+
+/** 프리셋에 담기는 키 */
+export const PRESET_KEYS = [
+  'frameCount',
+  'fps',
+  'strength',
+  'scale',
+  'blurRatio',
+  'style',
+  'lineOnly',
+  'lineSensitivity',
+] as const satisfies readonly (keyof PresetParams)[]
+
+export function pickPresetParams(p: PresetParams): PresetParams {
+  const { frameCount, fps, strength, scale, blurRatio, style, lineOnly, lineSensitivity } = p
+  return { frameCount, fps, strength, scale, blurRatio, style, lineOnly, lineSensitivity }
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
+
+/** 현재 설정이 프리셋과 같은가 (선만 떨기가 꺼져 있으면 민감도는 비교하지 않는다) */
+export function matchesPreset(params: PresetParams, preset: PresetParams): boolean {
+  return (
+    params.frameCount === preset.frameCount &&
+    params.fps === preset.fps &&
+    near(params.strength, preset.strength) &&
+    params.scale === preset.scale &&
+    near(params.blurRatio, preset.blurRatio) &&
+    params.style === preset.style &&
+    params.lineOnly === preset.lineOnly &&
+    (!preset.lineOnly || near(params.lineSensitivity, preset.lineSensitivity))
+  )
+}
 
 export const DEFAULT_PARAMS: ProcessingParams = {
   frameCount: 3,

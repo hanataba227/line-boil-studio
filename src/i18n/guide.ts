@@ -12,7 +12,8 @@ export interface GuideContent {
   /** [이름, 범위, 설명, 낮을 때, 높을 때] */
   paramsRows: [string, string, string, string, string][]
   presetsTitle: string
-  presetsHead: [string, string, string, string, string, string]
+  /** [프리셋, 어울리는 그림, 프레임, FPS, 강도, 규모, 블러, 떨림 방식] */
+  presetsHead: [string, string, string, string, string, string, string, string]
   presetTip: string
   tipsTitle: string
   /** [굵은 제목, 설명] */
@@ -43,8 +44,8 @@ export const guideKo: GuideContent = {
     ['블러 강도 (Blur)', '0.01–0.20', '변위 노이즈에 적용하는 가우시안 블러 비율', '경계가 날카롭고 거친 변형', '변형 경계가 매끄럽게 이어짐'],
   ],
   presetsTitle: '프리셋 기본값',
-  presetsHead: ['프리셋', '프레임 수', 'FPS', '변형 강도', '변형 규모', '블러 강도'],
-  presetTip: '선화/스케치에는 Subtle, 채색 일러스트에는 Soft, 강조 효과에는 Bold를 시작점으로 삼아보세요.',
+  presetsHead: ['프리셋', '어울리는 그림', '프레임 수', 'FPS', '변형 강도', '변형 규모', '블러 강도', '떨림 방식'],
+  presetTip: '그림 종류에 맞는 프리셋을 고른 뒤 필요한 값만 조금씩 바꿔 보세요. 프리셋 썸네일에 마우스를 올리면(모바일은 길게 누르면) 움직임을 미리 볼 수 있어요.',
   tipsTitle: '출력 설정 & 팁',
   tips: [
     ['실시간 미리보기', '이미지를 올리거나 값을 바꾸면 축소 해상도로 바로 재생돼요. 최종 결과와 같은 모양이에요.'],
@@ -107,8 +108,8 @@ export const guideEn: GuideContent = {
     ['Blur', '0.01–0.20', 'Gaussian blur ratio applied to the noise', 'Sharp, rough distortion', 'Smoothly blended distortion'],
   ],
   presetsTitle: 'Preset values',
-  presetsHead: ['Preset', 'Frames', 'FPS', 'Strength', 'Scale', 'Blur'],
-  presetTip: 'Start with Subtle for line art and sketches, Soft for colored illustrations, and Bold for an emphatic effect.',
+  presetsHead: ['Preset', 'Best for', 'Frames', 'FPS', 'Strength', 'Scale', 'Blur', 'Wobble'],
+  presetTip: 'Pick the preset that fits your drawing, then fine-tune only what you need. Hover over a preset thumbnail (long-press on mobile) to preview its motion.',
   tipsTitle: 'Output & tips',
   tips: [
     ['Live preview', 'Upload an image or change a value and a downscaled preview plays instantly. It looks the same as the final result.'],

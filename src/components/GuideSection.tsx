@@ -9,7 +9,8 @@ const TD = 'px-3 py-2'
 /** 메인 페이지 하단 사용법·FAQ 섹션 */
 export default function GuideSection() {
   const basePath = import.meta.env.BASE_URL
-  const g = useT().lang === 'en' ? guideEn : guideKo
+  const t = useT()
+  const g = t.lang === 'en' ? guideEn : guideKo
 
   return (
     <section id="guide" aria-label={g.region} className="scroll-mt-14 border-t border-line bg-surface">
@@ -96,14 +97,18 @@ export default function GuideSection() {
                 </tr>
               </thead>
               <tbody className="text-ink-secondary">
-                {PRESETS.map(({ name, params: p }, i) => (
-                  <tr key={name} className={i < PRESETS.length - 1 ? 'border-b border-line-subtle' : ''}>
-                    <td className={`${TD} font-medium`}>{name}</td>
+                {PRESETS.map(({ id, params: p }, i) => (
+                  <tr key={id} className={i < PRESETS.length - 1 ? 'border-b border-line-subtle' : ''}>
+                    <td className={`${TD} font-medium whitespace-nowrap`}>{t.presets[id].name}</td>
+                    <td className={TD}>{t.presets[id].desc}</td>
                     <td className={TD}>{p.frameCount}</td>
                     <td className={TD}>{p.fps}</td>
                     <td className={TD}>{p.strength.toFixed(1)}</td>
                     <td className={TD}>{p.scale}</td>
                     <td className={TD}>{p.blurRatio.toFixed(2)}</td>
+                    <td className={`${TD} whitespace-nowrap`}>
+                      {(p.style === 'smooth' ? t.params.smooth : t.params.jitter) + (p.lineOnly ? t.sidebar.lineOnlySuffix : '')}
+                    </td>
                   </tr>
                 ))}
               </tbody>

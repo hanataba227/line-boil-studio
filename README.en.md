@@ -32,7 +32,8 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 - **White / transparent** background, edge padding, output size **100% · 75% · 50% · 25% · 300 DPI**, memory warning
 - **Batch (ZIP)**: process up to 30 images with the current settings
 - **Copy settings link**: share your settings and wobble pattern in the URL; settings are saved automatically
-- 3 built-in presets plus your own: create, rename, export / import as JSON
+- 7 built-in presets by drawing type, with thumbnails made from your image; hover (long-press on mobile) to preview the motion
+- Your own presets: create, rename, export / import as JSON (wobble style included)
 - **Share** on mobile (Web Share), keyboard shortcuts (Space · R · Ctrl+Enter · Esc)
 - **Korean / English** pages, **PWA** (install to home screen, works offline)
 - Progress and cancel; all heavy work streams through a Web Worker
@@ -57,13 +58,17 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 
 ### Built-in presets
 
-| Preset | Frames | FPS | Strength | Scale | Blur |
-| --- | --- | --- | --- | --- | --- |
-| Subtle | 3 | 8 | 1.0 | 32 | 0.02 |
-| Soft | 3 | 8 | 1.0 | 32 | 0.10 |
-| Bold | 3 | 8 | 2.0 | 16 | 0.10 |
+| Preset | Best for | Frames | FPS | Strength | Scale | Blur | Wobble |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Subtle | Line art & sketches | 3 | 8 | 1.0 | 32 | 0.02 | Jittery |
+| Soft | Colored illustrations | 3 | 8 | 1.0 | 32 | 0.10 | Jittery |
+| Bold | Strong emphasis | 3 | 8 | 2.0 | 16 | 0.10 | Jittery |
+| Lines only | Only the lines move, fills stay still | 3 | 8 | 1.2 | 24 | 0.04 | Jittery · lines only (sensitivity 0.6) |
+| Flow | Dreamy mood, longer loop | 8 | 12 | 1.0 | 32 | 0.08 | Smooth |
+| Text & logo | Titles, logos, speech bubbles | 3 | 6 | 0.6 | 12 | 0.05 | Jittery · lines only (sensitivity 0.5) |
+| Rough | Doodles, crayon feel | 4 | 10 | 3.0 | 8 | 0.02 | Jittery |
 
-> **Tip:** start with Subtle for line art and sketches, Soft for colored illustrations, and Bold for emphasis.
+> Presets change the effect values and wobble style only; output format, size, background and padding stay as they are.
 
 > Strength and Scale are measured in **pixels of the original image**. When you shrink the output size they scale down with it, so the look stays the same.
 

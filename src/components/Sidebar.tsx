@@ -1,14 +1,20 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import * as RadixSlider from '@radix-ui/react-slider'
-import { EffectParams, ProcessingParams, PresetName, SavedPreset } from '../types'
+import type { EffectParams, ImageFile, PresetId, ProcessingParams, SavedPreset } from '../types'
 import { sanitizePresets } from '../state/presets'
-import { PARAM_LIMITS, PRESETS } from '../constants/presets'
+import { PARAM_LIMITS, PRESETS, matchesPreset } from '../constants/presets'
 import { useT, type Messages } from '../i18n'
+import { usePresetThumbnails } from '../hooks/usePresetThumbnails'
+import PresetCard from './PresetCard'
 
 interface Props {
   params: ProcessingParams
-  activePreset: PresetName
-  onPresetSelect: (preset: PresetName) => void
+  /** 현재 설정과 같은 기본 프리셋 (없으면 null) */
+  activePreset: PresetId | null
+  onPresetSelect: (preset: PresetId) => void
+  /** 썸네일용 — 없으면 예시 이미지로 만든다 */
+  imageFile?: ImageFile | null
+  seed?: number
   onParamsChange?: (params: Partial<ProcessingParams>) => void
   /** 모든 설정을 기본값으로 */
   onReset?: () => void
@@ -73,7 +79,7 @@ const DEFAULT_DRAFT: DraftParams = {
   blurRatio: 0.02,
 }
 
-export default function Sidebar({ params, activePreset, onPresetSelect, onParamsChange, onReset }: Props) {
+export default function Sidebar({ params, activePreset, onPresetSelect, onParamsChange, onReset, imageFile = null, seed = 1 }: Props) {
   const t = useT()
   const PARAM_SLIDERS = paramSliders(t)
   const [customPresets, setCustomPresets] = useState<SavedPreset[]>([])
@@ -89,12 +95,22 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
     setCustomPresets(loadCustomPresets())
   }, [])
 
-  const handlePresetClick = useCallback(
-    (preset: PresetName) => {
-      onPresetSelect(preset)
-    },
-    [onPresetSelect],
+  // 썸네일: 기본 프리셋 + 내 프리셋
+  const thumbItems = useMemo(
+    () => [
+      ...PRESETS.map((p) => ({ key: p.id, params: p.params })),
+      ...customPresets.map((p) => ({ key: p.id, params: p.params })),
+    ],
+    [customPresets],
   )
+  const thumbs = usePresetThumbnails(imageFile, thumbItems, seed)
+
+  /** 기본 프리셋과 겹치지 않을 때만, 현재 설정과 같은 내 프리셋 */
+  const activeCustomId = activePreset ? null : (customPresets.find((p) => matchesPreset(params, p.params))?.id ?? null)
+  const activeName = activePreset
+    ? t.presets[activePreset].name
+    : (customPresets.find((p) => p.id === activeCustomId)?.name ?? null)
+  const modeLabel = (params.style === 'smooth' ? t.params.smooth : t.params.jitter) + (params.lineOnly ? t.sidebar.lineOnlySuffix : '')
 
   const handleCustomPresetClick = useCallback(
     (saved: SavedPreset) => {
@@ -130,10 +146,16 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
     const trimmed = newPresetName.trim()
     if (!trimmed) return
 
+    // 효과 값은 폼에서, 떨림 방식은 현재 설정에서
     const newPreset: SavedPreset = {
       id: generateId(),
       name: trimmed,
-      params: { ...draftParams },
+      params: {
+        ...draftParams,
+        style: params.style,
+        lineOnly: params.lineOnly,
+        lineSensitivity: params.lineSensitivity,
+      },
       createdAt: Date.now(),
     }
 
@@ -142,7 +164,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
     saveCustomPresets(updated)
     setIsCreating(false)
     setNewPresetName('')
-  }, [newPresetName, draftParams, customPresets])
+  }, [newPresetName, draftParams, customPresets, params.style, params.lineOnly, params.lineSensitivity])
 
   const handleDeletePreset = useCallback(
     (id: string) => {
@@ -161,7 +183,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
   // C5: 내 프리셋 JSON 내보내기 / 가져오기 (계정 대신 파일로 백업·공유)
   const handleExport = useCallback(() => {
     const blob = new Blob(
-      [JSON.stringify({ app: EXPORT_APP, version: 1, presets: customPresets }, null, 2)],
+      [JSON.stringify({ app: EXPORT_APP, version: 2, presets: customPresets }, null, 2)],
       { type: 'application/json' },
     )
     const url = URL.createObjectURL(blob)
@@ -215,31 +237,31 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
     <div className="p-4 space-y-5">
       {/* 섹션 1: 프리셋 */}
       <section aria-label={t.sidebar.presets}>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-2">
-          {t.sidebar.presets}
-        </h3>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider">{t.sidebar.presets}</h3>
+          {!activeName && (
+            <span className="text-micro font-semibold px-2 py-0.5 rounded-full bg-surface-strong text-ink-secondary">
+              {t.sidebar.custom}
+            </span>
+          )}
+        </div>
 
-        {/* 기본 프리셋 */}
-        <div className="flex flex-col gap-2">
+        {/* 기본 프리셋: 모바일은 가로 스크롤 한 줄, md+는 세로 목록 */}
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:flex-col md:overflow-visible">
           {PRESETS.map((preset) => {
-            const isActive = activePreset === preset.name
-            const label = t.presetLabels[preset.name as keyof Messages['presetLabels']] ?? preset.label
+            const { name, desc } = t.presets[preset.id]
             return (
-              <button
-                key={preset.name}
-                onClick={() => handlePresetClick(preset.name)}
-                aria-label={t.sidebar.switchTo(label)}
-                aria-pressed={isActive}
-                className={[
-                  'w-full py-2 px-3 rounded-lg text-xs font-medium text-left',
-                  'cursor-pointer transition-colors duration-200',
-                  isActive
-                    ? 'bg-brand text-white'
-                    : 'bg-surface-muted text-ink-secondary hover:bg-brand-muted hover:text-brand',
-                ].join(' ')}
-              >
-                {label}
-              </button>
+              <PresetCard
+                key={preset.id}
+                name={name}
+                desc={desc}
+                frames={thumbs[preset.id]}
+                fps={preset.params.fps}
+                active={activePreset === preset.id}
+                onSelect={() => onPresetSelect(preset.id)}
+                ariaLabel={t.sidebar.switchTo(name)}
+                className="w-52 shrink-0 md:w-full"
+              />
             )
           })}
         </div>
@@ -267,16 +289,15 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                       autoFocus
                     />
                   ) : (
-                    <button
-                      onClick={() => handleCustomPresetClick(saved)}
-                      className={[
-                        'flex-1 py-1.5 px-3 rounded-lg text-xs font-medium text-left truncate',
-                        'cursor-pointer transition-colors duration-200',
-                        'bg-surface-muted text-ink-secondary hover:bg-brand-muted hover:text-brand',
-                      ].join(' ')}
-                    >
-                      {saved.name}
-                    </button>
+                    <PresetCard
+                      name={saved.name}
+                      frames={thumbs[saved.id]}
+                      fps={saved.params.fps}
+                      active={activeCustomId === saved.id}
+                      onSelect={() => handleCustomPresetClick(saved)}
+                      ariaLabel={t.sidebar.switchTo(saved.name)}
+                      className="flex-1 min-w-0"
+                    />
                   )}
                   <button
                     onClick={() => handleStartRename(saved)}
@@ -412,6 +433,8 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
               })}
             </div>
 
+            <p className="text-caption text-ink-muted">{t.sidebar.createMode(modeLabel)}</p>
+
             {/* 저장 / 취소 버튼 */}
             <div className="flex gap-2">
               <button
@@ -457,13 +480,15 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
             <span
               className={[
                 'text-xs font-semibold px-2 py-0.5 rounded-full',
-                activePreset === 'Custom'
-                  ? 'bg-surface-strong text-ink-secondary'
-                  : 'bg-brand text-white',
+                activeName ? 'bg-brand text-white' : 'bg-surface-strong text-ink-secondary',
               ].join(' ')}
             >
-              {activePreset}
+              {activeName ?? t.sidebar.custom}
             </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-ink-muted">{t.sidebar.style}</span>
+            <span className="text-xs font-medium text-ink-strong">{modeLabel}</span>
           </div>
           {PARAM_SLIDERS.map(({ key, label, format }) => (
             <div key={key} className="flex items-center justify-between">

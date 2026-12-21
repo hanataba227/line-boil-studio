@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useReducer, useEffect, useRef, useState } from 'react'
-import { ImageFile, ProcessingParams, PresetName } from './types'
+import type { ImageFile, ProcessingParams, PresetId } from './types'
 import { exportAnimation } from './engine/encoder'
 import { isAbortError } from './engine/frame-client'
 import { MP4_UNSUPPORTED, supportsMp4 } from './engine/mp4-dims'
@@ -92,7 +92,7 @@ export default function App() {
     dispatch({ type: 'SET_PARAMS', payload: params })
   }, [])
 
-  const handlePresetSelect = useCallback((preset: PresetName) => {
+  const handlePresetSelect = useCallback((preset: PresetId) => {
     dispatch({ type: 'SET_PRESET', payload: preset })
   }, [])
 
@@ -412,6 +412,8 @@ export default function App() {
             onPresetSelect={handlePresetSelect}
             onParamsChange={handleParamsChange}
             onReset={handleReset}
+            imageFile={state.imageFile}
+            seed={state.seed}
           />
         </aside>
       </div>
