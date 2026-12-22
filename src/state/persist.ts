@@ -3,13 +3,14 @@
  * 서버·계정 없이 설정을 보존/공유하기 위한 것. 알 수 없는 값은 버리고 기본값을 쓴다.
  */
 
-import type { OutputFormat, ProcessingParams } from '../types'
+import type { CanvasRatio, OutputFormat, ProcessingParams } from '../types'
 import {
   DEFAULT_PARAMS,
   LINE_SENSITIVITY_LIMITS,
   PADDING_LIMITS,
   PARAM_LIMITS,
 } from '../constants/presets'
+import { CANVAS_RATIOS } from '../engine/canvas'
 
 export const SETTINGS_KEY = 'line-boil-studio-settings'
 
@@ -41,7 +42,11 @@ export function encodeSettings({ params: p, seed }: Settings): string {
   q.set('lo', p.lineOnly ? '1' : '0')
   q.set('fmt', p.outputFormat)
   q.set('os', String(p.outputScale))
-  q.set('bg', p.background === 'transparent' ? 't' : 'w')
+  q.set('bg', p.background === 'transparent' ? 't' : p.background === 'color' ? 'c' : 'w')
+  q.set('bgc', p.backgroundColor.replace('#', ''))
+  q.set('cr', p.canvasRatio)
+  q.set('cf', p.canvasFit === 'crop' ? 'c' : 'p')
+  q.set('cs', p.canvasSize === 'image' ? 'i' : 's')
   q.set('ac', p.apngCompact ? '1' : '0')
   q.set('sl', p.spriteLayout === 'row' ? 'r' : 'g')
   q.set('seed', (seed >>> 0).toString(36))
@@ -67,7 +72,16 @@ export function decodeSettings(str: string): { params: Partial<ProcessingParams>
   const os = q.get('os') as (typeof SCALES)[number] | null
   if (os && SCALES.includes(os)) params.outputScale = os === 'print300' ? 'print300' : (Number(os) as 1)
   const bg = q.get('bg')
-  if (bg === 't' || bg === 'w') params.background = bg === 't' ? 'transparent' : 'white'
+  if (bg === 't' || bg === 'w' || bg === 'c')
+    params.background = bg === 't' ? 'transparent' : bg === 'c' ? 'color' : 'white'
+  const bgc = q.get('bgc')
+  if (bgc && /^[0-9a-f]{6}$/i.test(bgc)) params.backgroundColor = `#${bgc.toLowerCase()}`
+  const cr = q.get('cr')
+  if (cr && (CANVAS_RATIOS as readonly string[]).includes(cr)) params.canvasRatio = cr as CanvasRatio
+  const cf = q.get('cf')
+  if (cf === 'p' || cf === 'c') params.canvasFit = cf === 'c' ? 'crop' : 'pad'
+  const cs = q.get('cs')
+  if (cs === 's' || cs === 'i') params.canvasSize = cs === 'i' ? 'image' : 'sns'
   const ac = q.get('ac')
   if (ac === '0' || ac === '1') params.apngCompact = ac === '1'
   const sl = q.get('sl')

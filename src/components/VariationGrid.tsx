@@ -18,6 +18,8 @@ import {
   type VariationState,
 } from '../state/variations'
 import { useT, type Messages } from '../i18n'
+import { canvasLayout } from '../engine/canvas'
+import { originalStyle } from './original-style'
 import { CHECKER_STYLE } from './checker'
 
 const HOLD_MS = 350
@@ -99,8 +101,8 @@ export default function VariationGrid({
   const { mode, count, cells } = state
   const selected = cells.filter((c) => c.selected).length
   const transparentBg = params.background === 'transparent'
-  const pad = params.padding
-  const aspect = `${imageFile.width + 2 * pad} / ${imageFile.height + 2 * pad}`
+  const layout = canvasLayout(imageFile.width, imageFile.height, params)
+  const aspect = `${layout.boxW} / ${layout.boxH}`
 
   // ── 함께 재생 ───────────────────────────────────────────
   const canvases = useRef(new Map<string, HTMLCanvasElement>())
@@ -230,13 +232,15 @@ export default function VariationGrid({
                   />
                   {!ready && <span className="absolute inset-0 bg-surface-strong animate-pulse" aria-hidden />}
                   {comparing === cell.key && (
-                    <img
-                      src={imageFile.dataUrl}
-                      alt={t.preview.compareAlt}
-                      className="absolute inset-0 w-full h-full object-contain bg-surface-muted"
-                      style={{ padding: `${(pad / (imageFile.width + 2 * pad)) * 100}%` }}
-                      draggable={false}
-                    />
+                    <span className="absolute inset-0 overflow-hidden bg-surface-muted">
+                      <img
+                        src={imageFile.dataUrl}
+                        alt={t.preview.compareAlt}
+                        className="absolute max-w-none"
+                        style={originalStyle(layout, imageFile)}
+                        draggable={false}
+                      />
+                    </span>
                   )}
                 </button>
                 <label className="absolute top-1 left-1 flex items-center justify-center w-6 h-6 rounded bg-surface/90 cursor-pointer">

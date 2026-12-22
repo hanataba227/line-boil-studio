@@ -1,4 +1,4 @@
-import type { Background } from '../types'
+import type { Placement } from './canvas'
 
 export function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -10,29 +10,26 @@ export function loadImage(dataUrl: string): Promise<HTMLImageElement> {
 }
 
 /**
- * 이미지를 지정 크기로 그려 ImageData로 변환
+ * 이미지를 배치대로 그려 ImageData로 변환
  *
- * pad만큼 사방에 여백을 둔다 (가장자리 선이 늘어나 보이는 현상 방지).
- * background가 'white'면 흰 바탕에 합성한다. (캔버스 기본값은 투명 검정이라
+ * fill이 있으면 그 색 바탕에 합성하고, null이면 투명으로 둔다. (캔버스 기본값은 투명 검정이라
  * 그대로 두면 스케일링 시 가장자리 반투명 픽셀이 GIF에서 검정 테두리로 보인다.)
  */
 export function rasterize(
   image: CanvasImageSource,
-  w: number,
-  h: number,
-  background: Background,
-  pad = 0,
+  { width, height, x, y, w, h }: Placement,
+  fill: string | null,
 ): ImageData {
   const canvas = document.createElement('canvas')
-  canvas.width = w + 2 * pad
-  canvas.height = h + 2 * pad
+  canvas.width = width
+  canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('Canvas 2D 컨텍스트를 가져올 수 없습니다.')
-  if (background === 'white') {
-    ctx.fillStyle = '#FFFFFF'
+  if (fill) {
+    ctx.fillStyle = fill
     ctx.fillRect(0, 0, canvas.width, canvas.height)
   }
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(image, pad, pad, w, h)
+  ctx.drawImage(image, x, y, w, h)
   return ctx.getImageData(0, 0, canvas.width, canvas.height)
 }

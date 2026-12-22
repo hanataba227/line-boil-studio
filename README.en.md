@@ -36,7 +36,8 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 - Frame export **PNG frames / Sprite sheet**
   - PNG frames: one PNG per frame in a ZIP, with `frames.json` (fps, frame count, size). Import as an image sequence in tools like CapCut, Premiere or Clip Studio
   - Sprite sheet: every frame on one PNG, as a grid or a single row. For game engines and Aseprite
-- **White / transparent** background, edge padding, output size **100% · 75% · 50% · 25% · 300 DPI**, memory warning
+- Canvas ratio **original · 1:1 · 4:5 · 3:4 · 9:16 · 16:9**: add padding or crop to fill, at social media size or image resolution
+- **White / transparent / custom color** background, edge padding, output size **100% · 75% · 50% · 25% · 300 DPI**, memory warning
 - **Batch**: process up to 30 images with the current settings and the same pattern
   - Review the queue (thumbnails, sizes) before starting: remove or add files, and check the settings on an animated preview of the first file
   - Per-file status and progress, failure reasons, retry failed files only; cancelling keeps finished results

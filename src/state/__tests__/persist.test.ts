@@ -12,7 +12,11 @@ const custom: ProcessingParams = {
   lineSensitivity: 0.45,
   outputFormat: 'APNG',
   outputScale: 'print300',
-  background: 'transparent',
+  background: 'color',
+  backgroundColor: '#12abef',
+  canvasRatio: '9:16',
+  canvasFit: 'crop',
+  canvasSize: 'image',
   padding: 24,
   apngCompact: true,
   spriteLayout: 'row',
@@ -39,6 +43,14 @@ describe('설정 직렬화', () => {
     expect(d?.params).not.toHaveProperty('strength')
     expect(d?.params).not.toHaveProperty('outputFormat')
     expect(d?.params).not.toHaveProperty('background')
+  })
+
+  it('배경 세 가지가 왕복하고, 잘못된 색·비율은 버린다', () => {
+    for (const background of ['white', 'transparent', 'color'] as const) {
+      expect(decodeSettings(encodeSettings({ params: { ...custom, background }, seed: 1 }))?.params.background).toBe(background)
+    }
+    const d = decodeSettings('v=1&bg=c&bgc=red;x&cr=2:1&cf=z&cs=z')
+    expect(d?.params).toEqual({ background: 'color' })
   })
 
   it('버전이 없으면 무시한다 (예전 #/guide 같은 해시)', () => {

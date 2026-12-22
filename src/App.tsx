@@ -174,8 +174,10 @@ export default function App() {
   const batchSummary = useMemo(() => {
     const p = state.params
     const preset = state.activePreset ? t.presets[state.activePreset].name : t.sidebar.custom
-    const size =
+    const scale =
       p.outputScale === 1 ? t.output.sizeOriginal : p.outputScale === 'print300' ? t.output.sizePrint : `${p.outputScale * 100}%`
+    const size =
+      p.canvasRatio === 'original' ? scale : `${p.canvasRatio} ${p.canvasSize === 'sns' ? t.output.canvasSizeSns : scale}`
     return t.batch.summary(preset, t.output.formatLabel(p.outputFormat), size)
   }, [state.params, state.activePreset, t])
 
@@ -202,7 +204,7 @@ export default function App() {
         : [],
     [vars.open, vars.cells, state.params],
   )
-  const variationFrames = useVariationFrames(state.imageFile, state.params.background, state.params.padding, variationItems)
+  const variationFrames = useVariationFrames(state.imageFile, state.params, variationItems)
 
   /** V4: 칸의 시드(또는 프리셋)를 현재 설정에 적용하고 단일 미리보기로 */
   const applyVariation = useCallback(

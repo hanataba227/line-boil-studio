@@ -37,13 +37,27 @@ export type SpriteLayout = 'grid' | 'row'
 /** 출력 크기: 원본 대비 배율, 또는 EXIF DPI 기준 300 DPI 환산 */
 export type OutputScale = 1 | 0.75 | 0.5 | 0.25 | 'print300'
 
-export type Background = 'white' | 'transparent'
+export type Background = 'white' | 'transparent' | 'color'
+
+/** 캔버스 비율 (original: 그림 비율 그대로) */
+export type CanvasRatio = 'original' | '1:1' | '4:5' | '3:4' | '9:16' | '16:9'
+
+/** 비율이 다를 때: 여백 채우기 / 가운데 기준으로 꽉 채워 자르기 */
+export type CanvasFit = 'pad' | 'crop'
+
+/** 비율을 골랐을 때 크기: SNS 권장 크기 / 그림 해상도(outputScale 적용) */
+export type CanvasSize = 'sns' | 'image'
 
 export interface OutputParams {
   outputFormat: OutputFormat
   outputScale: OutputScale
   background: Background
-  /** 가장자리 여백 (원본 px, 0–128) */
+  /** background가 'color'일 때의 색 (#rrggbb) */
+  backgroundColor: string
+  canvasRatio: CanvasRatio
+  canvasFit: CanvasFit
+  canvasSize: CanvasSize
+  /** 가장자리 여백 (원본 px, 0–128). 자르기에서는 쓰지 않는다 */
   padding: number
   /** APNG를 256색으로 줄여 용량 절감 */
   apngCompact: boolean

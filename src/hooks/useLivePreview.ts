@@ -12,10 +12,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { ImageFile, ProcessingParams } from '../types'
 import { PREVIEW_MAX_PX } from '../constants/presets'
-import { fitWithin } from '../utils/dpi'
 import { loadImage, rasterize } from '../engine/image'
 import { isAbortError, renderNoiseFields, renderPreviewFrames } from '../engine/frame-client'
-import { buildSpec, scaledPadding } from '../engine/spec'
+import { buildSpec } from '../engine/spec'
+import { canvasFill, canvasKey, previewPlacement } from '../engine/canvas'
 import { GlBoilRenderer } from '../engine/webgl'
 
 const DEBOUNCE_MS = 180
@@ -58,10 +58,10 @@ export function useLivePreview(
     return () => r?.dispose()
   }, [canvasRef])
 
-  const { background, padding } = params
+  const canvas = canvasKey(params)
   const limit = gl ? Math.min(maxPx, gl.maxSize) : Math.min(maxPx, CPU_MAX_PX)
 
-  // 1) 이미지/배경/여백/해상도가 바뀌면 축소 원본 준비
+  // 1) 이미지/배경/여백/비율/해상도가 바뀌면 축소 원본 준비
   useEffect(() => {
     setFrames([])
     setSrc(null)
@@ -70,9 +70,8 @@ export function useLivePreview(
     loadImage(imageFile.dataUrl)
       .then((img) => {
         if (cancelled) return
-        const { w, h } = fitWithin(imageFile.width, imageFile.height, limit)
-        const factor = w / imageFile.width
-        setSrc({ data: rasterize(img, w, h, background, scaledPadding(padding, factor)), factor })
+        const place = previewPlacement(imageFile.width, imageFile.height, params, limit)
+        setSrc({ data: rasterize(img, place, canvasFill(params)), factor: place.factor })
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err))
@@ -80,7 +79,9 @@ export function useLivePreview(
     return () => {
       cancelled = true
     }
-  }, [imageFile, background, padding, limit])
+    // params 중 캔버스에 영향을 주는 값은 canvas 키로 비교한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageFile, canvas, limit])
 
   const { frameCount, strength, scale, blurRatio, style, lineOnly, lineSensitivity, fps } = params
 
@@ -97,7 +98,7 @@ export function useLivePreview(
   useEffect(() => {
     if (!gl || !imageFile) return
     const ctrl = new AbortController()
-    const spec = buildSpec({ ...params, padding }, imageFile.width, imageFile.height, 1)
+    const spec = buildSpec(params, imageFile.width, imageFile.height, 1)
     const timer = setTimeout(() => {
       setIsRendering(true)
       setError(null)
@@ -118,7 +119,7 @@ export function useLivePreview(
       ctrl.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, imageFile, frameCount, scale, blurRatio, style, padding, seed])
+  }, [gl, imageFile, frameCount, scale, blurRatio, style, canvas, seed])
 
   const frameIdx = useRef(0)
   useEffect(() => {
@@ -140,7 +141,7 @@ export function useLivePreview(
   useEffect(() => {
     if (!cpu || !src || !imageFile) return
     const ctrl = new AbortController()
-    const spec = buildSpec({ ...params, padding }, imageFile.width, imageFile.height, src.factor)
+    const spec = buildSpec(params, imageFile.width, imageFile.height, src.factor)
     const timer = setTimeout(() => {
       setIsRendering(true)
       setError(null)
@@ -161,15 +162,15 @@ export function useLivePreview(
     }
     // params 전체가 아니라 프레임 모양에 영향을 주는 값만 의존
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cpu, src, imageFile, frameCount, strength, scale, blurRatio, style, lineOnly, lineSensitivity, padding, seed])
+  }, [cpu, src, imageFile, frameCount, strength, scale, blurRatio, style, lineOnly, lineSensitivity, canvas, seed])
 
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (!cpu || !canvas || frames.length === 0) return
+    const el = canvasRef.current
+    if (!cpu || !el || frames.length === 0) return
     const { width, height } = frames[0]
-    canvas.width = width
-    canvas.height = height
-    const ctx = canvas.getContext('2d')
+    el.width = width
+    el.height = height
+    const ctx = el.getContext('2d')
     if (!ctx) return
     const draw = () => {
       frameIdx.current = (frameIdx.current + 1) % frames.length

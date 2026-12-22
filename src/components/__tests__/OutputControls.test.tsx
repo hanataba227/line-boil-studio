@@ -258,3 +258,42 @@ describe('OutputControls', () => {
     expect(screen.queryByRole('button', { name: /다운로드/ })).not.toBeInTheDocument()
   })
 })
+
+describe('OutputControls: 캔버스 비율', () => {
+  const framed: ProcessingParams = { ...DEFAULT_PARAMS, canvasRatio: '9:16' }
+
+  it('원본 비율이면 맞춤·크기 선택이 없고, 비율을 고르면 알린다', () => {
+    const { onParamsChange } = renderOutputControls()
+    expect(screen.queryByLabelText('꽉 채워 자르기')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('SNS 권장 크기')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('4:5'))
+    expect(onParamsChange).toHaveBeenCalledWith({ canvasRatio: '4:5' })
+  })
+
+  it('SNS 크기: 권장 크기를 보여 주고 배율 선택을 숨기며, 확대되면 알린다', () => {
+    const { onParamsChange } = renderOutputControls({ params: framed })
+    expect(screen.getByTestId('output-size')).toHaveTextContent('1080 × 1920')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByText(/1\.4배로 키워서/)).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('그림 해상도 유지'))
+    expect(onParamsChange).toHaveBeenCalledWith({ canvasSize: 'image' })
+  })
+
+  it('그림 해상도 유지: 배율 선택이 보이고 확대 안내가 없다', () => {
+    renderOutputControls({ params: { ...framed, canvasSize: 'image' } })
+    expect(screen.getByRole('combobox')).toBeInTheDocument()
+    expect(screen.getByTestId('output-size')).toHaveTextContent('800 × 1422')
+    expect(screen.queryByText(/배로 키워서/)).not.toBeInTheDocument()
+  })
+
+  it('자르기에서는 여백 슬라이더를 쓸 수 없다', () => {
+    renderOutputControls({ params: { ...framed, canvasFit: 'crop' } })
+    expect(screen.getByRole('slider')).toBeDisabled()
+  })
+
+  it('배경을 직접 고르면 색 선택이 나온다', () => {
+    const { onParamsChange } = renderOutputControls({ params: { ...DEFAULT_PARAMS, background: 'color' } })
+    fireEvent.change(screen.getByLabelText('배경색 고르기'), { target: { value: '#ff0000' } })
+    expect(onParamsChange).toHaveBeenCalledWith({ backgroundColor: '#ff0000' })
+  })
+})

@@ -116,7 +116,7 @@ export default function BatchPanel({ params, seed, summary, onClose }: Props) {
     () => (preview?.img ? [{ key: 'first', params, seed }] : []),
     [preview?.img, params, seed],
   )
-  const { frames } = useVariationFrames(preview?.img ?? null, params.background, params.padding, previewItems, PREVIEW_PX)
+  const { frames } = useVariationFrames(preview?.img ?? null, params, previewItems, PREVIEW_PX)
   const previewFrames = frames.first
 
   // ── 닫기 · 키보드 · 붙여넣기 ─────────────────────────────

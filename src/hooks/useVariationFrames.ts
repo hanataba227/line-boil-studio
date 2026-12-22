@@ -5,15 +5,15 @@
  *   긴 변 240px이라 칸당 수십 ms 수준이다.
  * - 칸을 차례로 렌더하고, 끝난 칸부터 바로 보여 준다. 새 프레임이 나올 때까지는 이전 프레임을 유지한다
  *   (슬라이더를 움직이는 동안 깜빡이지 않게).
- * - 이미지·배경·여백이 바뀌면 원본을 다시 준비하고, 진행 중인 작업은 취소한다.
+ * - 이미지·배경·여백·비율이 바뀌면 원본을 다시 준비하고, 진행 중인 작업은 취소한다.
  * - 결과는 (원본, 시드, 프레임 모양 값)으로 캐시한다. 칸을 다시 섞어도 남긴 칸은 다시 만들지 않는다.
  */
 
 import { useEffect, useRef, useState } from 'react'
 import type { ImageFile, ProcessingParams } from '../types'
-import { fitWithin } from '../utils/dpi'
 import { loadImage, rasterize } from '../engine/image'
-import { buildSpec, scaledPadding } from '../engine/spec'
+import { buildSpec } from '../engine/spec'
+import { canvasFill, canvasKey, previewPlacement, type CanvasParams } from '../engine/canvas'
 import { isAbortError, renderPreviewFrames } from '../engine/frame-client'
 
 /** 칸 하나의 긴 변 (단일 미리보기는 480px) */
@@ -36,8 +36,8 @@ const shapeKey = (p: ProcessingParams, seed: number) =>
 
 export function useVariationFrames(
   imageFile: ImageFile | null,
-  background: ProcessingParams['background'],
-  padding: number,
+  /** 캔버스(배경·여백·비율) 설정 — 모든 칸이 같이 쓴다 */
+  canvasParams: CanvasParams,
   items: VariationItem[],
   /** 긴 변 (일괄 처리 첫 파일 미리보기는 160px) */
   maxPx = VARIATION_PX,
@@ -48,9 +48,10 @@ export function useVariationFrames(
   const cache = useRef(new Map<string, ImageData[]>())
   const seq = useRef(0)
   const active = items.length > 0
+  const canvas = canvasKey(canvasParams)
 
   // 1) 축소 원본 (변형 보기를 열었을 때만). 닫았다 다시 열 때 입력이 같으면 그대로 써서 캐시를 살린다
-  const srcInputs = useRef<{ imageFile: ImageFile; background: string; padding: number; maxPx: number } | null>(null)
+  const srcInputs = useRef<{ imageFile: ImageFile; canvas: string; maxPx: number } | null>(null)
   useEffect(() => {
     if (!imageFile) {
       srcInputs.current = null
@@ -60,7 +61,7 @@ export function useVariationFrames(
     }
     if (!active) return
     const cur = srcInputs.current
-    if (cur && cur.imageFile === imageFile && cur.background === background && cur.padding === padding && cur.maxPx === maxPx) return
+    if (cur && cur.imageFile === imageFile && cur.canvas === canvas && cur.maxPx === maxPx) return
     srcInputs.current = null
     setSrc(null)
     setFrames({})
@@ -68,10 +69,9 @@ export function useVariationFrames(
     loadImage(imageFile.dataUrl)
       .then((img) => {
         if (cancelled) return
-        const { w, h } = fitWithin(imageFile.width, imageFile.height, maxPx)
-        const factor = w / imageFile.width
-        srcInputs.current = { imageFile, background, padding, maxPx }
-        setSrc({ id: ++seq.current, data: rasterize(img, w, h, background, scaledPadding(padding, factor)), factor })
+        const place = previewPlacement(imageFile.width, imageFile.height, canvasParams, maxPx)
+        srcInputs.current = { imageFile, canvas, maxPx }
+        setSrc({ id: ++seq.current, data: rasterize(img, place, canvasFill(canvasParams)), factor: place.factor })
       })
       .catch(() => {
         // 실패하면 칸이 자리 표시로 남는다 — 단일 미리보기에서 오류를 보여 준다
@@ -79,7 +79,9 @@ export function useVariationFrames(
     return () => {
       cancelled = true
     }
-  }, [imageFile, background, padding, active, maxPx])
+    // canvasParams는 canvas 키로 비교한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageFile, canvas, active, maxPx])
 
   // 2) 칸 프레임
   const itemsKey = items.map((it) => `${it.key}=${shapeKey(it.params, it.seed)}`).join('|')

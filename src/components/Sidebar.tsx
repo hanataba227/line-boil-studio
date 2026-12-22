@@ -492,15 +492,27 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
           <div className="flex items-center justify-between">
             <span className="text-xs text-ink-muted">{t.sidebar.size}</span>
             <span className="text-xs font-medium text-ink-strong">
-              {params.outputScale === 'print300'
+              {params.canvasRatio !== 'original' && params.canvasSize === 'sns'
+                ? t.output.canvasSizeSns
+                : params.outputScale === 'print300'
                 ? t.sidebar.sizePrint
                 : `${Math.round(params.outputScale * 100)}%`}
             </span>
           </div>
           <div className="flex items-center justify-between">
+            <span className="text-xs text-ink-muted">{t.output.canvasRatio}</span>
+            <span className="text-xs font-medium text-ink-strong">
+              {params.canvasRatio === 'original' ? t.common.original : params.canvasRatio}
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
             <span className="text-xs text-ink-muted">{t.sidebar.background}</span>
             <span className="text-xs font-medium text-ink-strong">
-              {params.background === 'transparent' ? t.common.transparent : t.common.white}
+              {params.background === 'transparent'
+                ? t.common.transparent
+                : params.background === 'color'
+                  ? params.backgroundColor
+                  : t.common.white}
             </span>
           </div>
         </div>

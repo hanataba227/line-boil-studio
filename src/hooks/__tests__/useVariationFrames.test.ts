@@ -8,7 +8,7 @@ let gate: Promise<void> | null = null
 
 vi.mock('../../engine/image', () => ({
   loadImage: vi.fn(async () => ({})),
-  rasterize: vi.fn((_img: unknown, w: number, h: number) => new ImageData(w, h)),
+  rasterize: vi.fn((_img: unknown, p: { width: number; height: number }) => new ImageData(p.width, p.height)),
 }))
 
 vi.mock('../../engine/frame-client', () => ({
@@ -41,7 +41,7 @@ beforeEach(() => {
 describe('useVariationFrames', () => {
   it('칸을 240px로 차례대로 렌더해 모든 칸의 프레임을 돌려준다', async () => {
     const img = image('a')
-    const { result } = renderHook(() => useVariationFrames(img, 'white', 0, items([1, 2, 3, 4])))
+    const { result } = renderHook(() => useVariationFrames(img, DEFAULT_PARAMS, items([1, 2, 3, 4])))
     await waitFor(() => expect(Object.keys(result.current.frames)).toHaveLength(4))
     expect(calls.map((c) => c.seed)).toEqual([1, 2, 3, 4])
     expect(calls[0].w).toBe(VARIATION_PX)
@@ -49,14 +49,14 @@ describe('useVariationFrames', () => {
   })
 
   it('닫혀 있으면(칸 없음) 아무것도 만들지 않는다', async () => {
-    renderHook(() => useVariationFrames(image('a'), 'white', 0, []))
+    renderHook(() => useVariationFrames(image('a'), DEFAULT_PARAMS, []))
     await new Promise((r) => setTimeout(r, 250))
     expect(calls).toHaveLength(0)
   })
 
   it('한 칸만 바뀌면 그 칸만 다시 만든다 (캐시)', async () => {
     const img = image('a')
-    const { result, rerender } = renderHook(({ list }) => useVariationFrames(img, 'white', 0, list), {
+    const { result, rerender } = renderHook(({ list }) => useVariationFrames(img, DEFAULT_PARAMS, list), {
       initialProps: { list: items([1, 2, 3, 4]) },
     })
     await waitFor(() => expect(Object.keys(result.current.frames)).toHaveLength(4))
@@ -69,7 +69,7 @@ describe('useVariationFrames', () => {
     let release!: () => void
     gate = new Promise((r) => (release = r))
     const list = items([1, 2])
-    const { result, rerender } = renderHook(({ img }) => useVariationFrames(img, 'white', 0, list), {
+    const { result, rerender } = renderHook(({ img }) => useVariationFrames(img, DEFAULT_PARAMS, list), {
       initialProps: { img: image('a') },
     })
     await waitFor(() => expect(calls).toHaveLength(1))

@@ -10,6 +10,7 @@ import type {
 import { estimateMemory, outputDims, sheetDims } from '../engine/encoder'
 import { formatBytes } from '../utils/format'
 import { PADDING_LIMITS } from '../constants/presets'
+import { CANVAS_RATIOS, SNS_SIZES } from '../engine/canvas'
 import { useT, type Messages } from '../i18n'
 import { supportsMp4 } from '../engine/mp4-dims'
 import { BATCH_MAX_FILES } from '../engine/batch-limits'
@@ -79,6 +80,7 @@ function backgrounds(t: Messages): { value: Background; label: string }[] {
   return [
     { value: 'white', label: t.common.white },
     { value: 'transparent', label: t.common.transparent },
+    { value: 'color', label: t.output.backgroundCustom },
   ]
 }
 
@@ -138,6 +140,11 @@ export default function OutputControls({
   const sheet = imageFile && isSprite ? sheetDims(imageFile, params) : null
   const tooBig = !!sheet?.tooBig
   const canGenerate = !!imageFile && !tooBig
+  const framed = params.canvasRatio !== 'original'
+  const crop = framed && params.canvasFit === 'crop'
+  const sns = params.canvasRatio !== 'original' && params.canvasSize === 'sns' ? SNS_SIZES[params.canvasRatio] : null
+  // 조금 확대되는 정도는 눈에 띄지 않는다
+  const enlarged = sns && outSize && outSize.factor > 1.1 ? outSize.factor : null
 
   return (
     <section aria-label={t.output.region} className="flex flex-col h-full">
@@ -199,10 +206,48 @@ export default function OutputControls({
           </div>
         )}
 
+        {/* 캔버스 비율 */}
+        <div>
+          <p className="text-xs text-ink-secondary mb-1.5">{t.output.canvasRatio}</p>
+          <div className="flex flex-wrap gap-x-3 gap-y-1" role="radiogroup" aria-label={t.output.canvasRatioGroup}>
+            {CANVAS_RATIOS.map((r) => (
+              <Radio
+                key={r}
+                name="canvasRatio"
+                value={r}
+                label={r === 'original' ? t.common.original : r}
+                checked={params.canvasRatio === r}
+                onChange={(v) => onParamsChange({ canvasRatio: v })}
+              />
+            ))}
+          </div>
+          {framed && (
+            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2" role="radiogroup" aria-label={t.output.canvasFitGroup}>
+              <Radio
+                name="canvasFit"
+                value="pad"
+                label={t.output.canvasPad}
+                checked={!crop}
+                onChange={() => onParamsChange({ canvasFit: 'pad' })}
+              />
+              <Radio
+                name="canvasFit"
+                value="crop"
+                label={t.output.canvasCrop}
+                checked={crop}
+                onChange={() => onParamsChange({ canvasFit: 'crop' })}
+              />
+            </div>
+          )}
+          <p className="text-micro text-ink-subtle mt-1">
+            {!framed ? t.output.canvasHint : crop ? t.output.canvasCropHint : t.output.canvasPadHint}
+          </p>
+        </div>
+
         {/* 배경 */}
         <div>
           <p className="text-xs text-ink-secondary mb-1.5">{t.output.background}</p>
-          <div className="flex gap-3" role="radiogroup" aria-label={t.output.backgroundGroup}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="radiogroup" aria-label={t.output.backgroundGroup}>
             {BACKGROUNDS.map((b) => (
               <Radio
                 key={b.value}
@@ -213,6 +258,15 @@ export default function OutputControls({
                 onChange={(v) => onParamsChange({ background: v })}
               />
             ))}
+            {params.background === 'color' && (
+              <input
+                type="color"
+                value={params.backgroundColor}
+                onChange={(e) => onParamsChange({ backgroundColor: e.target.value })}
+                aria-label={t.output.backgroundPick}
+                className="w-8 h-6 rounded border border-line-strong bg-surface cursor-pointer"
+              />
+            )}
           </div>
           {params.background === 'transparent' && params.outputFormat === 'GIF' && (
             <p className="text-micro text-warning mt-1">
@@ -236,41 +290,67 @@ export default function OutputControls({
             min={PADDING_LIMITS.min}
             max={PADDING_LIMITS.max}
             step={PADDING_LIMITS.step}
+            disabled={crop}
             value={params.padding}
             onChange={(e) => onParamsChange({ padding: Number(e.target.value) })}
-            className="w-full accent-brand cursor-pointer"
+            className="w-full accent-brand cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           />
-          <p className="text-micro text-ink-subtle">{t.output.paddingHint}</p>
+          <p className="text-micro text-ink-subtle">{crop ? t.output.paddingCropHint : t.output.paddingHint}</p>
         </div>
 
         {/* 출력 크기 */}
         <div>
-          <label htmlFor="output-scale" className="text-xs text-ink-secondary mb-1.5 block">
+          <label htmlFor={sns ? undefined : 'output-scale'} className="text-xs text-ink-secondary mb-1.5 block">
             {t.output.size}
           </label>
-          <select
-            id="output-scale"
-            value={String(params.outputScale)}
-            onChange={(e) => {
-              const v = e.target.value
-              onParamsChange({ outputScale: v === 'print300' ? 'print300' : (Number(v) as OutputScale) })
-            }}
-            className="w-full text-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand"
-          >
-            {SCALES.map((s) => (
-              <option
-                key={String(s.value)}
-                value={String(s.value)}
-                disabled={s.value === 'print300' && !imageFile?.dpi}
-              >
-                {s.label}
-                {s.value === 'print300' && imageFile && !imageFile.dpi ? t.output.noDpi : ''}
-              </option>
-            ))}
-          </select>
+          {framed && (
+            <div className="flex flex-wrap gap-x-3 gap-y-1 mb-1.5" role="radiogroup" aria-label={t.output.canvasSizeGroup}>
+              <Radio
+                name="canvasSize"
+                value="sns"
+                label={t.output.canvasSizeSns}
+                checked={!!sns}
+                onChange={() => onParamsChange({ canvasSize: 'sns' })}
+              />
+              <Radio
+                name="canvasSize"
+                value="image"
+                label={t.output.canvasSizeImage}
+                checked={!sns}
+                onChange={() => onParamsChange({ canvasSize: 'image' })}
+              />
+            </div>
+          )}
+          {!sns && (
+            <select
+              id="output-scale"
+              value={String(params.outputScale)}
+              onChange={(e) => {
+                const v = e.target.value
+                onParamsChange({ outputScale: v === 'print300' ? 'print300' : (Number(v) as OutputScale) })
+              }}
+              className="w-full text-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand"
+            >
+              {SCALES.map((s) => (
+                <option
+                  key={String(s.value)}
+                  value={String(s.value)}
+                  disabled={s.value === 'print300' && !imageFile?.dpi}
+                >
+                  {s.label}
+                  {s.value === 'print300' && imageFile && !imageFile.dpi ? t.output.noDpi : ''}
+                </option>
+              ))}
+            </select>
+          )}
           {outSize && (
             <p className="text-micro text-ink-subtle mt-1" data-testid="output-size">
               {t.output.sizeInfo(outSize.fullW, outSize.fullH, memMB)}
+            </p>
+          )}
+          {enlarged && (
+            <p role="status" className="text-micro text-warning mt-1">
+              {t.output.enlargedWarn(enlarged)}
             </p>
           )}
           {sheet && !tooBig && (

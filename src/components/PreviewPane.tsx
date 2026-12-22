@@ -4,6 +4,8 @@ import { useLivePreview } from '../hooks/useLivePreview'
 import { formatBytes } from '../utils/format'
 import { useT } from '../i18n'
 import { PREVIEW_MAX_PX } from '../constants/presets'
+import { canvasLayout } from '../engine/canvas'
+import { originalStyle } from './original-style'
 import { CHECKER_STYLE } from './checker'
 
 /** 확대 미리보기 최대 해상도 (긴 변) */
@@ -42,6 +44,8 @@ export default function PreviewPane({
   const preview = useLivePreview(canvasRef, imageFile, params, seed, playing, zoomed ? ZOOM_MAX_PX : PREVIEW_MAX_PX)
   // C6: 누르고 있는 동안 원본 표시
   const [comparing, setComparing] = useState(false)
+  // 캔버스 비율을 골랐으면 원본을 캔버스 안 그림 자리에 겹쳐 보여 준다
+  const [compareRect, setCompareRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
 
   const varOpen = !!variations?.open && !!imageFile
@@ -77,7 +81,12 @@ export default function PreviewPane({
       const box = e.currentTarget
       drag.current = { x: e.clientX, y: e.clientY, left: box.scrollLeft, top: box.scrollTop }
       box.setPointerCapture?.(e.pointerId)
-    } else setComparing(true)
+    } else {
+      const c = canvasRef.current
+      const align = !!c && c.offsetWidth > 0 && params.canvasRatio !== 'original'
+      setCompareRect(align ? { left: c.offsetLeft, top: c.offsetTop, width: c.offsetWidth, height: c.offsetHeight } : null)
+      setComparing(true)
+    }
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
@@ -149,7 +158,21 @@ export default function PreviewPane({
         onContextMenu={(e) => e.preventDefault()}
         title={imageFile ? (zoomView ? t.preview.zoomTitle : t.preview.holdTitle) : undefined}
       >
-        {comparing && imageFile && (
+        {comparing && imageFile && compareRect && (
+          <div
+            className="absolute z-10 overflow-hidden"
+            style={{ ...compareRect, ...(transparentBg ? CHECKER_STYLE : { background: 'rgb(var(--surface-muted))' }) }}
+          >
+            <img
+              src={imageFile.dataUrl}
+              alt={t.preview.compareAlt}
+              className="absolute max-w-none"
+              style={originalStyle(canvasLayout(imageFile.width, imageFile.height, params), imageFile)}
+              draggable={false}
+            />
+          </div>
+        )}
+        {comparing && imageFile && !compareRect && (
           <img
             src={imageFile.dataUrl}
             alt={t.preview.compareAlt}
