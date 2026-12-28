@@ -15,6 +15,7 @@ import {
   modernPreset,
 } from '../constants/presets'
 import { CANVAS_RATIOS } from '../engine/canvas'
+import { parseScale } from '../utils/dpi'
 
 export const SETTINGS_KEY = 'line-boil-studio-settings'
 
@@ -36,7 +37,6 @@ const NUM_KEYS: [string, NumKey, { min: number; max: number }][] = [
   ['pad', 'padding', PADDING_LIMITS],
 ]
 
-const SCALES = ['1', '0.75', '0.5', '0.25', 'print300'] as const
 const FORMATS = ['GIF', 'APNG', 'MP4', 'PNG_SEQ', 'SPRITE'] as const satisfies readonly OutputFormat[]
 
 export function encodeSettings({ params: p, seed }: Settings): string {
@@ -77,8 +77,8 @@ export function decodeSettings(str: string): { params: Partial<ProcessingParams>
   if (lo === '0' || lo === '1') params.lineOnly = lo === '1'
   const fmt = q.get('fmt')
   if (fmt && (FORMATS as readonly string[]).includes(fmt)) params.outputFormat = fmt as OutputFormat
-  const os = q.get('os') as (typeof SCALES)[number] | null
-  if (os && SCALES.includes(os)) params.outputScale = os === 'print300' ? 'print300' : (Number(os) as 1)
+  const os = parseScale(q.get('os'))
+  if (os) params.outputScale = os
   const bg = q.get('bg')
   if (bg === 't' || bg === 'w' || bg === 'c')
     params.background = bg === 't' ? 'transparent' : bg === 'c' ? 'color' : 'white'

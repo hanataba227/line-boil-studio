@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import FileTab from '../settings/FileTab'
 import WobbleTab from '../settings/WobbleTab'
 import { DEFAULT_PARAMS } from '../../constants/presets'
@@ -19,6 +19,69 @@ function wobble(params: Partial<ProcessingParams> = {}) {
 }
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('파일 묶음: 용도', () => {
+  const mp4 = () => {
+    vi.stubGlobal('VideoEncoder', class {})
+    vi.stubGlobal('VideoFrame', class {})
+  }
+  const purposes = () => within(screen.getByRole('radiogroup', { name: '어디에 쓸까요?' }))
+
+  it('고르면 형식·비율·맞춤·크기를 한 번에 알리고, 배경과 여백은 건드리지 않는다', () => {
+    mp4()
+    const onChange = file({ background: 'transparent', padding: 20 })
+    expect(purposes().getByRole('radio', { name: '기본' })).toBeChecked()
+    expect(purposes().getAllByRole('radio')).toHaveLength(5)
+    fireEvent.click(purposes().getByRole('radio', { name: '릴스·쇼츠' }))
+    expect(onChange).toHaveBeenCalledWith({
+      outputFormat: 'MP4',
+      canvasRatio: '9:16',
+      canvasFit: 'pad',
+      canvasSize: 'sns',
+      outputScale: 1,
+    })
+  })
+
+  it('직접 바꾼 설정이면 아무것도 골라져 있지 않다', () => {
+    file({ outputScale: 0.5 })
+    for (const r of purposes().getAllByRole('radio')) expect(r).not.toBeChecked()
+    expect(screen.getByText('직접 고른 설정이에요.')).toBeInTheDocument()
+  })
+
+  it('MP4를 만들 수 없으면 두 용도 대신 이유가 나온다', () => {
+    file()
+    expect(purposes().getAllByRole('radio')).toHaveLength(3)
+    // 묶음의 설명으로 이어져 있어 화면 낭독에서도 들린다
+    expect(screen.getByRole('radiogroup', { name: '어디에 쓸까요?' })).toHaveAccessibleDescription(
+      /^원본 크기로 받아요\. .*인스타그램용은 고를 수 없어요/,
+    )
+  })
+
+  it('편집 프로그램은 실제 장수와 속도를 알려 준다', () => {
+    file({ outputFormat: 'PNG_SEQ', frameCount: 8, fps: 12 })
+    expect(screen.getByText(/그림 8장을 PNG로 받아요.*1초에 12장으로/)).toBeInTheDocument()
+  })
+
+  it('원본이 너무 커서 줄어들면 함께 알린다', () => {
+    file({}, { ...img, width: 6000, height: 3000 })
+    expect(screen.getByText('원본 크기로 받아요. 긴 변 4096px까지 줄여요.')).toBeInTheDocument()
+  })
+
+  it('X: 투명하면 배경색을 권하고, APNG를 권하지 않는다', () => {
+    file({ outputScale: 'long1080', background: 'transparent' }, { ...img, width: 1600, height: 2000 })
+    expect(purposes().getByRole('radio', { name: 'X' })).toBeChecked()
+    expect(screen.getByText('받는 크기 864 × 1080')).toBeInTheDocument()
+    expect(screen.getByText(/X에서는 투명한 곳이/)).toBeInTheDocument()
+    expect(screen.queryByText(/APNG가 더 깔끔해요/)).not.toBeInTheDocument()
+  })
+
+  it('작은 그림을 키울 때 용도를 깨는 방법을 권하지 않는다', () => {
+    mp4()
+    file({ outputFormat: 'MP4', canvasRatio: '4:5' }, { ...img, width: 400, height: 500 })
+    expect(screen.getByText(/2\.7배로 키워요/)).toBeInTheDocument()
+    expect(screen.queryByText(/"그림 해상도"를 고르세요/)).not.toBeInTheDocument()
+  })
+})
 
 describe('파일 묶음: 형식', () => {
   it('MP4를 지원하지 않으면 보여 주지 않고, 고르면 알린다', () => {
@@ -80,6 +143,8 @@ describe('파일 묶음: 비율과 크기', () => {
     const onChange = file()
     fireEvent.change(screen.getByRole('combobox', { name: '크기' }), { target: { value: '0.5' } })
     expect(onChange).toHaveBeenCalledWith({ outputScale: 0.5 })
+    fireEvent.change(screen.getByRole('combobox', { name: '크기' }), { target: { value: 'long1080' } })
+    expect(onChange).toHaveBeenLastCalledWith({ outputScale: 'long1080' })
   })
 
   it('300 DPI 환산은 DPI 정보가 있을 때만 고를 수 있다', () => {

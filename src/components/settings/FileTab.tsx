@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react'
-import type { ImageFile, OutputFormat, OutputScale, ProcessingParams } from '../../types'
-import { PADDING_LIMITS } from '../../constants/presets'
+import type { ImageFile, OutputFormat, ProcessingParams } from '../../types'
+import { MAX_OUTPUT_PX, PADDING_LIMITS } from '../../constants/presets'
+import { PURPOSES, findPurpose } from '../../constants/purposes'
 import { CANVAS_RATIOS } from '../../engine/canvas'
 import { estimateMemory, outputDims, sheetDims } from '../../engine/encoder'
 import { supportsMp4 } from '../../engine/mp4-dims'
 import { useT } from '../../i18n'
+import { OUTPUT_SCALES, parseScale } from '../../utils/dpi'
 import { Check } from '../ui/Check'
 import { Choice } from '../ui/Choice'
 import { Range } from '../ui/Range'
-
-const SCALES: OutputScale[] = [1, 0.75, 0.5, 0.25, 'print300']
 
 /** 기기 메모리의 1/4 또는 300MB */
 function memoryLimitMB(): number {
@@ -36,12 +36,20 @@ interface Props {
   params: ProcessingParams
   /** 사용자의 그림. 크기와 메모리 안내는 그림이 있을 때만 나온다 */
   image: ImageFile | null
+  /** 비교에서 장수와 속도가 다른 칸을 받으려고 골랐는가 */
+  mixed?: boolean
   onChange: (params: Partial<ProcessingParams>) => void
 }
 
-export default function FileTab({ params: p, image, onChange }: Props) {
+export default function FileTab({ params: p, image, mixed, onChange }: Props) {
   const t = useT()
-  const formats: OutputFormat[] = ['GIF', 'APNG', ...(supportsMp4() ? (['MP4'] as const) : []), 'PNG_SEQ', 'SPRITE']
+  const mp4 = supportsMp4()
+  const formats: OutputFormat[] = ['GIF', 'APNG', ...(mp4 ? (['MP4'] as const) : []), 'PNG_SEQ', 'SPRITE']
+  const purposes = PURPOSES.filter((u) => mp4 || u.params.outputFormat !== 'MP4')
+  const purpose = findPurpose(p)
+  // 원본 크기라고 했지만 너무 커서 줄어드는 경우
+  const shrunk =
+    (purpose === 'default' || purpose === 'editor') && image && Math.max(image.width, image.height) > MAX_OUTPUT_PX
   const framed = p.canvasRatio !== 'original'
   const crop = framed && p.canvasFit === 'crop'
   const sns = framed && p.canvasSize === 'sns'
@@ -55,6 +63,33 @@ export default function FileTab({ params: p, image, onChange }: Props) {
 
   return (
     <div className="grid gap-5 px-3 pb-5 pt-4 text-ui narrow:px-0">
+      <Group title={t.purpose.title}>
+        <Choice
+          name="purpose"
+          label={t.purpose.title}
+          value={purpose}
+          options={purposes.map(({ id }) => ({ value: id, label: t.purpose.names[id] }))}
+          onChange={(id) => onChange(PURPOSES.find((u) => u.id === id)!.params)}
+          describedBy="purpose-hint purpose-limit"
+        />
+        {/* 화살표로 용도를 바꿀 때마다 새 안내를 읽어 준다 */}
+        <p id="purpose-hint" aria-live="polite" className="text-sm">
+          {purpose === null
+            ? t.purpose.custom
+            : purpose === 'editor'
+              ? mixed
+                ? t.purpose.editorMixed
+                : t.purpose.editorHint(p.frameCount, p.fps)
+              : t.purpose.hints[purpose]}
+          {shrunk && ` ${t.purpose.shrunk(MAX_OUTPUT_PX)}`}
+        </p>
+        {!mp4 && (
+          <p id="purpose-limit" className="text-sm">
+            {t.purpose.noMp4}
+          </p>
+        )}
+      </Group>
+
       <Group title={t.output.format}>
         <Choice
           name="outputFormat"
@@ -134,21 +169,21 @@ export default function FileTab({ params: p, image, onChange }: Props) {
             aria-label={t.output.size}
             value={String(p.outputScale)}
             onChange={(e) => {
-              const v = e.target.value
-              onChange({ outputScale: v === 'print300' ? 'print300' : (Number(v) as OutputScale) })
+              const outputScale = parseScale(e.target.value)
+              if (outputScale) onChange({ outputScale })
             }}
             className="min-h-11 w-full cursor-pointer rounded border border-line-strong bg-bg px-3 text-ink"
           >
-            {SCALES.map((s) => (
+            {OUTPUT_SCALES.map((s) => (
               <option key={s} value={String(s)} disabled={s === 'print300' && !image?.dpi}>
-                {s === 1 ? t.output.sizeOriginal : s === 'print300' ? t.output.sizePrint : `${s * 100}%`}
+                {t.output.scaleLabel(s)}
                 {s === 'print300' && !image?.dpi ? t.output.noDpi : ''}
               </option>
             ))}
           </select>
         )}
         {out && <Note>{t.output.result(t.common.size(out.fullW, out.fullH))}</Note>}
-        {enlarged && <Note warn>{t.output.enlargedWarn(enlarged)}</Note>}
+        {enlarged && <Note warn>{purpose ? t.purpose.enlarged(enlarged) : t.output.enlargedWarn(enlarged)}</Note>}
         {memMB > memoryLimitMB() && <Note warn>{t.output.memWarn(memMB)}</Note>}
       </Group>
 
@@ -175,7 +210,9 @@ export default function FileTab({ params: p, image, onChange }: Props) {
             {t.output.backgroundPick}
           </label>
         )}
-        {p.background === 'transparent' && p.outputFormat === 'GIF' && <Note warn>{t.output.gifTransparentWarn}</Note>}
+        {p.background === 'transparent' && p.outputFormat === 'GIF' && (
+          <Note warn>{purpose === 'x' ? t.purpose.xTransparent : t.output.gifTransparentWarn}</Note>
+        )}
         {p.background === 'transparent' && p.outputFormat === 'MP4' && <Note warn>{t.output.mp4TransparentWarn}</Note>}
       </Group>
 

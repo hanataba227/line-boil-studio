@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { PRESETS } from '../constants/presets'
+import { analyticsOn } from '../analytics'
+import { useOfflineReady } from '../hooks/useOfflineReady'
 import { useT } from '../i18n'
 import { guideEn, guideKo } from '../i18n/guide'
 
@@ -70,6 +72,7 @@ interface Props {
 export default function GuideSection({ open, onOpen }: Props) {
   const t = useT()
   const g = t.lang === 'en' ? guideEn : guideKo
+  const offline = useOfflineReady()
   const heading = 'mb-3 mt-8 text-list font-semibold text-ink'
 
   return (
@@ -82,9 +85,11 @@ export default function GuideSection({ open, onOpen }: Props) {
         {g.title}
       </h2>
       <div>
-        {g.quick.map(([q, a]) => (
+        {g.quick.map(([q, a], i) => (
           <Fold key={q} title={q}>
             {a}
+            {i === 0 && offline && ` ${g.offline}`}
+            {i === 0 && analyticsOn && ` ${g.stats}`}
           </Fold>
         ))}
         <details

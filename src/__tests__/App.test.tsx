@@ -43,6 +43,8 @@ interface Job {
   fail: (e: Error) => void
 }
 const jobs: Job[] = []
+/** 만든 파일의 크기를 정해 둘 때 */
+const made = { size: 0 }
 const run = (image: ImageFile, params: ProcessingParams, opts: ExportOptions) =>
   new Promise<void>((resolve, reject) => {
     jobs.push({ image, params, signal: opts.signal, progress: (p) => opts.onProgress?.(p), finish: resolve, fail: reject })
@@ -52,7 +54,9 @@ vi.mock('../engine/encoder', async (orig) => ({
   exportAnimation: async (image: ImageFile, params: ProcessingParams, seed: number, opts: ExportOptions) => {
     await run(image, params, opts)
     const filename = `${image.name}-${params.outputFormat}-${seed}`
-    return { blob: new Blob(['x'.repeat(1200)]), filename, format: params.outputFormat, width: 1, height: 1 }
+    const blob = new Blob(['x'.repeat(1200)])
+    if (made.size) Object.defineProperty(blob, 'size', { value: made.size })
+    return { blob, filename, format: params.outputFormat, width: 1, height: 1 }
   },
 }))
 vi.mock('../engine/batch', async (orig) => ({
@@ -104,6 +108,7 @@ beforeEach(() => {
   localStorage.clear()
   saved.length = 0
   jobs.length = 0
+  made.size = 0
   reads.clear()
   URL.createObjectURL = vi.fn(() => 'blob:x')
   URL.revokeObjectURL = vi.fn()
@@ -111,6 +116,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   Object.assign(navigator, { canShare: undefined, share: undefined })
 })
 
@@ -325,6 +331,90 @@ describe('받기', () => {
   })
 })
 
+describe('용도', () => {
+  const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }))
+  const mp4 = () => {
+    vi.stubGlobal('VideoEncoder', class {})
+    vi.stubGlobal('VideoFrame', class {})
+  }
+
+  it('X를 고르면 큰 그림을 줄이고, 새로 열어도 그대로다', async () => {
+    localStorage.setItem(SETTINGS_KEY, 'v=1&calc=2&f=3&fps=8&st=5&sc=16&bl=0.1&bg=t&pad=20&os=0.25&seed=1')
+    const { unmount } = render(<App />)
+    openSettings('파일')
+    pick('X')
+    expect(settings()?.params).toMatchObject({ outputFormat: 'GIF', outputScale: 'long1080', background: 'transparent', padding: 20 })
+    unmount()
+    render(<App />)
+    openSettings('파일')
+    expect(screen.getByRole('radio', { name: 'X' })).toBeChecked()
+    expect(screen.getByRole('combobox', { name: '크기' })).toHaveValue('long1080')
+    pick('1:1')
+    expect(screen.getByRole('radio', { name: 'X' })).not.toBeChecked()
+    pick('원본')
+    expect(screen.getByRole('radio', { name: 'X' })).toBeChecked()
+  })
+
+  it('용도를 차례로 지나가도 투명 배경이 남는다', () => {
+    mp4()
+    render(<App />)
+    openSettings('파일')
+    pick('투명')
+    for (const name of ['X', '인스타그램 피드', '릴스·쇼츠', '편집 프로그램']) pick(name)
+    expect(settings()?.params).toMatchObject({ outputFormat: 'PNG_SEQ', background: 'transparent', canvasRatio: 'original' })
+  })
+
+  it('X용 GIF가 크면 안내가 사라지지 않고 남는다', async () => {
+    await withImage()
+    openSettings('파일')
+    pick('X')
+    made.size = 6_000_000
+    fireEvent.click(gold())
+    await finish()
+    expect(screen.getByRole('status')).toHaveTextContent('다 만들었어요 · 5.7MB. X 앱에는 올라가지 않을 수 있어요.')
+    expect(screen.getByRole('status')).toHaveTextContent('크기를 줄여 보세요.')
+    pick('기본')
+    fireEvent.click(gold())
+    await finish()
+    expect(screen.getByRole('status').textContent).toBe('다 만들었어요 · 5.7MB')
+  })
+
+  it('인스타그램용 MP4를 만들지 못하면 GIF를 권하지 않는다', async () => {
+    mp4()
+    await withImage()
+    openSettings('파일')
+    pick('인스타그램 피드')
+    fireEvent.click(gold())
+    await act(async () => jobs[0].fail(new Error('MP4_UNSUPPORTED')))
+    expect(screen.getByRole('alert')).toHaveTextContent('다른 브라우저에서 열어 주세요.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('GIF')
+  })
+
+  it('MP4를 만들 수 없는 브라우저에서 MP4 설정을 열면 GIF로 바뀌었다고 알린다', () => {
+    window.location.hash = '#v=1&calc=2&fmt=MP4&cr=9:16&cs=s&cf=p&seed=2s'
+    render(<App />)
+    expect(settings()?.params).toMatchObject({ outputFormat: 'GIF', canvasRatio: '9:16' })
+    expect(screen.getByRole('status')).toHaveTextContent('이 브라우저에서는 MP4를 만들 수 없어 GIF로 바꿨어요.')
+  })
+
+  it('편집 프로그램: 장수와 속도가 다른 칸을 고르면 지금 값 대신 파일 이름을 보라고 한다', async () => {
+    await withImage()
+    openSettings('파일')
+    pick('편집 프로그램')
+    press('v')
+    fireEvent.click(screen.getAllByRole('checkbox')[1])
+    expect(screen.getByText(/그림 3장을 PNG로 받아요/)).toBeInTheDocument()
+    pick('떨림 종류')
+    fireEvent.click(screen.getAllByRole('checkbox')[1])
+    expect(screen.getByText(/파일 이름의 fps 숫자에 맞추고/)).toBeInTheDocument()
+  })
+
+  it('꼬리말에서 라이선스를 연다', () => {
+    render(<App />)
+    expect(screen.getByRole('link', { name: '라이선스' })).toHaveAttribute('href', expect.stringMatching(/licenses\.txt$/))
+  })
+})
+
 describe('그림 넣기', () => {
   it('떨림을 고른 직후에도 붙여넣을 수 있다', async () => {
     render(<App />)
@@ -441,11 +531,14 @@ describe('단축키', () => {
 })
 
 describe('포커스', () => {
-  it('형식·크기는 파일 묶음을 펴고 고른 형식으로 간다', async () => {
+  it('형식·크기는 파일 묶음을 펴고 고른 용도로, 직접 고른 설정이면 형식으로 간다', async () => {
     await withImage()
     fireEvent.click(button('형식·크기'))
     expect(screen.getByRole('tab', { name: '파일' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('radio', { name: 'GIF' })).toHaveFocus()
+    expect(screen.getByRole('radio', { name: '기본' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('radio', { name: 'APNG' }))
+    fireEvent.click(button('형식·크기'))
+    expect(screen.getByRole('radio', { name: 'APNG' })).toHaveFocus()
   })
 
   it('비교를 열면 첫 칸, 닫으면 고른 떨림이나 연 자리로 간다', () => {

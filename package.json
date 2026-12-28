@@ -1,6 +1,7 @@
 {
   "name": "line-boil-studio",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "type": "module",
   "scripts": {
@@ -12,6 +13,7 @@
     "coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "lint": "eslint .",
+    "licenses": "node scripts/build-licenses.mjs",
     "check": "npm run lint && npm run typecheck && npm run test:run"
   },
   "dependencies": {

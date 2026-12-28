@@ -11,6 +11,7 @@ import { useBatchQueue, type QueueItem } from '../hooks/useBatchQueue'
 import { useVariationFrames } from '../hooks/useVariationFrames'
 import { BATCH_MAX_FILES } from '../engine/batch-limits'
 import { zipBatch } from '../engine/batch'
+import { X_APP_BYTES, findPurpose, type PurposeId } from '../constants/purposes'
 import { fileToImageFile } from '../utils/image-file'
 import { downloadBlob } from '../utils/download'
 import { formatBytes } from '../utils/format'
@@ -34,7 +35,7 @@ interface Props {
   onClose: () => void
 }
 
-function errorText(t: Messages, it: QueueItem): string {
+function errorText(t: Messages, it: QueueItem, purpose: PurposeId | null): string {
   const e = it.error
   if (!e) return ''
   switch (e.kind) {
@@ -43,7 +44,7 @@ function errorText(t: Messages, it: QueueItem): string {
     case 'sprite':
       return e.size ? t.output.spriteTooBig(e.size.width, e.size.height) : e.message
     case 'mp4':
-      return t.app.mp4Unsupported
+      return purpose ? t.purpose.mp4Failed : t.app.mp4Unsupported
     case 'memory':
       return t.batch.errMemory
     default:
@@ -83,6 +84,7 @@ export default function BatchPanel({ params, seed, summary, returnTo, onClose }:
   const t = useT()
   const q = useBatchQueue(params, seed, t.uploader)
   const { items, running } = q
+  const purpose = findPurpose(params)
   const inputRef = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -306,7 +308,13 @@ export default function BatchPanel({ params, seed, summary, returnTo, onClose }:
                           <div className="h-full bg-ink transition-[width] duration-150" style={{ width: `${pct}%` }} />
                         </div>
                       )}
-                      {it.status === 'failed' && <p className="mt-0.5 text-danger">{errorText(t, it)}</p>}
+                      {it.result && (
+                        <p>
+                          {t.batch.result(formatBytes(it.result.blob.size))}
+                          {purpose === 'x' && it.result.blob.size > X_APP_BYTES && t.common.dot + t.purpose.xBig}
+                        </p>
+                      )}
+                      {it.status === 'failed' && <p className="mt-0.5 text-danger">{errorText(t, it, purpose)}</p>}
                     </div>
                     <span className={cx('shrink-0 text-sm', STATUS_STYLE[it.status])} data-status={it.status}>
                       {it.status === 'queued'

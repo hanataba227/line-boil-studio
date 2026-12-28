@@ -1,6 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
-import type { SavedFile } from '../types'
-import { formatBytes } from '../utils/format'
 import { cx } from '../utils/cx'
 import { useT } from '../i18n'
 import { Button } from './ui/Button'
@@ -16,8 +14,10 @@ interface Props {
   format: string
   /** 비교 화면에서 체크한 칸 수 */
   picked: number
-  /** 지금 설정으로 만들어 둔 파일 */
-  ready: SavedFile | null
+  /** 지금 설정으로 만들어 둔 파일이 있는가 */
+  ready: boolean
+  /** 만들어 둔 파일을 알리는 문장 */
+  done: string
   /** 결과 크기 (1080 × 1350) */
   size: string
   /** 받기를 막는 이유 */
@@ -81,9 +81,7 @@ export default function GetBar(p: Props) {
       (making
         ? ''
         : p.ready
-          ? p.ready.done === undefined
-            ? t.get.done(formatBytes(p.ready.blob.size))
-            : t.compare.saved(p.ready.done, p.ready.failed ?? 0)
+          ? p.done
           : p.hasImage
             ? p.size
             : t.get.privacy))

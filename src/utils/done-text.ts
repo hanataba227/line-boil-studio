@@ -1,0 +1,27 @@
+import type { SavedFile } from '../types'
+import type { Messages } from '../i18n'
+import { X_APP_BYTES, X_MAX_BYTES } from '../constants/purposes'
+import { formatBytes } from './format'
+
+interface Options {
+  /** X에 올리려고 만들었는가 */
+  forX: boolean
+  /** 그림 장수를 더 줄일 수 있는가 */
+  fewer: boolean
+  mp4: boolean
+}
+
+/** 다 만든 뒤의 문장. X용 GIF가 크면 그 이야기를 덧붙인다 */
+export function doneText(file: Pick<SavedFile, 'blob' | 'done' | 'failed' | 'sizes'>, t: Messages, o: Options): string {
+  const text = file.done === undefined ? t.get.done(formatBytes(file.blob.size)) : t.compare.saved(file.done, file.failed ?? 0)
+  if (!o.forX) return text
+  // ZIP은 묶음 크기가 아니라 안에 든 파일 크기로 판단한다
+  const sizes = file.sizes ?? [file.blob.size]
+  const big = sizes.filter((s) => s > X_APP_BYTES).length
+  if (big === 0) return text
+  const more =
+    sizes.length > 1
+      ? t.purpose.xSomeBig(big)
+      : `${sizes[0] > X_MAX_BYTES ? t.purpose.xMax : t.purpose.xApp} ${t.purpose.xSmaller(o.fewer, o.mp4)}`
+  return `${text.replace(/\.$/, '')}. ${more}`
+}

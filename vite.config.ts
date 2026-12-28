@@ -1,19 +1,21 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { contentSecurityPolicy } from './src/csp'
 
 const BASE = '/line-boil-studio/'
 const entry = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
-/** public 폴더에서 함께 미리 캐시할 파일 (예시·OG 이미지는 제외 — 처음 볼 때 캐시) */
+/** public 폴더에서 함께 미리 캐시할 파일 (화면에서 쓰지 않는 공유 이미지는 제외) */
 const PUBLIC_PRECACHE = [
   'favicon.svg',
   'manifest.webmanifest',
   'en/manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'licenses.txt',
 ]
 
 /**
@@ -35,6 +37,8 @@ function serviceWorker(): Plugin {
         hash.update(f)
         hash.update(item.type === 'chunk' ? item.code : item.source)
       }
+      // 이 파일들은 이름에 해시가 없어서, 내용이 바뀌면 버전도 바꿔야 예전 방문자가 새로 받는다
+      for (const f of PUBLIC_PRECACHE) hash.update(f).update(readFileSync(entry(`./public/${f}`)))
       const precache = [...files, ...PUBLIC_PRECACHE]
       const source = readFileSync(entry('./scripts/sw-template.js'), 'utf8')
         .replace('__VERSION__', hash.digest('hex').slice(0, 12))
@@ -45,11 +49,55 @@ function serviceWorker(): Plugin {
   }
 }
 
-export default defineConfig({
+/** 보안 정책을 HTML 맨 앞에 넣는다. 개발 서버는 인라인 스크립트를 쓰므로 빌드에만 */
+function securityPolicy(goatcounterCode?: string): Plugin {
+  return {
+    name: 'line-boil-csp',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy(goatcounterCode) },
+        injectTo: 'head-prepend',
+      },
+    ],
+  }
+}
+
+/** 배포하는 코드에 들어간 패키지가 모두 public/licenses.txt에 있는지 확인한다 */
+function licenseCheck(): Plugin {
+  return {
+    name: 'line-boil-licenses',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const notices = readFileSync(entry('./public/licenses.txt'), 'utf8')
+      const names = new Set<string>()
+      for (const item of Object.values(bundle)) {
+        if (item.type !== 'chunk') continue
+        for (const id of Object.keys(item.modules)) {
+          const name = id.replace(/\\/g, '/').match(/.*\/node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1]
+          if (name) names.add(name)
+        }
+      }
+      for (const name of names) {
+        const { version } = JSON.parse(readFileSync(entry(`./node_modules/${name}/package.json`), 'utf8'))
+        if (!notices.includes(`\n${name} ${version} (`))
+          this.error(`${name} ${version}의 라이선스가 public/licenses.txt에 없습니다. npm run licenses를 실행하세요.`)
+      }
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => ({
   base: BASE,
-  plugins: [react(), serviceWorker()],
+  plugins: [
+    react(),
+    securityPolicy(loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_').VITE_GOATCOUNTER_CODE),
+    licenseCheck(),
+    serviceWorker(),
+  ],
   // Worker 안에서 MP4 인코더(mediabunny)를 필요할 때만 불러오려면 ES 모듈 Worker여야 한다
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [licenseCheck()] },
   build: {
     rollupOptions: {
       // 한국어(/)와 영어(/en/) 두 페이지 — 같은 앱, <html lang>으로 언어 결정
@@ -64,4 +112,4 @@ export default defineConfig({
       globals: true,
     },
   } as object),
-})
+}))

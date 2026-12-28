@@ -6,7 +6,7 @@
  */
 
 import type { CanvasRatio, ImageFile, ProcessingParams } from '../types'
-import { calcOutputSize, fitWithin } from '../utils/dpi'
+import { LONG_PX, calcOutputSize, fitWithin } from '../utils/dpi'
 
 type FixedRatio = Exclude<CanvasRatio, 'original'>
 
@@ -92,9 +92,20 @@ function placeOnBox(
   return { width, height, x: Math.floor((width - w) / 2), y: Math.floor((height - h) / 2), w, h, factor }
 }
 
+/** 원본 비율에서 여백까지 합친 긴 변이 LONG_PX를 넘지 않게 (올릴 수 있는 크기가 정해진 곳에 쓴다) */
+function placeLong(imgW: number, imgH: number, padding: number): Placement {
+  const factor = Math.min(1, LONG_PX / (Math.max(imgW, imgH) + 2 * padding))
+  const pad = Math.round(padding * factor)
+  const side = (v: number) => Math.max(1, Math.min(LONG_PX - 2 * pad, Math.round(v * factor)))
+  const w = side(imgW)
+  const h = side(imgH)
+  return { width: w + 2 * pad, height: h + 2 * pad, x: pad, y: pad, w, h, factor }
+}
+
 /** 최종 출력 배치 */
 export function outputPlacement(img: ImageFile, p: ProcessingParams): Placement {
   if (p.canvasRatio === 'original') {
+    if (p.outputScale === 'long1080') return placeLong(img.width, img.height, p.padding)
     const { w, h } = calcOutputSize(img.width, img.height, img.dpi, p.outputScale)
     return placeOriginal(img.width, w, h, p.padding)
   }

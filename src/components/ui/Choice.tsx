@@ -15,13 +15,15 @@ interface Props<T extends string> {
   value: T | null
   options: ChoiceOption<T>[]
   onChange: (value: T) => void
+  /** 묶음을 설명하는 글의 id */
+  describedBy?: string
   className?: string
 }
 
 /** 하나만 고르는 칩 묶음. 진짜 라디오라 화살표 키로 옮겨 다닌다 */
-export function Choice<T extends string>({ name, label, value, options, onChange, className }: Props<T>) {
+export function Choice<T extends string>({ name, label, value, options, onChange, describedBy, className }: Props<T>) {
   return (
-    <div role="radiogroup" aria-label={label} className={cx('flex flex-wrap gap-1.5', className)}>
+    <div role="radiogroup" aria-label={label} aria-describedby={describedBy} className={cx('flex flex-wrap gap-1.5', className)}>
       {options.map((o) => (
         <label key={o.value} className="group relative flex-auto">
           <input

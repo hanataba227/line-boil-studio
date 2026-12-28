@@ -4,11 +4,11 @@
 
 <table>
   <tr>
-    <td align="center"><img src="public/example_input.jpg" width="360" alt="원본 이미지"></td>
-    <td align="center"><img src="public/example_output.gif" width="360" alt="Line Boil GIF"></td>
+    <td align="center"><img src=".github/images/vase.png" width="360" alt="화병을 그린 원본 그림"></td>
+    <td align="center"><img src=".github/images/vase-boil.gif" width="360" alt="같은 그림의 선이 떨리는 GIF"></td>
   </tr>
   <tr>
-    <th align="center">원본 이미지</th>
+    <th align="center">원본 그림</th>
     <th align="center">Line Boil GIF</th>
   </tr>
 </table>
@@ -33,6 +33,7 @@
   - 떨림 종류: 같은 무늬로 기본 떨림 7종 + 최근 내 프리셋 (최대 9칸)
   - 칸을 누르면 적용, 체크한 칸은 한꺼번에 받기 (여럿이면 ZIP)
 - 움직이는 방식 **끊어지게 / 이어지게**(끊김 없이 순환), **선만 떨기**(배경과 면은 고정)와 연한 선까지 떨게 할지 조절
+- **어디에 쓸지 고르기** — 기본 · X · 인스타그램 피드 · 릴스·쇼츠 · 편집 프로그램. 하나만 고르면 형식·비율·크기가 한 번에 맞춰져요
 - 형식 **GIF / APNG / MP4**
   - APNG: 원래 색 그대로 + 부드러운 투명, "용량 줄이기 (256색)" 옵션
   - MP4: SNS 업로드용, 3초 이상 반복 영상 (WebCodecs 지원 브라우저)
@@ -40,7 +41,7 @@
   - PNG 프레임: 한 장씩 PNG로 만들어 ZIP으로 (`frames.json`에 fps·장수·크기). CapCut·Premiere·Clip Studio 같은 툴에서 이미지 시퀀스로 불러오기
   - 스프라이트 시트: 모든 장면을 PNG 한 장에 격자 또는 가로 한 줄로. 게임 엔진·Aseprite용
 - 비율 **원본 · 1:1 · 4:5 · 3:4 · 9:16 · 16:9**: 여백을 채우거나 꽉 채워 자르기, SNS 권장 크기 또는 그림 해상도
-- 배경 **흰색 / 투명 / 직접 고른 색**, 가장자리 여백, 크기 **원본·75%·50%·25%·300 DPI 환산**, 메모리 경고
+- 배경 **흰색 / 투명 / 직접 고른 색**, 가장자리 여백, 크기 **원본·긴 변 1080px까지·75%·50%·25%·300 DPI 환산**, 메모리 경고
 - **여러 장 한꺼번에** — 지금 설정 그대로, 모두 같은 무늬로 최대 30장
   - 시작하기 전에 대기열에서 빼거나 더 넣고, 첫 파일로 만든 움직이는 미리보기로 설정 확인
   - 파일마다 상태와 진행률, 실패한 이유, 실패한 것만 다시. 취소해도 끝난 결과는 남아요
@@ -49,6 +50,7 @@
 - 내 프리셋 저장 · 이름 바꾸기 · 파일로 내보내기/가져오기
 - 모바일 **공유하기**(Web Share), 단축키(Space · R · V · 1~9 · Ctrl+Enter · Esc), 모든 조작을 키보드로
 - **한국어 / English** 페이지, **PWA**(홈 화면 설치 · 오프라인 동작)
+- **보안 정책** — 페이지가 다른 서버로 데이터를 보내지 못하게 브라우저가 막아요. 그림을 처리하는 Worker에도 지원하는 브라우저에서 같은 정책이 적용돼요
 - 무거운 작업은 모두 Web Worker에서 스트리밍 처리, 진행률과 취소
 
 ---
@@ -94,13 +96,15 @@
 ```
 line-boil-studio/
 ├── index.html · en/index.html     # 한국어 / 영어 엔트리 (Vite 멀티 페이지)
-├── vite.config.ts                 # 빌드 + 서비스 워커 생성 플러그인
-├── scripts/                       # 서비스 워커 틀 · 화면 글꼴 추리기
-├── public/                        # 아이콘 · 매니페스트 · 글꼴 라이선스 · robots.txt · sitemap.xml
+├── vite.config.ts                 # 빌드 + 서비스 워커 · 보안 정책 · 라이선스 확인 플러그인
+├── scripts/                       # 서비스 워커 틀 · 화면 글꼴 추리기 · 공유 이미지 · 라이선스 모으기
+├── public/                        # 아이콘 · 매니페스트 · 공유 이미지 · 라이선스 · robots.txt · sitemap.xml
 └── src/
     ├── App.tsx                    # 상태를 묶고 화면을 배치
     ├── samples.ts · assets/       # 샘플 그림 · 화면 글꼴 · 붓글씨 단어
     ├── main.tsx                   # 엔트리 (언어 결정 · 분석 · 서비스 워커 등록)
+    ├── csp.ts                     # 콘텐츠 보안 정책
+    ├── constants/                 # 떨림 7종 · 용도
     ├── i18n/                      # 한국어·영어 사전, 사용법 문구
     ├── state/                     # reducer · 설정 저장/공유 링크 · 프리셋 검증 · 비교 화면 상태
     ├── hooks/                     # 실시간 미리보기 (GPU / CPU) · 받기 · 그림 넣기 · 단축키 · 내 프리셋 · 비교 칸
@@ -152,6 +156,7 @@ npm ci
 npm run dev        # 개발 서버
 npm run check      # lint + typecheck + test
 npm run build      # 프로덕션 빌드 (dist/)
+npm run licenses   # 의존성을 바꾼 뒤 public/licenses.txt 다시 만들기
 ```
 
 `main`에 push하면 GitHub Actions가 검증 후 GitHub Pages에 배포합니다. PR에서는 검증만 수행합니다.
@@ -162,6 +167,6 @@ npm run build      # 프로덕션 빌드 (dist/)
 
 ## 📄 라이선스
 
-MIT
+[MIT](LICENSE). 함께 배포하는 라이브러리와 글꼴의 라이선스는 [public/licenses.txt](public/licenses.txt)에 모았습니다.
 
 화면 글꼴 `Line Boil Sans`는 [IBM Plex Sans KR](https://github.com/IBM/plex)에서 쓰는 글자만 추린 것이고, 붓글씨 단어는 [East Sea Dokdo](https://fonts.google.com/specimen/East+Sea+Dokdo)의 윤곽선이에요. 두 글꼴 모두 [SIL Open Font License 1.1](public/fonts/OFL.txt)을 따릅니다.

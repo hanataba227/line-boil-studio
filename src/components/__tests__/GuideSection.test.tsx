@@ -5,6 +5,9 @@ import { PRESETS } from '../../constants/presets'
 import { ko } from '../../i18n/ko'
 import { guideKo } from '../../i18n/guide'
 
+const offline = vi.hoisted(() => ({ ready: false }))
+vi.mock('../../hooks/useOfflineReady', () => ({ useOfflineReady: () => offline.ready }))
+
 describe('GuideSection', () => {
   it('질문 3개가 바로 보이고, 자세한 사용법은 접혀 있다', () => {
     const { container } = render(<GuideSection open={false} onOpen={() => {}} />)
@@ -13,6 +16,17 @@ describe('GuideSection', () => {
     expect(screen.getByText(guideKo.more).closest('details')).not.toHaveAttribute('open')
     // 예시 사진과 GIF는 첫 화면의 샘플이 대신한다
     expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('인터넷을 끊어 보라는 말은 끊어도 되는 때에만 나온다', () => {
+    const { rerender } = render(<GuideSection open={false} onOpen={() => {}} />)
+    expect(screen.queryByText(/인터넷을 끊어/)).not.toBeInTheDocument()
+    offline.ready = true
+    rerender(<GuideSection open={false} onOpen={() => {}} />)
+    expect(screen.getByText(/인터넷을 끊어/)).toHaveTextContent(`${guideKo.quick[0][1]} ${guideKo.offline}`)
+    offline.ready = false
+    // 통계를 켜지 않은 빌드에는 통계 이야기가 없다
+    expect(screen.queryByText(/방문 수/)).not.toBeInTheDocument()
   })
 
   it('밖에서 펼칠 수 있고, 누르면 알린다', () => {

@@ -35,6 +35,34 @@ describe('canvasLayout', () => {
   })
 })
 
+describe('긴 변 1080px까지', () => {
+  const at = (w: number, h: number, padding = 0) => outputPlacement(image(w, h), params({ outputScale: 'long1080', padding }))
+
+  it('여백까지 합쳐 1080px을 넘지 않는다', () => {
+    for (const [w, h] of [[1080, 1080], [3000, 2000], [2000, 3000], [1081, 1347], [5000, 40], [900, 900], [1079, 333]])
+      for (const padding of [0, 4, 52, 128]) {
+        const p = at(w, h, padding)
+        expect(Math.max(p.width, p.height)).toBeLessThanOrEqual(1080)
+        expect(p.w + 2 * p.x).toBe(p.width)
+        expect(p.h + 2 * p.y).toBe(p.height)
+      }
+  })
+
+  it('여백이 없으면 비율이 그대로이고 긴 변이 꼭 1080px이다', () => {
+    expect(at(1600, 2000)).toMatchObject({ width: 864, height: 1080, x: 0, y: 0 })
+    expect(at(4000, 3000)).toMatchObject({ width: 1080, height: 810 })
+  })
+
+  it('작은 그림은 100%와 같다', () => {
+    for (const padding of [0, 60]) expect(at(800, 600, padding)).toEqual(outputPlacement(image(800, 600), params({ padding })))
+  })
+
+  it('비율을 고르면 판의 긴 변을 줄인다', () => {
+    const p = outputPlacement(image(4000, 4000), params({ canvasRatio: '4:5', canvasSize: 'image', outputScale: 'long1080', padding: 128 }))
+    expect(p).toMatchObject({ width: 864, height: 1080 })
+  })
+})
+
 describe('outputPlacement', () => {
   it('원본 비율은 이전 계산과 같다 (배율·여백 반올림)', () => {
     expect(outputPlacement(image(800, 600), params({ outputScale: 0.5, padding: 20 }))).toEqual({

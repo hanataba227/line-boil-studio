@@ -1,7 +1,7 @@
 {
-  "name": "Line Boil Studio — Wiggly Line Boil GIF Maker",
+  "name": "Line Boil Studio",
   "short_name": "Line Boil",
-  "description": "Free web tool that makes Line Boil (wiggly line) GIFs, APNGs and MP4s from a single image. Everything runs in your browser.",
+  "description": "Drop in one drawing and get a hand-drawn line boil GIF or MP4. Free, no sign-in, and your image never leaves your browser.",
   "lang": "en",
   "id": "/line-boil-studio/en/",
   "start_url": "/line-boil-studio/en/",

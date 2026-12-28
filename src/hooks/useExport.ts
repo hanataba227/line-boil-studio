@@ -13,10 +13,12 @@ import { encodeSettings } from '../state/persist'
 import { cellParams, cellTag, type VariationState } from '../state/variations'
 import { SPRITE_TOO_BIG, exportAnimation, sheetDims } from '../engine/encoder'
 import { isAbortError } from '../engine/frame-client'
-import { MP4_UNSUPPORTED } from '../engine/mp4-dims'
+import { MP4_UNSUPPORTED, supportsMp4 } from '../engine/mp4-dims'
+import { findPurpose } from '../constants/purposes'
 import { revokeLater, saveUrl } from '../utils/download'
-import { formatBytes } from '../utils/format'
+import { doneText } from '../utils/done-text'
 import { track } from '../analytics'
+import { PARAM_LIMITS } from '../constants/presets'
 import type { Messages } from '../i18n'
 
 interface Options {
@@ -30,7 +32,8 @@ interface Options {
 
 function errorText(err: unknown, img: ImageFile, params: ProcessingParams, t: Messages): string {
   const raw = err instanceof Error ? err.message : String(err)
-  if (raw === MP4_UNSUPPORTED) return t.app.mp4Unsupported
+  // 크기를 줄이거나 GIF로 받으라고 하면 고른 용도에 맞지 않는다
+  if (raw === MP4_UNSUPPORTED) return findPurpose(params) ? t.purpose.mp4Failed : t.app.mp4Unsupported
   if (raw === SPRITE_TOO_BIG) {
     const s = sheetDims(img, params)
     return t.output.spriteTooBig(s.width, s.height)
@@ -45,6 +48,14 @@ export function useExport({ state, dispatch, vars, notify, t }: Options) {
   /** 비교 화면에서 체크한 칸 */
   const picks = useMemo(() => (vars.open && imageFile ? vars.cells.filter((c) => c.selected) : []), [vars, imageFile])
   const pickKey = picks.map((c) => `${c.key}:${c.seed}`).join()
+
+  const purpose = findPurpose(params)
+  const describe = (made: Pick<SavedFile, 'blob' | 'done' | 'failed' | 'sizes'>) =>
+    doneText(made, t, {
+      forX: purpose === 'x',
+      fewer: (picks.length === 1 ? cellParams(picks[0], params) : params).frameCount > PARAM_LIMITS.frameCount.min,
+      mp4: supportsMp4(),
+    })
 
   const latest = useRef({ params, seed, pickKey })
   latest.current = { params, seed, pickKey }
@@ -87,7 +98,7 @@ export function useExport({ state, dispatch, vars, notify, t }: Options) {
       },
     }
     try {
-      let made: Pick<SavedFile, 'blob' | 'filename' | 'done' | 'failed'>
+      let made: Pick<SavedFile, 'blob' | 'filename' | 'done' | 'failed' | 'sizes'>
       if (picks.length > 0) {
         const { exportVariations } = await import('../engine/batch')
         const items = picks.map((c) => ({ params: cellParams(c, params), seed: c.seed, tag: cellTag(c) }))
@@ -97,20 +108,20 @@ export function useExport({ state, dispatch, vars, notify, t }: Options) {
       }
       // 끝나기 직전에 취소했거나 그림을 바꿨으면 뒤늦게 저장하지 않는다
       if (ctrl.signal.aborted) return
-      const { blob, filename, done, failed } = made
+      const { blob, filename, done, failed, sizes } = made
       const objectUrl = URL.createObjectURL(blob)
       saveUrl(objectUrl, filename)
       track(picks.length > 0 ? 'variation-download' : `generate-${params.outputFormat}`)
+      if (purpose) track(`purpose-${purpose}`)
       if (encodeSettings(latest.current) !== encodeSettings({ params, seed })) {
         revokeLater(objectUrl)
         dispatch({ type: 'STOP' })
         notify(failed ? `${t.compare.saved(done ?? 0, failed)} ${t.get.stale}` : t.get.stale)
         return
       }
-      dispatch({ type: 'DONE', payload: { blob, objectUrl, filename, picked: pickKey, done, failed } })
+      dispatch({ type: 'DONE', payload: { blob, objectUrl, filename, picked: pickKey, done, failed, sizes } })
       // 만드는 동안 비교를 닫거나 체크를 바꿨으면 "다시 받기"가 나오지 않으므로 결과를 따로 알린다
-      if (latest.current.pickKey !== pickKey)
-        notify(done === undefined ? t.get.done(formatBytes(blob.size)) : t.compare.saved(done, failed ?? 0))
+      if (latest.current.pickKey !== pickKey) notify(describe(made))
     } catch (err) {
       if (isAbortError(err) || ctrl.signal.aborted) return
       dispatch({ type: 'STOP' })
@@ -139,7 +150,7 @@ export function useExport({ state, dispatch, vars, notify, t }: Options) {
   const share = shareFile
     ? async () => {
         try {
-          await navigator.share({ files: [shareFile], title: 'Line Boil Studio' })
+          await navigator.share({ files: [shareFile], title: t.header.name })
           track('share')
         } catch (err) {
           if (isAbortError(err)) return // 사용자가 닫음
@@ -148,5 +159,5 @@ export function useExport({ state, dispatch, vars, notify, t }: Options) {
       }
     : null
 
-  return { ready, picked: picks.length, blocked, get, cancel, share }
+  return { ready, done: ready ? describe(ready) : '', picked: picks.length, blocked, get, cancel, share }
 }

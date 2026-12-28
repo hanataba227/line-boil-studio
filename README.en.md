@@ -4,8 +4,8 @@
 
 <table>
   <tr>
-    <td align="center"><img src="public/example_input.jpg" width="360" alt="Original image"></td>
-    <td align="center"><img src="public/example_output.gif" width="360" alt="Line boil GIF"></td>
+    <td align="center"><img src=".github/images/vase.png" width="360" alt="The original drawing of a vase"></td>
+    <td align="center"><img src=".github/images/vase-boil.gif" width="360" alt="The same drawing as a GIF with wobbling lines"></td>
   </tr>
   <tr>
     <th align="center">Original</th>
@@ -33,6 +33,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
   - Wobbles: the 7 built-in wobbles plus your most recent presets with the same pattern (up to 9 cells)
   - Click a cell to apply it; tick cells to get them all at once (a ZIP for more than one)
 - Motion **Jittery / Smooth** (seamless loop), **Lines only** (backgrounds and fills stay still) with a slider for including lighter lines
+- **Pick where you will use it**: Default · X · Instagram feed · Reels & Shorts · Video editor. One choice sets the format, ratio and size together
 - Formats **GIF / APNG / MP4**
   - APNG: original colors with smooth transparency, plus a "Smaller file (256 colors)" option
   - MP4: for social media, looped to at least 3 seconds (browsers with WebCodecs)
@@ -40,7 +41,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
   - PNG frames: one PNG per drawing in a ZIP, with `frames.json` (fps, frame count, size). Import as an image sequence in tools like CapCut, Premiere or Clip Studio
   - Sprite sheet: every drawing on one PNG, as a grid or a single row. For game engines and Aseprite
 - Ratio **original · 1:1 · 4:5 · 3:4 · 9:16 · 16:9**: add padding or crop to fill, at social media size or image resolution
-- **White / transparent / custom color** background, edge padding, size **100% · 75% · 50% · 25% · 300 DPI**, memory warning
+- **White / transparent / custom color** background, edge padding, size **100% · long side up to 1080px · 75% · 50% · 25% · 300 DPI**, memory warning
 - **Many images at once**: up to 30 images with the current settings and the same pattern
   - Review the queue before starting: remove or add files, and check the settings on an animated preview of the first file
   - Per-file status and progress, failure reasons, retry failed files only; cancelling keeps finished results
@@ -49,6 +50,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 - Your own presets: save, rename, export / import as a file
 - **Share** on mobile (Web Share), keyboard shortcuts (Space · R · V · 1–9 · Ctrl+Enter · Esc), everything reachable by keyboard
 - **Korean / English** pages, **PWA** (install to home screen, works offline)
+- **Security policy**: the browser stops the page from sending data to other servers. In browsers that support it, the same policy covers the worker that processes your image
 - All heavy work streams through a Web Worker, with progress and cancel
 
 ---
@@ -94,12 +96,14 @@ Every wobble has three strength levels: Low, Medium and High. The table shows th
 ```
 line-boil-studio/
 ├── index.html · en/index.html     # Korean / English entries (Vite multi-page)
-├── vite.config.ts                 # Build + service worker plugin
-├── scripts/                       # Service worker template · UI font subsetting
-├── public/                        # Icons · manifests · font license · robots.txt · sitemap.xml
+├── vite.config.ts                 # Build + service worker, security policy and license check plugins
+├── scripts/                       # Service worker template · UI font subsetting · share images · license notices
+├── public/                        # Icons · manifests · share images · license notices · robots.txt · sitemap.xml
 └── src/
     ├── App.tsx                    # Ties the state together and lays out the screen
     ├── samples.ts · assets/       # Sample drawings · UI font · brush word
+    ├── csp.ts                     # Content Security Policy
+    ├── constants/                 # The 7 wobbles · places to use the result
     ├── i18n/                      # Korean and English dictionaries
     ├── state/                     # Reducer · saved settings / share links · preset validation · compare state
     ├── hooks/                     # Live preview (GPU / CPU) · export · image input · shortcuts · presets · compare cells
@@ -132,6 +136,7 @@ npm ci
 npm run dev        # Dev server
 npm run check      # Lint + typecheck + tests
 npm run build      # Production build (dist/)
+npm run licenses   # Rebuild public/licenses.txt after changing dependencies
 ```
 
 Pushing to `main` runs checks in GitHub Actions and deploys to GitHub Pages. Pull requests are checked but not deployed.
@@ -148,6 +153,6 @@ Analytics (optional): set the repository variable `VITE_GOATCOUNTER_CODE` to a [
 
 ## 📄 License
 
-MIT
+[MIT](LICENSE). Licenses of the bundled libraries and fonts are collected in [public/licenses.txt](public/licenses.txt).
 
 The UI font `Line Boil Sans` is a subset of [IBM Plex Sans KR](https://github.com/IBM/plex), and the brush word uses outlines from [East Sea Dokdo](https://fonts.google.com/specimen/East+Sea+Dokdo). Both are under the [SIL Open Font License 1.1](public/fonts/OFL.txt).

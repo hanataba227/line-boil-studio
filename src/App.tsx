@@ -30,7 +30,8 @@ import { Tabs } from './components/ui/Tabs'
 
 const BatchPanel = lazy(() => import('./components/BatchPanel'))
 
-const NOTICE_MS = 3500
+/** 안내를 보여 주는 시간. 긴 문장은 읽을 만큼 더 둔다 */
+const noticeMs = (text: string) => Math.max(3500, text.length * 80)
 /** 작은 미리보기가 붙는 화면 (tailwind.config.js의 mini) */
 const MINI = '(max-width: 58.8124em) and (min-height: 37.5em)'
 const GITHUB = 'https://github.com/hanataba227/line-boil-studio'
@@ -76,27 +77,29 @@ export default function App() {
   const batchOpener = useRef<HTMLElement | null>(null)
 
   // 잠깐 보여 주는 안내. 같은 문장이 이어져도 시간을 다시 잰다
-  const [notice, setNotice] = useState<{ text: string } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; ms: number } | null>(null)
   const notify = useCallback(
-    (text: string) => {
+    (text: string, ms = noticeMs(text)) => {
       // 오류가 먼저 보이므로, 남아 있던 오류를 지워야 새 안내가 보인다
       clearError()
-      setNotice({ text })
+      setNotice({ text, ms })
     },
     [clearError],
   )
   useEffect(() => {
     if (!notice) return
-    const id = setTimeout(() => setNotice(null), NOTICE_MS)
+    const id = setTimeout(() => setNotice(null), notice.ms)
     return () => clearTimeout(id)
   }, [notice])
   const fail = useCallback((message: string) => dispatch({ type: 'SET_ERROR', payload: message }), [])
 
   // ── 설정 저장과 주소 ──────────────────────────────────────────
   useEffect(() => {
-    // MP4를 지원하지 않는 브라우저에서 MP4 설정이 넘어오면 GIF로
-    if (params.outputFormat === 'MP4' && !supportsMp4()) dispatch({ type: 'SET_PARAMS', payload: { outputFormat: 'GIF' } })
-  }, [params.outputFormat])
+    // MP4를 만들 수 없는 브라우저에서 MP4 설정이 넘어오면 GIF로. 화면을 여는 중이라 오래 보여 준다
+    if (params.outputFormat !== 'MP4' || supportsMp4()) return
+    dispatch({ type: 'SET_PARAMS', payload: { outputFormat: 'GIF' } })
+    notify(t.app.mp4ToGif, 10_000)
+  }, [params.outputFormat, notify, t])
 
   useEffect(() => saveSettings({ params, seed }), [params, seed])
 
@@ -225,14 +228,15 @@ export default function App() {
     }
   }, [settingsOpen])
 
-  /** "형식·크기": 파일 묶음을 펴고 고른 형식으로 옮긴다 */
+  /** "형식·크기": 파일 묶음을 펴고 고른 용도로, 직접 고른 설정이면 형식으로 옮긴다 */
   const openFormat = () => {
     flushSync(() => {
       setSettingsOpen(true)
       setTab('file')
     })
     revealSettings(false)
-    settingsRef.current?.querySelector<HTMLElement>('input[name="outputFormat"]:checked')?.focus({ preventScroll: true })
+    const checked = (name: string) => settingsRef.current?.querySelector<HTMLElement>(`input[name="${name}"]:checked`)
+    ;(checked('purpose') ?? checked('outputFormat'))?.focus({ preventScroll: true })
   }
 
   const copyLink = async () => {
@@ -269,12 +273,7 @@ export default function App() {
     const wobble = activePreset
       ? t.presets[activePreset].name + (activeLevel ? ` (${t.wobbles.level} ${t.wobbles.levels[activeLevel]})` : '')
       : (mine?.name ?? t.wobbles.customShort)
-    const scale =
-      params.outputScale === 1
-        ? t.output.sizeOriginal
-        : params.outputScale === 'print300'
-          ? t.output.sizePrint
-          : `${params.outputScale * 100}%`
+    const scale = t.output.scaleLabel(params.outputScale)
     const size =
       params.canvasRatio === 'original'
         ? scale
@@ -405,7 +404,14 @@ export default function App() {
                   onChange={setTab}
                 >
                   {tab === 'wobble' && <WobbleTab params={params} onChange={change} />}
-                  {tab === 'file' && <FileTab params={params} image={imageFile} onChange={change} />}
+                  {tab === 'file' && (
+                    <FileTab
+                      params={params}
+                      image={imageFile}
+                      mixed={!!imageFile && vars.open && vars.cells.some((c) => c.selected && c.preset)}
+                      onChange={change}
+                    />
+                  )}
                   {tab === 'tools' && (
                     <ToolsTab
                       params={params}
@@ -439,7 +445,8 @@ export default function App() {
               progress={state.isProcessing ? (state.progress ?? 0) : null}
               format={t.output.formatLabel(params.outputFormat)}
               picked={output.picked}
-              ready={output.ready}
+              ready={output.ready !== null}
+              done={output.done}
               size={out ? t.common.size(out.fullW, out.fullH) : ''}
               blocked={output.blocked}
               error={state.error ?? (previewError && t.stage.error(previewError))}
@@ -473,14 +480,22 @@ export default function App() {
 
         <footer className="mx-auto flex max-w-[75rem] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-8 pb-10 text-sm narrow:px-5">
           <p>{t.footer.notice}</p>
-          <a
-            href={GITHUB}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${NAV_LINK} underline decoration-line-strong underline-offset-4`}
-          >
-            {t.footer.source}
-          </a>
+          <div className="flex flex-wrap gap-x-6">
+            {[
+              [GITHUB, t.footer.source],
+              [`${import.meta.env.BASE_URL}licenses.txt`, t.footer.licenses],
+            ].map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${NAV_LINK} underline decoration-line-strong underline-offset-4`}
+              >
+                {label}
+              </a>
+            ))}
+          </div>
         </footer>
       </div>
 

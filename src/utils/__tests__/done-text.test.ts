@@ -1,0 +1,36 @@
+import { describe, it, expect } from 'vitest'
+import { ko } from '../../i18n/ko'
+import { doneText } from '../done-text'
+
+const file = (size: number, more = {}) => ({ blob: { size } as Blob, ...more })
+const x = { forX: true, fewer: true, mp4: true }
+
+describe('다 만든 뒤의 문장', () => {
+  it('X용이 아니면 커도 용량만 알린다', () => {
+    expect(doneText(file(20_000_000), ko, { ...x, forX: false })).toBe('다 만들었어요 · 19.1MB')
+  })
+
+  it('X용 GIF는 5,000,000바이트와 15,000,000바이트를 넘을 때 안내가 달라진다', () => {
+    expect(doneText(file(5_000_000), ko, x)).toBe('다 만들었어요 · 4.8MB')
+    expect(doneText(file(5_000_001), ko, x)).toBe(
+      '다 만들었어요 · 4.8MB. X 앱에는 올라가지 않을 수 있어요. 그림 장수나 크기를 줄이거나 MP4로 받아 보세요.',
+    )
+    expect(doneText(file(15_000_000), ko, x)).toContain('X 앱에는 올라가지')
+    expect(doneText(file(15_000_001), ko, x)).toContain('X에 올리기에는 너무 커요.')
+  })
+
+  it('할 수 없는 방법은 권하지 않는다', () => {
+    const text = doneText(file(6_000_000), ko, { forX: true, fewer: false, mp4: false })
+    expect(text).toContain('크기를 줄여 보세요.')
+    expect(text).not.toMatch(/장수|MP4/)
+  })
+
+  it('여러 개는 ZIP 크기가 아니라 파일 크기로 판단한다', () => {
+    const small = Array(9).fill(1_000_000)
+    expect(doneText(file(9_000_000, { done: 9, failed: 0, sizes: small }), ko, x)).toBe('9개를 만들었어요')
+    expect(doneText(file(13_000_000, { done: 3, failed: 1, sizes: [1_000_000, 6_000_000, 6_000_000] }), ko, x)).toBe(
+      '3개를 만들었어요. 1개는 만들지 못했어요. 이 중 2개는 X 앱에 올리기에 클 수 있어요.',
+    )
+    expect(doneText(file(6_000_000, { done: 1, failed: 0, sizes: [6_000_000] }), ko, x)).toContain('X 앱에는 올라가지')
+  })
+})

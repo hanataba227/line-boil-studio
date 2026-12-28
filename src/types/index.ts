@@ -41,8 +41,8 @@ export type OutputFormat = 'GIF' | 'APNG' | 'MP4' | 'PNG_SEQ' | 'SPRITE'
 /** 스프라이트 시트 배치: 격자(정사각형에 가깝게) / 가로 한 줄 */
 export type SpriteLayout = 'grid' | 'row'
 
-/** 출력 크기: 원본 대비 배율, 또는 EXIF DPI 기준 300 DPI 환산 */
-export type OutputScale = 1 | 0.75 | 0.5 | 0.25 | 'print300'
+/** 출력 크기: 원본 대비 배율, 긴 변 1080px까지(작으면 그대로), 또는 EXIF DPI 기준 300 DPI 환산 */
+export type OutputScale = 1 | 0.75 | 0.5 | 0.25 | 'long1080' | 'print300'
 
 export type Background = 'white' | 'transparent' | 'color'
 
@@ -94,6 +94,8 @@ export interface SavedFile {
   /** 골라 받았을 때 만든 개수와 실패한 개수 */
   done?: number
   failed?: number
+  /** 골라 받은 파일 하나하나의 크기 (바이트) */
+  sizes?: number[]
 }
 
 /** 프리셋에 담기는 값: 효과 + 떨림 방식. 출력 설정은 담지 않는다 */

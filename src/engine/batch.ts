@@ -5,7 +5,7 @@
  *   모든 파일은 같은 설정·시드로 만든다.
  * - 실패는 BatchItemError로 이유를 나눠 알려 준다 (이미지 / 스프라이트 크기 / MP4 / 메모리 / 기타).
  * - 결과는 이미 압축된 GIF/PNG/MP4라 ZIP은 무압축(store)으로 묶는다.
- *   PNG 프레임(ZIP) 결과는 ZIP 안에 ZIP을 넣지 않고 `lineboil_{이름}/` 폴더로 풀어 넣는다.
+ *   PNG 프레임(ZIP) 결과는 ZIP 안에 ZIP을 넣지 않고 `lineboil_{이름}_{속도}fps/` 폴더로 풀어 넣는다.
  */
 
 import type { ExportResult, ImageFile, ProcessingParams } from '../types'
@@ -19,6 +19,8 @@ export interface BatchResult {
   filename: string
   done: number
   failed: number
+  /** 만든 파일 하나하나의 크기 (바이트) */
+  sizes: number[]
 }
 
 /** 같은 이름이 있으면 -2, -3 … (폴더는 확장자 없이 끝에 붙인다) */
@@ -77,6 +79,9 @@ export async function zipResults(entries: ZipEntries): Promise<Blob> {
   return new Blob([zip.slice().buffer as ArrayBuffer], { type: 'application/zip' })
 }
 
+/** PNG 프레임은 편집 프로그램에서 맞춰야 할 속도를 이름에 적는다 */
+const fpsTag = (p: ProcessingParams) => (p.outputFormat === 'PNG_SEQ' ? `_${p.fps}fps` : '')
+
 export type BatchErrorKind = 'image' | 'sprite' | 'mp4' | 'memory' | 'unknown'
 
 /** 파일 하나가 실패한 이유 (UI가 문구로 바꾼다) */
@@ -101,6 +106,8 @@ function isMemoryError(err: unknown): boolean {
 export interface BatchOutput extends ResultFile {
   /** 확장자를 뺀 원본 이름 */
   name: string
+  /** ZIP 안에서 쓸 이름 (확장자 없음) */
+  base: string
 }
 
 /**
@@ -125,7 +132,7 @@ export async function exportOne(
   if (opts.signal?.aborted) throw new AbortError()
   try {
     const res = await exportAnimation(img, params, seed, opts)
-    return { name: img.name, blob: res.blob, filename: res.filename, format: res.format }
+    return { name: img.name, base: `lineboil_${img.name}${fpsTag(params)}`, blob: res.blob, filename: res.filename, format: res.format }
   } catch (err) {
     if (isAbortError(err)) throw err
     const msg = err instanceof Error ? err.message : String(err)
@@ -143,7 +150,7 @@ export async function exportOne(
 export async function zipBatch(outputs: BatchOutput[]): Promise<{ blob: Blob; filename: string }> {
   const entries: ZipEntries = {}
   const used = new Set<string>()
-  for (const o of outputs) await addResult(entries, used, `lineboil_${o.name}`, o)
+  for (const o of outputs) await addResult(entries, used, o.base, o)
   return { blob: await zipResults(entries), filename: `lineboil_batch_${timestamp()}.zip` }
 }
 
@@ -166,6 +173,7 @@ export async function exportVariations(
 ): Promise<BatchResult> {
   const entries: ZipEntries = {}
   const used = new Set<string>()
+  const sizes: number[] = []
   let failed = 0
   let firstError: unknown = null
   let single: { blob: Blob; filename: string } | null = null
@@ -178,7 +186,8 @@ export async function exportVariations(
         signal: opts.signal,
         onProgress: (p) => opts.onProgress?.((i + Math.min(1, p)) / items.length),
       })
-      const base = `lineboil_${img.name}_${tag}`
+      sizes.push(res.blob.size)
+      const base = `lineboil_${img.name}_${tag}${fpsTag(params)}`
       if (items.length === 1) single = { blob: res.blob, filename: base + res.filename.slice(res.filename.lastIndexOf('.')) }
       else await addResult(entries, used, base, res)
     } catch (err) {
@@ -190,11 +199,12 @@ export async function exportVariations(
 
   const done = items.length - failed
   if (done === 0) throw firstError ?? new Error('no result')
-  if (single) return { ...single, done, failed }
+  if (single) return { ...single, done, failed, sizes }
   return {
     blob: await zipResults(entries),
     filename: `lineboil_${img.name}_variations_${timestamp()}.zip`,
     done,
     failed,
+    sizes,
   }
 }

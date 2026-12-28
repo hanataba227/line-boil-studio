@@ -3,6 +3,9 @@ export interface GuideContent {
   title: string
   /** 바로 보이는 질문 3개 */
   quick: [string, string][]
+  /** 첫 질문의 답에 붙는 문장: 인터넷이 끊겨도 되는 때에만 / 통계를 켠 빌드에서만 */
+  offline: string
+  stats: string
   more: string
   paramsTitle: string
   paramsHead: [string, string, string, string, string]
@@ -38,6 +41,8 @@ export const guideKo: GuideContent = {
       '선이 또렷한 그림이 좋아요. PNG, JPG, WebP를 20MB까지 넣을 수 있고, 화면에 끌어다 놓거나 붙여넣어도 돼요.',
     ],
   ],
+  offline: '직접 확인하려면 지금 인터넷을 끊어 보세요. 그래도 그대로 만들고 받을 수 있어요.',
+  stats: '방문 수, 들어온 경로, 화면 크기, 어떤 기능을 썼는지를 쿠키 없이 세요. 그림이나 파일 이름은 보내지 않아요.',
   more: '자세한 사용법과 단축키',
   paramsTitle: '떨림 설정',
   paramsHead: ['설정', '범위', '설명', '낮을 때', '높을 때'],
@@ -56,8 +61,9 @@ export const guideKo: GuideContent = {
   tips: [
     ['다시 뽑기', '설정은 그대로 두고 떨림 무늬만 새로 뽑아요. 마음에 드는 무늬가 나올 때까지 눌러 보세요.'],
     ['여러 떨림 비교하기', '세부 설정의 "도구"에서 열어요. 떨림 무늬는 같은 설정에 무늬만 다른 4·6·9칸, 떨림 종류는 같은 무늬에 떨림만 다른 칸을 함께 보여 줘요. 칸을 누르면 그 떨림으로 바뀌어요. 내 그림을 넣었으면 여러 칸을 체크해 한꺼번에 받을 수도 있어요.'],
+    ['어디에 쓸지 고르기', '세부 설정의 "파일"에서 쓸 곳을 고르면 형식, 비율, 크기가 한 번에 맞춰져요. 고른 뒤에 하나씩 바꿔도 돼요.'],
     ['형식 고르기', '메신저와 대부분의 사이트에는 GIF, 색이 많거나 투명한 그림에는 APNG, 인스타그램이나 유튜브 쇼츠에는 MP4가 좋아요. MP4는 짧은 반복을 3초 이상 이어 붙여 만들어요.'],
-    ['편집 프로그램이나 게임에 쓰기', 'CapCut, Premiere, Clip Studio에서 다른 작업과 합치려면 PNG 프레임을, 게임이나 Aseprite에서 쓰려면 스프라이트 시트를 고르세요. 둘 다 색이 그대로예요. 투명하게 받으려면 배경을 "투명"으로 고르세요.'],
+    ['편집 프로그램이나 게임에 쓰기', 'CapCut, Premiere, Clip Studio에서 다른 작업과 합치려면 PNG 프레임을, 게임이나 Aseprite에서 쓰려면 스프라이트 시트를 고르세요. 둘 다 색이 그대로예요. 투명하게 받으려면 배경을 "투명"으로 고르세요. PNG 프레임은 1초에 보여 줄 장수를 떨림의 속도와 똑같이 맞추고 반복해야 해요. 파일이나 폴더 이름에 있는 8fps 같은 숫자가 그 속도예요. CapCut에서는 MP4가 더 편할 수 있어요.'],
     ['비율', '피드에는 1:1·4:5·3:4, 스토리와 쇼츠에는 9:16, 가로 영상에는 16:9를 고르세요. 작은 그림이 흐려 보이면 크기를 "그림 해상도"로 바꾸세요.'],
     ['배경', '투명을 고르면 PNG의 투명한 곳을 그대로 둬요. "직접 고르기"로 종이색 같은 색을 깔 수도 있어요.'],
     ['여러 장 한꺼번에', '세부 설정의 "도구"에서 열어요. 그림을 넣고 첫 그림으로 설정을 확인한 뒤 시작하세요. 하나씩 받거나 전체를 ZIP으로 받을 수 있고, 실패한 그림만 다시 만들 수 있어요.'],
@@ -109,6 +115,8 @@ export const guideEn: GuideContent = {
       'Drawings with clear lines. PNG, JPG and WebP up to 20MB work, and you can also drop an image anywhere or paste it.',
     ],
   ],
+  offline: 'To check for yourself, turn off your internet now. You can still make and save files.',
+  stats: 'We count visits, where they came from, screen size and which features are used, without cookies. Your images and file names are never sent.',
   more: 'Full guide and shortcuts',
   paramsTitle: 'Wobble settings',
   paramsHead: ['Setting', 'Range', 'What it does', 'Low', 'High'],
@@ -127,8 +135,9 @@ export const guideEn: GuideContent = {
   tips: [
     ['Reroll', 'Keeps your settings and draws a new wobble pattern. Press it until you like what you see.'],
     ['Compare wobbles', 'Open it from "Tools" under "More settings". Patterns shows 4, 6 or 9 cells with the same settings; Wobbles shows each wobble with the same pattern. Click a cell to switch to it. With your own image added, you can also tick several and get them together.'],
+    ['Choosing where to use it', 'Pick a place in "File" under "More settings" and the format, ratio and size are set together. You can still change each one afterwards.'],
     ['Choosing a format', 'GIF for messengers and most sites, APNG for colorful or transparent art, MP4 for Instagram or YouTube Shorts. MP4 repeats the short loop for at least 3 seconds.'],
-    ['Editors and games', 'Choose PNG frames to combine the result with other work in CapCut, Premiere or Clip Studio, and a sprite sheet for games or Aseprite. Both keep full color. For transparency, set the background to "Transparent".'],
+    ['Editors and games', 'Choose PNG frames to combine the result with other work in CapCut, Premiere or Clip Studio, and a sprite sheet for games or Aseprite. Both keep full color. For transparency, set the background to "Transparent". Play PNG frames at the same speed as the wobble and loop them; the number in the file or folder name, such as 8fps, is that speed. In CapCut, MP4 may be easier.'],
     ['Ratio', 'Use 1:1, 4:5 or 3:4 for feeds, 9:16 for stories and shorts, and 16:9 for landscape video. If a small drawing looks soft, set the size to "Image resolution".'],
     ['Background', 'Transparent keeps the transparent areas of a PNG. Pick "Custom" to use any color, such as a paper tone.'],
     ['Many images at once', 'Open it from "Tools" under "More settings". Add images, check the settings on the first one, then start. Get them one by one or all as a ZIP, and retry only the failed ones.'],

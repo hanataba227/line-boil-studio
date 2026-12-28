@@ -19,7 +19,9 @@ vi.mock('../../engine/batch', async () => {
       opts.onProgress?.(1)
       if (file.name.startsWith('bad')) throw new actual.BatchItemError('memory', 'oom')
       const name = file.name.replace(/\.[^.]+$/, '')
-      return { name, blob: new Blob([name]), filename: `lineboil_${name}_T.gif`, format: 'GIF' as const }
+      const blob = new Blob([name])
+      if (name.startsWith('big')) Object.defineProperty(blob, 'size', { value: 6_000_000 })
+      return { name, blob, filename: `lineboil_${name}_T.gif`, format: 'GIF' as const }
     },
   }
 })
@@ -27,9 +29,9 @@ vi.mock('../../engine/batch', async () => {
 const { default: BatchPanel } = await import('../BatchPanel')
 
 const files = (...names: string[]) => names.map((n) => new File([n], n, { type: 'image/png' }))
-function setup() {
+function setup(params: Partial<ProcessingParams> = {}) {
   const onClose = vi.fn()
-  render(<BatchPanel returnTo={{ current: null }} params={DEFAULT_PARAMS} seed={1} summary="현재 설정: 섬세하게 · GIF · 원본 (100%)" onClose={onClose} />)
+  render(<BatchPanel returnTo={{ current: null }} params={{ ...DEFAULT_PARAMS, ...params }} seed={1} summary="현재 설정: 섬세하게 · GIF · 원본 (100%)" onClose={onClose} />)
   const add = (list: File[]) => fireEvent.change(screen.getByLabelText('한꺼번에 만들 그림 파일'), { target: { files: list } })
   const rows = () => within(screen.getByRole('list', { name: '대기열' })).getAllByRole('listitem')
   return { onClose, add, rows }
@@ -67,6 +69,17 @@ describe('BatchPanel', () => {
     add(files(...Array.from({ length: 33 }, (_, i) => `f${i}.png`)))
     expect(rows()).toHaveLength(30)
     expect(screen.getByText('한 번에 30장까지 넣을 수 있어요. 3장은 빠졌어요.')).toBeInTheDocument()
+  })
+
+  it('끝난 줄에 받는 파일의 크기가 나오고, X용이면 큰 파일을 알려 준다', async () => {
+    const { add, rows } = setup({ outputScale: 'long1080' })
+    add(files('big.png', 'cat.png'))
+    expect(rows()[0]).not.toHaveTextContent('받는 파일')
+    fireEvent.click(screen.getByRole('button', { name: '2장 만들기' }))
+    await waitFor(() => expect(screen.getAllByText('완료')).toHaveLength(2))
+    expect(rows()[0]).toHaveTextContent('받는 파일 5.7MB · X 앱에는 클 수 있어요')
+    expect(rows()[1]).toHaveTextContent('받는 파일 3B')
+    expect(rows()[1]).not.toHaveTextContent('X 앱')
   })
 
   it('처리하면 상태가 바뀌고, 실패는 이유를 보여 주며, 파일별·전체 ZIP 받기와 실패만 다시', async () => {

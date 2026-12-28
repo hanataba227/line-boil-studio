@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calcOutputSize, fitWithin } from '../dpi'
+import { OUTPUT_SCALES, calcOutputSize, fitWithin, parseScale } from '../dpi'
 
 describe('calcOutputSize', () => {
   it('배율 1이면 원본 크기 그대로', () => {
@@ -25,8 +25,21 @@ describe('calcOutputSize', () => {
     expect(calcOutputSize(1000, 2000, 72, 'print300')).toEqual({ w: 2048, h: 4096 })
   })
 
+  it("'long1080'은 긴 변을 1080px까지 줄이고, 작은 그림은 키우지 않는다", () => {
+    expect(calcOutputSize(4000, 3000, null, 'long1080')).toEqual({ w: 1080, h: 810 })
+    expect(calcOutputSize(1600, 2000, 144, 'long1080')).toEqual({ w: 864, h: 1080 })
+    expect(calcOutputSize(800, 600, null, 'long1080')).toEqual({ w: 800, h: 600 })
+  })
+
   it('최소 1px을 보장한다', () => {
     expect(calcOutputSize(2, 1, null, 0.25)).toEqual({ w: 1, h: 1 })
+  })
+})
+
+describe('parseScale', () => {
+  it('글자로 바꿨다가 되돌려도 같고, 모르는 글자는 null이다', () => {
+    for (const s of OUTPUT_SCALES) expect(parseScale(String(s))).toBe(s)
+    for (const s of ['', '2', 'NaN', 'long', null]) expect(parseScale(s)).toBeNull()
   })
 })
 

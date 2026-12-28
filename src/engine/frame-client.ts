@@ -7,6 +7,7 @@
 
 import type { EncodeOptions, JobMessage, JobRequest } from './job'
 import type { RenderSpec } from './render'
+import workerUrl from './frames.worker.ts?worker&url'
 
 export interface JobOptions {
   /** 0–1 */
@@ -23,6 +24,23 @@ export class AbortError extends Error {
 
 export function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError'
+}
+
+const plainWorker = () => new Worker(workerUrl, { type: 'module' })
+
+let sandboxUrl: string | undefined
+
+/**
+ * 페이지의 보안 정책(csp.ts)을 물려받는 Worker. 정책은 blob: 주소로 시작한 Worker에만 이어지므로
+ * 진짜 코드를 불러오는 한 줄짜리 스크립트로 시작한다. 준비되면 'ready'를 보낸다.
+ */
+function sandboxedWorker(): Worker {
+  sandboxUrl ??= URL.createObjectURL(
+    new Blob([`import ${JSON.stringify(new URL(workerUrl, location.href).href)}\npostMessage('ready')`], {
+      type: 'text/javascript',
+    }),
+  )
+  return new Worker(sandboxUrl, { type: 'module' })
 }
 
 type Done = Extract<JobMessage, { type: 'frames' | 'noise' | 'encoded' }>
@@ -56,7 +74,7 @@ function run(req: JobRequest, opts: JobOptions): Promise<Done> {
       return
     }
 
-    const worker = new Worker(new URL('./frames.worker.ts', import.meta.url), { type: 'module' })
+    let worker: Worker
     const onAbort = () => {
       finish()
       reject(new AbortError())
@@ -66,12 +84,34 @@ function run(req: JobRequest, opts: JobOptions): Promise<Done> {
       signal?.removeEventListener('abort', onAbort)
     }
     signal?.addEventListener('abort', onAbort)
-    worker.onmessage = (e: MessageEvent<JobMessage>) => handle(e.data)
-    worker.onerror = (e) => {
-      finish()
-      reject(new Error(`Worker 오류: ${e.message}`))
+
+    const start = (w: Worker, sandboxed: boolean) => {
+      worker = w
+      let sent = false
+      const send = () => {
+        sent = true
+        w.postMessage(req, [req.buffer])
+      }
+      w.onmessage = (e: MessageEvent<JobMessage | 'ready'>) => (e.data === 'ready' ? send() : handle(e.data))
+      w.onerror = (e) => {
+        if (sandboxed && !sent) {
+          // blob: 주소로 시작할 수 없는 브라우저. 만들 수 있는 것이 먼저다
+          w.terminate()
+          start(plainWorker(), false)
+          return
+        }
+        finish()
+        reject(new Error(`Worker 오류: ${e.message}`))
+      }
+      if (!sandboxed) send()
     }
-    worker.postMessage(req, [req.buffer])
+    let first: Worker | null = null
+    try {
+      first = sandboxedWorker()
+    } catch {
+      // 아래에서 원래 방식으로 시작한다
+    }
+    start(first ?? plainWorker(), !!first)
   })
 }
 

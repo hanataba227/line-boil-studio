@@ -1,4 +1,5 @@
-import type { PresetId } from '../types'
+import type { OutputScale, PresetId } from '../types'
+import type { PurposeId } from '../constants/purposes'
 
 /** 한국어 (원본 사전) — en.ts는 이 구조를 그대로 따라야 한다. 새 글자를 쓰면 scripts/build-fonts.py를 다시 실행한다 */
 export const ko = {
@@ -24,6 +25,7 @@ export const ko = {
   footer: {
     notice: '2026년 3월 공개 · 이름이 같은 다른 사이트와는 관련이 없어요.',
     source: '소스 보기',
+    licenses: '라이선스',
   },
   app: {
     /** 붓글씨로 크게 보여 주는 단어 (assets/words.ts의 윤곽선과 같은 글자) */
@@ -37,6 +39,7 @@ export const ko = {
     mp4Unsupported: '이 브라우저나 크기에서는 MP4를 만들 수 없어요. 크기를 줄이거나 GIF로 받아 주세요.',
     resetDone: '처음 설정으로 되돌렸어요.',
     applied: '고른 떨림으로 바꿨어요.',
+    mp4ToGif: '이 브라우저에서는 MP4를 만들 수 없어 GIF로 바꿨어요.',
   },
   uploader: {
     unsupported: 'PNG, JPG, WebP 그림만 넣을 수 있어요.',
@@ -116,6 +119,40 @@ export const ko = {
     lineSensitivity: '연한 선까지',
     lineSensitivityEnds: ['진한 선만', '연한 선도'] as [string, string],
   },
+  /** 어디에 쓸지 고르기 (id는 constants/purposes.ts) */
+  purpose: {
+    title: '어디에 쓸까요?',
+    names: {
+      default: '기본',
+      x: 'X',
+      instagram: '인스타그램 피드',
+      reels: '릴스·쇼츠',
+      editor: '편집 프로그램',
+    } satisfies Record<PurposeId, string>,
+    hints: {
+      default: '원본 크기로 받아요.',
+      x: '그림을 자르지 않아요. 긴 변이 1080px보다 크면 줄여요.',
+      instagram: '인스타그램에는 MP4로 올리세요. 모자란 쪽은 배경색으로 채워요.',
+      reels: '스토리에도 맞는 세로 영상이에요.',
+    },
+    editorHint: (frames: number, fps: number) =>
+      `그림 ${frames}장을 PNG로 받아요. 편집 프로그램에서 1초에 ${fps}장으로 맞추고 반복하세요.`,
+    /** 장수와 속도가 다른 칸을 골라 받을 때 */
+    editorMixed: '고른 칸마다 장수와 속도가 달라요. 편집 프로그램에서 파일 이름의 fps 숫자에 맞추고 반복하세요.',
+    custom: '직접 고른 설정이에요.',
+    shrunk: (px: number) => `긴 변 ${px}px까지 줄여요.`,
+    noMp4: '이 브라우저에서는 MP4를 만들 수 없어 인스타그램용은 고를 수 없어요.',
+    mp4Failed: '이 브라우저에서는 이 크기의 MP4를 만들 수 없어요. 다른 브라우저에서 열어 주세요.',
+    enlarged: (f: number) => `그림이 작아 ${f.toFixed(1)}배로 키워요. 더 큰 그림을 넣으면 선명해요.`,
+    xTransparent: 'X에서는 투명한 곳이 다르게 보일 수 있어요. 배경색을 골라 두면 안전해요.',
+    /** 만든 GIF가 클 때 */
+    xApp: 'X 앱에는 올라가지 않을 수 있어요.',
+    xMax: 'X에 올리기에는 너무 커요.',
+    xSmaller: (fewer: boolean, mp4: boolean) =>
+      `${fewer ? '그림 장수나 크기를' : '크기를'} ${mp4 ? '줄이거나 MP4로 받아' : '줄여'} 보세요.`,
+    xBig: 'X 앱에는 클 수 있어요',
+    xSomeBig: (n: number) => `이 중 ${n}개는 X 앱에 올리기에 클 수 있어요.`,
+  },
   output: {
     format: '형식',
     /** 화면에 보이는 형식 이름 */
@@ -123,7 +160,7 @@ export const ko = {
     formatHints: {
       GIF: '어디서나 재생돼요. 색은 256색이에요.',
       APNG: '색이 그대로이고 투명한 가장자리가 깨끗해요. 용량은 커요.',
-      MP4: '인스타그램처럼 GIF를 못 올리는 곳에 써요. 투명은 안 돼요.',
+      MP4: '인스타그램에 올릴 때 좋아요. 투명은 안 돼요.',
       PNG_SEQ: '한 장씩 PNG로 만들어 ZIP으로 받아요. 편집 프로그램에서 이미지 시퀀스로 불러오세요.',
       SPRITE: '모든 장면을 그림 한 장에 담아요. 게임을 만들 때 써요.',
     },
@@ -144,8 +181,8 @@ export const ko = {
     sizeKind: '크기 기준',
     sizeSns: 'SNS 권장 크기',
     sizeImage: '그림 해상도',
-    sizeOriginal: '원본 (100%)',
-    sizePrint: '300 DPI 환산',
+    scaleLabel: (s: OutputScale) =>
+      s === 1 ? '원본 (100%)' : s === 'long1080' ? '긴 변 1080px까지' : s === 'print300' ? '300 DPI 환산' : `${s * 100}%`,
     noDpi: ' (DPI 정보 없음)',
     /** 파일 이름, 원본 크기, DPI */
     source: (name: string, size: string, dpi: number | null) => `${name} · ${size}${dpi ? ` · ${dpi} DPI` : ''}`,
@@ -223,6 +260,7 @@ export const ko = {
     queued: '대기',
     running: (pct: number) => `만드는 중 ${pct}%`,
     done: '완료',
+    result: (size: string) => `받는 파일 ${size}`,
     failed: '실패',
     remove: (name: string) => `${name} 빼기`,
     download: (name: string) => `${name} 받기`,
