@@ -44,7 +44,8 @@ vi.mock('../../engine/webgl', () => ({
 
 const { useLivePreview } = await import('../useLivePreview')
 const image: ImageFile = { name: 'a', width: 2400, height: 3600, dpi: null, dataUrl: 'data:a', format: 'PNG' }
-const FACTOR = 320 / 2400
+/** 2400 × 3600 그림을 긴 변 1024px로 줄인 비율 */
+const FACTOR = 683 / 2400
 const last = () => draws[draws.length - 1]
 
 beforeEach(() => {
@@ -57,7 +58,7 @@ describe('useLivePreview (GPU)', () => {
   it('강도는 바로 반영하고, 블러 보정은 새 노이즈가 도착할 때 함께 바꾼다', async () => {
     const canvas = { current: document.createElement('canvas') }
     const start = { ...DEFAULT_PARAMS, scale: 4, blurRatio: 0.01 }
-    const { rerender } = renderHook(({ p }) => useLivePreview(canvas, image, p, 1, false), { initialProps: { p: start } })
+    const { rerender } = renderHook(({ p }) => useLivePreview(canvas, image, p, 1, { playing: false }), { initialProps: { p: start } })
     const g0 = strengthGain(start, image.width, image.height)
     await waitFor(() => expect(last()).toBeCloseTo(g0 * FACTOR))
     expect(noise).toHaveBeenCalledTimes(1)
@@ -84,7 +85,7 @@ describe('useLivePreview (GPU)', () => {
 
   it('크기가 다른 그림으로 바꿔도 새 노이즈를 기다리는 동안 떨림이 튀지 않는다', async () => {
     const canvas = { current: document.createElement('canvas') }
-    const { rerender } = renderHook(({ img }) => useLivePreview(canvas, img, DEFAULT_PARAMS, 1, false), {
+    const { rerender } = renderHook(({ img }) => useLivePreview(canvas, img, DEFAULT_PARAMS, 1, { playing: false }), {
       initialProps: { img: image },
     })
     await waitFor(() => expect(last()).toBeCloseTo(strengthGain(DEFAULT_PARAMS, 2400, 3600) * FACTOR))

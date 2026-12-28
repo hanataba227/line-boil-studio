@@ -29,8 +29,8 @@ const { default: BatchPanel } = await import('../BatchPanel')
 const files = (...names: string[]) => names.map((n) => new File([n], n, { type: 'image/png' }))
 function setup() {
   const onClose = vi.fn()
-  render(<BatchPanel params={DEFAULT_PARAMS} seed={1} summary="현재 설정: 섬세하게 · GIF · 원본 (100%)" onClose={onClose} />)
-  const add = (list: File[]) => fireEvent.change(screen.getByLabelText('일괄 처리할 이미지 파일'), { target: { files: list } })
+  render(<BatchPanel returnTo={{ current: null }} params={DEFAULT_PARAMS} seed={1} summary="현재 설정: 섬세하게 · GIF · 원본 (100%)" onClose={onClose} />)
+  const add = (list: File[]) => fireEvent.change(screen.getByLabelText('한꺼번에 만들 그림 파일'), { target: { files: list } })
   const rows = () => within(screen.getByRole('list', { name: '대기열' })).getAllByRole('listitem')
   return { onClose, add, rows }
 }
@@ -46,7 +46,7 @@ describe('BatchPanel', () => {
     expect(screen.getByText(/끌어다 놓거나/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '파일 고르기' })).toBeInTheDocument()
     expect(screen.getByText('현재 설정: 섬세하게 · GIF · 원본 (100%)')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /처리 시작/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /만들기$/ })).not.toBeInTheDocument()
   })
 
   it('파일을 고르면 대기열에 보이고 바로 처리하지 않는다, 첫 파일 미리보기는 빼면 다음 파일로', async () => {
@@ -55,7 +55,7 @@ describe('BatchPanel', () => {
     expect(rows()).toHaveLength(2)
     expect(within(rows()[0]).getByText('대기')).toBeInTheDocument()
     expect(screen.getByText('2 / 30장')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '처리 시작 (2장)' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '2장 만들기' })).toBeEnabled()
     expect(screen.getByText('미리보기: a.png')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'a.png 빼기' }))
     expect(rows()).toHaveLength(1)
@@ -72,17 +72,61 @@ describe('BatchPanel', () => {
   it('처리하면 상태가 바뀌고, 실패는 이유를 보여 주며, 파일별·전체 ZIP 받기와 실패만 다시', async () => {
     const { add, rows } = setup()
     add(files('a.png', 'bad.png', 'c.png'))
-    fireEvent.click(screen.getByRole('button', { name: '처리 시작 (3장)' }))
+    fireEvent.click(screen.getByRole('button', { name: '3장 만들기' }))
     await waitFor(() => expect(screen.getByRole('button', { name: '전체 ZIP 받기 (2장)' })).toBeInTheDocument())
     expect(rows().map((r) => r.querySelector('[data-status]')?.getAttribute('data-status'))).toEqual(['done', 'failed', 'done'])
-    expect(within(rows()[1]).getByText('메모리가 부족해요. 출력 크기를 줄여 보세요.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '실패만 다시 (1장)' })).toBeInTheDocument()
+    expect(within(rows()[1]).getByText('메모리가 부족해요. 크기를 줄여 보세요.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '실패한 1장 다시' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'c.png 받기' }))
     expect(downloads).toEqual(['lineboil_c_T.gif'])
     fireEvent.click(screen.getByRole('button', { name: '전체 ZIP 받기 (2장)' }))
     await waitFor(() => expect(downloads).toEqual(['lineboil_c_T.gif', 'zip:a+c']))
-    expect(screen.getByRole('button', { name: 'bad.png 다시 처리' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'bad.png 다시 만들기' })).toBeInTheDocument()
+  })
+
+  it('시작하고 끝나도 포커스가 창에 남고(다른 버튼으로 옮기지 않음), 끝난 수와 실패 수를 알린다', async () => {
+    const { add } = setup()
+    add(files('a.png', 'bad.png'))
+    const start = screen.getByRole('button', { name: '2장 만들기' })
+    start.focus()
+    fireEvent.click(start)
+    expect(screen.getByRole('dialog')).toHaveFocus()
+    await screen.findByRole('button', { name: '전체 ZIP 받기 (1장)' })
+    expect(screen.getByRole('dialog')).toHaveFocus()
+    expect(screen.getByText('2 / 2장 끝났어요 · 실패 1')).toHaveAttribute('role', 'status')
+  })
+
+  it('빼기와 다시 만들기를 누르면 포커스가 다음 줄의 같은 버튼으로 간다', async () => {
+    const { add } = setup()
+    const press = (name: string) => {
+      const b = screen.getByRole('button', { name })
+      b.focus()
+      fireEvent.click(b)
+    }
+    add(files('a.png', 'bad1.png', 'bad2.png'))
+    press('a.png 빼기')
+    expect(screen.getByRole('button', { name: 'bad1.png 빼기' })).toHaveFocus()
+    press('bad2.png 빼기')
+    expect(screen.getByRole('button', { name: 'bad1.png 빼기' })).toHaveFocus()
+    press('bad1.png 빼기')
+    expect(screen.getByRole('dialog')).toHaveFocus()
+
+    add(files('bad1.png', 'bad2.png'))
+    press('2장 만들기')
+    await screen.findByRole('button', { name: '실패한 2장 다시' })
+    press('bad1.png 다시 만들기')
+    expect(screen.getByRole('button', { name: 'bad2.png 다시 만들기' })).toHaveFocus()
+  })
+
+  it('더블클릭해도 시작하자마자 취소되지 않고, 배경은 왼쪽 버튼으로만 닫힌다', async () => {
+    const { add, onClose } = setup()
+    add(files('a.png', 'b.png'))
+    fireEvent.click(screen.getByRole('button', { name: '2장 만들기' }), { detail: 1 })
+    fireEvent.click(screen.getByRole('button', { name: '취소' }), { detail: 2 })
+    expect(await screen.findByRole('button', { name: '전체 ZIP 받기 (2장)' })).toBeInTheDocument()
+    fireEvent.mouseDown(screen.getByRole('dialog').parentElement!, { button: 2 })
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('결과가 없으면 바로 닫고, 결과가 있으면 한 번 확인한다', async () => {
@@ -93,11 +137,11 @@ describe('BatchPanel', () => {
     expect(confirm).not.toHaveBeenCalled()
 
     first.add(files('a.png'))
-    fireEvent.click(screen.getByRole('button', { name: '처리 시작 (1장)' }))
+    fireEvent.click(screen.getByRole('button', { name: '1장 만들기' }))
     await waitFor(() => expect(screen.getByRole('button', { name: '전체 ZIP 받기 (1장)' })).toBeInTheDocument())
     confirm.mockReturnValueOnce(false)
     fireEvent.keyDown(window, { key: 'Escape' })
-    expect(confirm).toHaveBeenCalledWith('처리한 결과가 사라져요. 닫을까요?')
+    expect(confirm).toHaveBeenCalledWith('만든 결과가 사라져요. 닫을까요?')
     expect(first.onClose).toHaveBeenCalledTimes(1)
     confirm.mockReturnValueOnce(true)
     fireEvent.click(screen.getByRole('button', { name: '닫기' }))

@@ -1,39 +1,45 @@
-import { Suspense, lazy, useCallback, useMemo, useReducer, useEffect, useRef, useState } from 'react'
-import type { ImageFile, ProcessingParams, PresetId, StrengthLevel } from './types'
-import { exportAnimation, revokeResult, sheetDims, SPRITE_TOO_BIG } from './engine/encoder'
-import { isAbortError } from './engine/frame-client'
-import { MP4_UNSUPPORTED, supportsMp4 } from './engine/mp4-dims'
-import { downloadBlob } from './utils/download'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import type { ImageFile, ProcessingParams } from './types'
+import { matchesPreset } from './constants/presets'
+import { outputDims } from './engine/encoder'
+import { supportsMp4 } from './engine/mp4-dims'
+import { randomSeed } from './engine/rng'
 import { initState, reducer } from './state/reducer'
-import { loadCustomPresets } from './state/presets'
-import {
-  cellParams,
-  cellTag,
-  initialVariations,
-  variationReducer,
-  type VariationCount,
-  type VariationMode,
-} from './state/variations'
-import { useVariationFrames } from './hooks/useVariationFrames'
+import { initialSettings, saveSettings, shareUrl } from './state/persist'
+import { cellParams, initialVariations, variationReducer } from './state/variations'
+import { useCustomPresets } from './hooks/useCustomPresets'
+import { useExport } from './hooks/useExport'
+import { useImageInput } from './hooks/useImageInput'
+import { useShortcuts } from './hooks/useShortcuts'
+import { VARIATION_LARGE_PX, VARIATION_PX, useVariationFrames } from './hooks/useVariationFrames'
+import { SAMPLES, type SampleId } from './samples'
+import { matches, reducedMotion, scrollToElement } from './utils/motion'
+import { track } from './analytics'
+import { useT } from './i18n'
+import GetBar from './components/GetBar'
+import GuideSection, { Summary } from './components/GuideSection'
+import PointWord from './components/PointWord'
+import { PresetList, Strength } from './components/PresetList'
+import Stage from './components/Stage'
 import VariationGrid from './components/VariationGrid'
+import FileTab from './components/settings/FileTab'
+import ToolsTab from './components/settings/ToolsTab'
+import WobbleTab from './components/settings/WobbleTab'
+import { Tabs } from './components/ui/Tabs'
 
 const BatchPanel = lazy(() => import('./components/BatchPanel'))
-import { initialSettings, saveSettings, shareUrl } from './state/persist'
-import { randomSeed } from './engine/rng'
-import { track } from './analytics'
-import ImageUploader from './components/ImageUploader'
-import ParameterSliders from './components/ParameterSliders'
-import PreviewPane from './components/PreviewPane'
-import OutputControls from './components/OutputControls'
-import Sidebar from './components/Sidebar'
-import GuideSection from './components/GuideSection'
-import { useT } from './i18n'
 
-function scrollToGuide() {
-  document.getElementById('guide')?.scrollIntoView({ behavior: 'smooth' })
-}
+const NOTICE_MS = 3500
+/** 작은 미리보기가 붙는 화면 (tailwind.config.js의 mini) */
+const MINI = '(max-width: 58.8124em) and (min-height: 37.5em)'
+const GITHUB = 'https://github.com/hanataba227/line-boil-studio'
+const FEEDBACK = 'https://forms.gle/KSacKqNWgkF7i1RVA'
+const NAV_LINK = 'flex min-h-11 items-center hover:text-ink'
 
-// ─── App Component ────────────────────────────────────────────────────────────
+type Tab = 'wobble' | 'file' | 'tools'
+
+const freshSeeds = () => Array.from({ length: 9 }, randomSeed)
 
 export default function App() {
   const t = useT()
@@ -41,547 +47,448 @@ export default function App() {
   const [state, dispatch] = useReducer(reducer, undefined, () =>
     initState(initialSettings(window.location.hash, randomSeed())),
   )
+  const { params, seed, imageFile } = state
+  const [vars, varDispatch] = useReducer(variationReducer, initialVariations)
+  const custom = useCustomPresets()
 
-  // MP4를 지원하지 않는 브라우저에서 MP4 설정이 넘어오면 GIF로
-  useEffect(() => {
-    if (state.params.outputFormat === 'MP4' && !supportsMp4()) {
-      dispatch({ type: 'SET_PARAMS', payload: { outputFormat: 'GIF' } })
-    }
-  }, [state.params.outputFormat])
+  const [sample, setSample] = useState<SampleId>('window')
+  /** 화면에 보이는 그림. 샘플은 state에 넣지 않는다 */
+  const shown = imageFile ?? SAMPLES.find((s) => s.id === sample)!.image
 
-  // 공유 링크(#v=1&...)로 들어왔으면 적용 후 주소창을 깨끗하게
-  useEffect(() => {
-    if (window.location.hash.startsWith('#v=')) {
-      history.replaceState(null, '', window.location.pathname + window.location.search)
-    }
-  }, [])
-  const abortRef = useRef<AbortController | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
-  const [playing, setPlaying] = useState(true)
-  const togglePlay = useCallback(() => setPlaying((p) => !p), [])
+  const [playing, setPlaying] = useState(() => !reducedMotion())
+  const clearError = useCallback(() => dispatch({ type: 'SET_ERROR', payload: null }), [])
+  const togglePlay = useCallback(() => {
+    clearError()
+    setPlaying((p) => !p)
+  }, [clearError])
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [tab, setTab] = useState<Tab>('wobble')
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [previewError, setPreviewError] = useState<string | null>(null)
 
-  const showToast = useCallback((msg: string) => setToast(msg), [])
+  const pageRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const settingsRef = useRef<HTMLDetailsElement>(null)
+  const getRef = useRef<HTMLButtonElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  /** 일괄 처리 창을 연 버튼. 창 코드를 받는 동안 inert가 되어 포커스를 잃으므로 미리 기억한다 */
+  const batchOpener = useRef<HTMLElement | null>(null)
+
+  // 잠깐 보여 주는 안내. 같은 문장이 이어져도 시간을 다시 잰다
+  const [notice, setNotice] = useState<{ text: string } | null>(null)
+  const notify = useCallback(
+    (text: string) => {
+      // 오류가 먼저 보이므로, 남아 있던 오류를 지워야 새 안내가 보인다
+      clearError()
+      setNotice({ text })
+    },
+    [clearError],
+  )
   useEffect(() => {
-    if (!toast) return
-    const id = setTimeout(() => setToast(null), 2500)
+    if (!notice) return
+    const id = setTimeout(() => setNotice(null), NOTICE_MS)
     return () => clearTimeout(id)
-  }, [toast])
+  }, [notice])
+  const fail = useCallback((message: string) => dispatch({ type: 'SET_ERROR', payload: message }), [])
 
-  // C2: 설정이 바뀔 때마다 저장 → 새로고침해도 유지
+  // ── 설정 저장과 주소 ──────────────────────────────────────────
   useEffect(() => {
-    saveSettings({ params: state.params, seed: state.seed })
-  }, [state.params, state.seed])
+    // MP4를 지원하지 않는 브라우저에서 MP4 설정이 넘어오면 GIF로
+    if (params.outputFormat === 'MP4' && !supportsMp4()) dispatch({ type: 'SET_PARAMS', payload: { outputFormat: 'GIF' } })
+  }, [params.outputFormat])
 
-  // 결과가 교체/삭제되면 이전 objectUrl 해제
+  useEffect(() => saveSettings({ params, seed }), [params, seed])
+
+  const openGuide = useCallback(() => {
+    flushSync(() => setGuideOpen(true))
+    scrollToElement(document.getElementById('guide'))
+  }, [])
   useEffect(() => {
-    const r = state.gifResult
-    return () => {
-      if (r) revokeResult(r)
-    }
-  }, [state.gifResult])
-
-  // 언마운트 시 진행 중 작업 취소
-  useEffect(() => () => abortRef.current?.abort(), [])
-
-  // 예전 사용법 주소(#/guide)로 들어오면 하단 사용법으로 이동
-  useEffect(() => {
+    const clean = () => history.replaceState(null, '', window.location.pathname + window.location.search)
+    // 설정 링크(#v=1&…)는 이미 적용했으므로 주소창만 정리한다
+    if (window.location.hash.startsWith('#v=')) clean()
     const check = () => {
-      if (window.location.hash.startsWith('#/guide') || window.location.hash === '#guide') {
-        history.replaceState(null, '', window.location.pathname + window.location.search)
-        requestAnimationFrame(scrollToGuide)
-      }
+      if (window.location.hash !== '#guide' && !window.location.hash.startsWith('#/guide')) return
+      clean()
+      setGuideOpen(true)
+      requestAnimationFrame(() => scrollToElement(document.getElementById('guide')))
     }
     check()
     window.addEventListener('hashchange', check)
     return () => window.removeEventListener('hashchange', check)
   }, [])
 
-  const handleImageUpload = useCallback((imageFile: ImageFile) => {
-    abortRef.current?.abort()
-    dispatch({ type: 'SET_IMAGE', payload: imageFile })
+  // ── 비교 화면 ────────────────────────────────────────────────
+  /** 비교를 연 부품. 닫으면 여기로 돌아온다 */
+  const opener = useRef<HTMLElement | null>(null)
+  const openCompare = useCallback(() => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    flushSync(() => varDispatch({ type: 'OPEN', currentSeed: seed, seeds: freshSeeds(), custom: custom.presets }))
+    scrollToElement(stageRef.current)
+    stageRef.current?.querySelector<HTMLElement>('ul button')?.focus({ preventScroll: true })
+  }, [seed, custom.presets])
+  const closeCompare = useCallback(() => {
+    // 격자 안에 있던 포커스는 사라지므로 옮긴다
+    const inside = !!stageRef.current?.contains(document.activeElement)
+    flushSync(() => varDispatch({ type: 'CLOSE' }))
+    if (!inside) return
+    const back = opener.current
+    const usable = back?.isConnected && back !== document.body && back.offsetParent !== null
+    const target = usable ? back : document.querySelector<HTMLElement>('input[name="wobble"]:checked, input[name="wobble"]')
+    target?.focus({ preventScroll: true })
   }, [])
 
-  const handleParamsChange = useCallback((params: Partial<ProcessingParams>) => {
-    dispatch({ type: 'SET_PARAMS', payload: params })
-  }, [])
+  const items = useMemo(
+    () => (vars.open ? vars.cells.map((c) => ({ key: c.key, params: cellParams(c, params), seed: c.seed })) : []),
+    [vars.open, vars.cells, params],
+  )
+  const { frames } = useVariationFrames(shown, params, items, vars.cells.length <= 4 ? VARIATION_LARGE_PX : VARIATION_PX)
 
-  const handlePresetSelect = useCallback((preset: PresetId, level?: StrengthLevel) => {
-    dispatch({ type: 'SET_PRESET', payload: preset, level })
-  }, [])
-  const handleModernize = useCallback(() => dispatch({ type: 'MODERNIZE' }), [])
+  const applyCell = (index: number) => {
+    const cell = vars.cells[index]
+    if (!cell) return
+    if (cell.preset?.kind === 'builtin') dispatch({ type: 'SET_PRESET', payload: cell.preset.id })
+    else if (cell.preset?.kind === 'custom') dispatch({ type: 'SET_PARAMS', payload: cell.preset.preset.params })
+    dispatch({ type: 'SET_SEED', payload: cell.seed })
+    closeCompare()
+    notify(t.app.applied)
+    track(`variation-apply-${vars.mode}`)
+  }
 
-  const handleReroll = useCallback(() => dispatch({ type: 'REROLL' }), [])
-  const handleReset = useCallback(() => dispatch({ type: 'RESET' }), [])
+  // ── 받기와 그림 넣기 ──────────────────────────────────────────
+  const output = useExport({ state, dispatch, vars, notify, t })
 
-  // C1: 현재 설정 + 시드를 담은 링크 복사
-  const handleCopyLink = useCallback(async () => {
-    const url = shareUrl({ params: state.params, seed: state.seed })
+  const input = useImageInput({
+    messages: t.uploader,
+    disabled: batchOpen,
+    onImage: (image: ImageFile) => {
+      output.cancel()
+      setNotice(null)
+      dispatch({ type: 'SET_IMAGE', payload: image })
+      varDispatch({ type: 'CLEAR_SELECTION' })
+      if (vars.open) closeCompare()
+    },
+    onError: fail,
+  })
+  const chooseFile = () => {
+    clearError()
+    fileRef.current?.click()
+  }
+  const get = () => {
+    if (!input.opening) output.get()
+  }
+
+  const change = useCallback((next: Partial<ProcessingParams>) => dispatch({ type: 'SET_PARAMS', payload: next }), [])
+  const reroll = useCallback(() => dispatch({ type: 'REROLL' }), [])
+
+  useShortcuts({
+    disabled: batchOpen,
+    processing: state.isProcessing,
+    cells: vars.open ? vars.cells.length : 0,
+    togglePlay,
+    reroll,
+    toggleCompare: () => (vars.open ? closeCompare() : openCompare()),
+    applyCell,
+    get,
+    cancel: output.cancel,
+  })
+
+  // 펼친 내용이 화면 아래 버튼 뒤에 숨지 않게 그 자리로 옮긴다
+  const revealSettings = (smooth: boolean) => {
+    const el = settingsRef.current
+    if (!el) return
+    // 휴대폰에서는 작은 미리보기가 붙을 자리를 남긴다 (이미 붙어 있으면 CSS가 비켜 준다)
+    const room = !vars.open && matches(MINI) && !('mini' in document.documentElement.dataset)
+    el.style.scrollMarginTop = room ? '174px' : ''
+    if (smooth) scrollToElement(el)
+    else el.scrollIntoView?.({ block: 'start' })
+  }
+  const toggleSettings = (open: boolean) => {
+    if (open === settingsOpen) return
+    flushSync(() => setSettingsOpen(open))
+    if (open) revealSettings(true)
+  }
+
+  // 세부 설정을 지나 사용법까지 내려가면 작은 미리보기를 거둔다
+  const [settingsSeen, setSettingsSeen] = useState(true)
+  useEffect(() => {
+    const el = settingsRef.current
+    if (!settingsOpen || !el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((entries) => setSettingsSeen(entries[entries.length - 1].isIntersecting), {
+      rootMargin: '-174px 0px 0px 0px',
+    })
+    io.observe(el)
+    return () => {
+      io.disconnect()
+      setSettingsSeen(true)
+    }
+  }, [settingsOpen])
+
+  /** "형식·크기": 파일 묶음을 펴고 고른 형식으로 옮긴다 */
+  const openFormat = () => {
+    flushSync(() => {
+      setSettingsOpen(true)
+      setTab('file')
+    })
+    revealSettings(false)
+    settingsRef.current?.querySelector<HTMLElement>('input[name="outputFormat"]:checked')?.focus({ preventScroll: true })
+  }
+
+  const copyLink = async () => {
+    const url = shareUrl({ params, seed })
     try {
       await navigator.clipboard.writeText(url)
-      showToast(t.app.linkCopied)
+      notify(t.app.linkCopied)
       track('share-link')
     } catch {
       window.prompt(t.app.copyPrompt, url)
     }
-  }, [state.params, state.seed, showToast, t])
-
-  const handleGenerate = useCallback(async () => {
-    if (!state.imageFile) {
-      dispatch({ type: 'SET_ERROR', payload: t.app.needImage })
-      return
-    }
-    abortRef.current?.abort()
-    const ctrl = new AbortController()
-    abortRef.current = ctrl
-    dispatch({ type: 'START' })
-
-    let lastPct = -1
-    try {
-      const result = await exportAnimation(state.imageFile, state.params, state.seed, {
-        signal: ctrl.signal,
-        onProgress: (p) => {
-          const pct = Math.round(p * 100)
-          if (pct !== lastPct) {
-            lastPct = pct
-            dispatch({ type: 'PROGRESS', payload: p })
-          }
-        },
-      })
-      if (ctrl.signal.aborted) {
-        revokeResult(result)
-        return
-      }
-      dispatch({ type: 'DONE', payload: result })
-      track(`generate-${state.params.outputFormat}`)
-    } catch (err) {
-      if (isAbortError(err)) return
-      dispatch({ type: 'STOP' })
-      const raw = err instanceof Error ? err.message : t.app.genericError
-      let message = raw === MP4_UNSUPPORTED ? t.app.mp4Unsupported : raw
-      if (raw === SPRITE_TOO_BIG) {
-        const s = sheetDims(state.imageFile, state.params)
-        message = t.output.spriteTooBig(s.width, s.height)
-      }
-      dispatch({ type: 'SET_ERROR', payload: message })
-    }
-  }, [state.imageFile, state.params, state.seed, t])
-
-  // 여러 장 한꺼번에 — 패널이 열려 있는 동안 메인 화면은 막는다
-  const [batchOpen, setBatchOpen] = useState(false)
-  const openBatch = useCallback(() => {
-    setBatchOpen(true)
-    track('batch-open')
-  }, [])
-  const batchSummary = useMemo(() => {
-    const p = state.params
-    const preset = state.activePreset
-      ? t.presets[state.activePreset].name + (state.activeLevel ? ` (${t.sidebar.level} ${t.sidebar.levels[state.activeLevel]})` : '')
-      : t.sidebar.custom
-    const scale =
-      p.outputScale === 1 ? t.output.sizeOriginal : p.outputScale === 'print300' ? t.output.sizePrint : `${p.outputScale * 100}%`
-    const size =
-      p.canvasRatio === 'original' ? scale : `${p.canvasRatio} ${p.canvasSize === 'sns' ? t.output.canvasSizeSns : scale}`
-    return t.batch.summary(preset, t.output.formatLabel(p.outputFormat), size)
-  }, [state.params, state.activePreset, state.activeLevel, t])
-
-  // ── 변형 보기 (V1–V8) ─────────────────────────────────────
-  const [vars, varDispatch] = useReducer(variationReducer, initialVariations)
-  const freshSeeds = () => Array.from({ length: 9 }, randomSeed)
-  const setVariationsOpen = useCallback(
-    (open: boolean) => {
-      if (!open) varDispatch({ type: 'CLOSE' })
-      else if (state.imageFile)
-        varDispatch({ type: 'OPEN', currentSeed: state.seed, seeds: freshSeeds(), custom: loadCustomPresets() })
-    },
-    [state.imageFile, state.seed],
-  )
-  // 이미지를 지우면 변형 보기도 닫는다
-  useEffect(() => {
-    if (!state.imageFile) varDispatch({ type: 'CLOSE' })
-  }, [state.imageFile])
-
-  const variationItems = useMemo(
-    () =>
-      vars.open
-        ? vars.cells.map((c) => ({ key: c.key, params: cellParams(c, state.params), seed: c.seed }))
-        : [],
-    [vars.open, vars.cells, state.params],
-  )
-  const variationFrames = useVariationFrames(state.imageFile, state.params, variationItems)
-
-  /** V4: 칸의 시드(또는 프리셋)를 현재 설정에 적용하고 단일 미리보기로 */
-  const applyVariation = useCallback(
-    (index: number) => {
-      const cell = vars.cells[index]
-      if (!cell) return
-      if (cell.preset?.kind === 'builtin') dispatch({ type: 'SET_PRESET', payload: cell.preset.id })
-      else if (cell.preset?.kind === 'custom') dispatch({ type: 'SET_PARAMS', payload: cell.preset.preset.params })
-      dispatch({ type: 'SET_SEED', payload: cell.seed })
-      varDispatch({ type: 'CLOSE' })
-      track(`variation-apply-${vars.mode}`)
-    },
-    [vars.cells, vars.mode],
-  )
-
-  /** V5: 고른 칸을 현재 출력 설정으로 생성해 받기 (하나면 파일, 여럿이면 ZIP) */
-  const downloadVariations = useCallback(async () => {
-    const img = state.imageFile
-    const chosen = vars.cells.filter((c) => c.selected)
-    if (!img || chosen.length === 0) return
-    abortRef.current?.abort()
-    const ctrl = new AbortController()
-    abortRef.current = ctrl
-    dispatch({ type: 'START' })
-    let lastPct = -1
-    try {
-      const { exportVariations } = await import('./engine/batch')
-      const res = await exportVariations(
-        img,
-        chosen.map((c) => ({ params: cellParams(c, state.params), seed: c.seed, tag: cellTag(c) })),
-        {
-          signal: ctrl.signal,
-          onProgress: (p) => {
-            const pct = Math.round(p * 100)
-            if (pct !== lastPct) {
-              lastPct = pct
-              dispatch({ type: 'PROGRESS', payload: p })
-            }
-          },
-        },
-      )
-      dispatch({ type: 'STOP' })
-      downloadBlob(res.blob, res.filename)
-      showToast(t.variations.saved(res.done, res.failed))
-      track('variation-download')
-    } catch (err) {
-      if (isAbortError(err)) return
-      dispatch({ type: 'STOP' })
-      const raw = err instanceof Error ? err.message : t.app.genericError
-      let message = raw === MP4_UNSUPPORTED ? t.app.mp4Unsupported : raw
-      if (raw === SPRITE_TOO_BIG) {
-        const s = sheetDims(img, state.params)
-        message = t.output.spriteTooBig(s.width, s.height)
-      }
-      dispatch({ type: 'SET_ERROR', payload: message })
-    }
-  }, [state.imageFile, state.params, vars.cells, showToast, t])
-
-  const handleCancel = useCallback(() => {
-    abortRef.current?.abort()
-    dispatch({ type: 'STOP' })
-  }, [])
-
-  // C4: 단축키 — Space 재생/정지, R 다시 섞기, Ctrl/⌘+Enter 생성, Esc 취소
-  const shortcuts = useRef({
-    togglePlay,
-    handleReroll,
-    handleGenerate,
-    handleCancel,
-    isProcessing: false,
-    varOpen: false,
-    varCells: 0,
-    setVariationsOpen,
-    applyVariation,
-    batchOpen: false,
-  })
-  shortcuts.current = {
-    togglePlay,
-    handleReroll,
-    handleGenerate,
-    handleCancel,
-    isProcessing: state.isProcessing,
-    varOpen: vars.open,
-    varCells: vars.cells.length,
-    setVariationsOpen,
-    applyVariation,
-    batchOpen,
   }
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null
-      const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
-      const k = shortcuts.current
-      // 일괄 처리 패널이 열려 있으면 메인 화면 단축키는 쓰지 않는다 (Esc는 패널이 처리)
-      if (k.batchOpen) return
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault()
-        if (!k.isProcessing) k.handleGenerate()
-        return
-      }
-      if (e.key === 'Escape' && k.isProcessing) {
-        k.handleCancel()
-        return
-      }
-      if (typing || e.ctrlKey || e.metaKey || e.altKey) return
-      // 슬라이더 썸(role=slider)·버튼에 포커스가 있으면 Space는 그 요소의 동작
-      if (e.key === ' ' && !(el && (el.getAttribute('role') === 'slider' || el.tagName === 'BUTTON'))) {
-        e.preventDefault()
-        k.togglePlay()
-      } else if (e.key === 'r' || e.key === 'R') {
-        k.handleReroll()
-      } else if (e.key === 'v' || e.key === 'V') {
-        // V: 변형 보기 켜고 끄기
-        k.setVariationsOpen(!k.varOpen)
-      } else if (k.varOpen && /^[1-9]$/.test(e.key) && Number(e.key) <= k.varCells) {
-        // 1~9: 해당 칸 적용
-        k.applyVariation(Number(e.key) - 1)
-      }
+
+  // ── 여러 장 한꺼번에 ──────────────────────────────────────────
+  // 창이 열려 있는 동안 뒤쪽 화면은 누를 수도, 포커스를 받을 수도, 스크롤할 수도 없다
+  useLayoutEffect(() => {
+    if (pageRef.current) pageRef.current.inert = batchOpen
+    if (!batchOpen) return
+    const { style, clientWidth } = document.documentElement
+    // 스크롤 막대가 사라진 만큼 채워 뒤쪽 화면이 옆으로 움직이지 않게 한다
+    style.paddingRight = `${Math.max(0, window.innerWidth - clientWidth)}px`
+    style.overflow = 'hidden'
+    return () => {
+      style.paddingRight = ''
+      style.overflow = ''
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [batchOpen])
 
-  // C3: 모바일 공유 시트로 바로 보내기 (파일 공유를 지원하는 브라우저에서만)
-  const shareFile = useMemo(() => {
-    const r = state.gifResult
-    if (!r || typeof File === 'undefined') return null
-    const file = new File([r.blob], r.filename, { type: r.blob.type })
-    return navigator.canShare?.({ files: [file] }) ? file : null
-  }, [state.gifResult])
+  /** 기본 떨림과 겹치지 않을 때만, 지금 설정과 같은 내 프리셋 */
+  const mine = state.activePreset ? null : (custom.presets.find((x) => matchesPreset(params, x.params)) ?? null)
 
-  const handleShare = useCallback(async () => {
-    if (!shareFile) return
-    try {
-      await navigator.share({ files: [shareFile], title: 'Line Boil Studio' })
-      track('share')
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') return // 사용자가 닫음
-      showToast(t.app.shareFailed)
-    }
-  }, [shareFile, showToast, t])
+  const batchSummary = () => {
+    const { activePreset, activeLevel } = state
+    const wobble = activePreset
+      ? t.presets[activePreset].name + (activeLevel ? ` (${t.wobbles.level} ${t.wobbles.levels[activeLevel]})` : '')
+      : (mine?.name ?? t.wobbles.customShort)
+    const scale =
+      params.outputScale === 1
+        ? t.output.sizeOriginal
+        : params.outputScale === 'print300'
+          ? t.output.sizePrint
+          : `${params.outputScale * 100}%`
+    const size =
+      params.canvasRatio === 'original'
+        ? scale
+        : `${params.canvasRatio} ${params.canvasSize === 'sns' ? t.output.sizeSns : scale}`
+    return t.batch.summary(wobble, t.output.formatLabel(params.outputFormat), size)
+  }
 
-  const handleDownload = useCallback(() => {
-    if (!state.gifResult) return
-    const a = document.createElement('a')
-    a.href = state.gifResult.objectUrl
-    a.download = state.gifResult.filename
-    a.click()
-  }, [state.gifResult])
+  const out = imageFile ? outputDims(imageFile, params) : null
 
   return (
-    <div className="min-h-screen bg-surface text-ink">
-      {/* Header */}
-      <header className="sticky top-0 z-20 h-14 bg-surface/95 backdrop-blur border-b border-line px-4 flex items-center">
-        <a
-          href="./"
-          onClick={(e) => {
-            e.preventDefault()
-            window.scrollTo({ top: 0, behavior: 'smooth' })
-          }}
-          className="flex items-center gap-2 sm:gap-3 shrink-0 hover:opacity-80 transition-opacity"
-        >
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center bg-brand"
-            aria-hidden="true"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="white"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M5 5 C 8 3, 16 9, 19 7" />
-              <path d="M5 10 C 8 8, 16 14, 19 12" />
-              <path d="M5 15 C 8 13, 16 19, 19 17" />
-              <path d="M5 20 C 8 18, 16 24, 19 22" />
-            </svg>
-          </div>
-          <h1 className="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap text-ink">
-            Line Boil Studio
-          </h1>
-        </a>
-
-        <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
+    <>
+      <div ref={pageRef}>
+        <header className="mx-auto flex min-h-[4.5rem] max-w-[75rem] flex-wrap items-center justify-between gap-x-4 px-8 narrow:px-5 low:min-h-14">
           <a
-            href="https://github.com/hanataba227/line-boil-studio"
-            target="_blank"
-            rel="noopener noreferrer"
-            title={t.header.githubTitle}
-            className="hidden sm:inline-block whitespace-nowrap text-sm font-medium px-3 py-1.5 rounded-md transition-colors hover:bg-surface-hover text-ink-muted hover:text-ink-secondary"
-          >
-            GitHub
-          </a>
-          <a
-            href="https://forms.gle/KSacKqNWgkF7i1RVA"
-            target="_blank"
-            rel="noopener noreferrer"
-            title={t.header.feedbackTitle}
-            className="whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-surface-hover text-ink-muted hover:text-ink-secondary"
-          >
-            {t.header.feedback}
-          </a>
-          <a
-            href="#guide"
+            href="./"
             onClick={(e) => {
               e.preventDefault()
-              scrollToGuide()
+              window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
             }}
-            title={t.header.guideTitle}
-            className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-surface-hover text-brand"
+            className={`${NAV_LINK} text-list font-semibold text-ink`}
           >
-            <span>{t.header.guide}</span>
+            {t.header.name}
           </a>
-          <a
-            href={t.lang === 'en' ? '../' : './en/'}
-            hrefLang={t.lang === 'en' ? 'ko' : 'en'}
-            title={t.header.otherLangTitle}
-            className="whitespace-nowrap text-sm font-medium px-2 sm:px-3 py-1.5 rounded-md transition-colors hover:bg-surface-hover text-ink-muted hover:text-ink-secondary"
-          >
-            {t.header.otherLang}
-          </a>
-        </div>
-      </header>
+          <nav aria-label={t.header.menu} className="flex flex-wrap gap-x-7 text-ui narrow:gap-x-4">
+            <a
+              href="#guide"
+              onClick={(e) => {
+                e.preventDefault()
+                openGuide()
+              }}
+              className={NAV_LINK}
+            >
+              {t.header.guide}
+            </a>
+            <a href={FEEDBACK} target="_blank" rel="noopener noreferrer" title={t.header.feedbackTitle} className={`${NAV_LINK} tiny:hidden`}>
+              {t.header.feedback}
+            </a>
+            <a
+              href={t.lang === 'en' ? '../' : './en/'}
+              hrefLang={t.lang === 'en' ? 'ko' : 'en'}
+              lang={t.lang === 'en' ? 'ko' : 'en'}
+              title={t.header.otherLangTitle}
+              className={NAV_LINK}
+            >
+              {t.header.otherLang}
+            </a>
+          </nav>
+        </header>
 
-      {/* Error Banner */}
-      {state.error && (
-        <div
-          role="alert"
-          aria-live="assertive"
-          className="bg-danger-subtle border-b border-danger-line px-4 py-2 text-sm text-danger-strong flex items-center gap-2"
-        >
-          <span className="flex-1">{state.error}</span>
-          <button
-            onClick={() => dispatch({ type: 'SET_ERROR', payload: null })}
-            aria-label={t.header.closeError}
-            className="px-2 text-danger hover:text-danger-strong cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+        {/* 좁은 화면은 한 줄로 늘어놓는다: 단어 → 그림 → 떨림 → 세기 → 세부 설정 → 받기 */}
+        <main className="mx-auto grid max-w-[75rem] items-start px-8 wide:min-h-[calc(100vh-4.5rem)] wide:grid-cols-[minmax(0,1fr)_min(23.75rem,50%)] wide:gap-[4.5rem] narrow:grid-cols-[minmax(0,1fr)] narrow:gap-4 narrow:px-5">
+          <div ref={stageRef} className="min-w-0 wide:h-full">
+            <Stage
+              image={shown}
+              sample={imageFile ? null : sample}
+              params={params}
+              seed={seed}
+              playing={playing}
+              dragging={input.dragging}
+              mini={settingsOpen && settingsSeen}
+              onTogglePlay={togglePlay}
+              onReroll={reroll}
+              onSample={(id) => {
+                clearError()
+                setSample(id)
+              }}
+              onError={setPreviewError}
+              compare={
+                vars.open && (
+                  <VariationGrid
+                    image={shown}
+                    params={params}
+                    seed={seed}
+                    state={vars}
+                    frames={frames}
+                    playing={playing}
+                    busy={state.isProcessing}
+                    selectable={!!imageFile}
+                    onApply={applyCell}
+                    onToggleSelect={(key) => varDispatch({ type: 'TOGGLE_SELECT', key })}
+                    onMode={(mode) =>
+                      varDispatch({ type: 'SET_MODE', mode, currentSeed: seed, seeds: freshSeeds(), custom: custom.presets })
+                    }
+                    onCount={(count) => varDispatch({ type: 'SET_COUNT', count, seeds: freshSeeds() })}
+                    onReshuffle={() => varDispatch({ type: 'RESHUFFLE', seeds: freshSeeds() })}
+                    onNewPattern={() => varDispatch({ type: 'NEW_PATTERN', seed: randomSeed() })}
+                    onTogglePlay={togglePlay}
+                    onClose={closeCompare}
+                  />
+                )
+              }
+            />
+          </div>
 
-      {/* Main Layout */}
-      {/* 모바일: 세로 스크롤 / md+: 본문 + 우측 사이드바 */}
-      <div className="flex flex-col md:flex-row">
-        {/* Main Content - 2x2 Grid */}
-        <main className="flex-1 min-w-0 p-4 md:p-6">
-          <div className="max-w-4xl mx-auto space-y-4">
-            {/* 상단행: A(ImageUploader) | B(GifPreview) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4" style={{ minHeight: '320px' }}>
-              {/* A: 원본 이미지 업로드 */}
-              <ImageUploader
-                onUpload={handleImageUpload}
-                imageFile={state.imageFile}
-                pasteDisabled={batchOpen}
-              />
+          <div className="wide:pt-[min(3vh,2.5rem)] narrow:contents">
+            <h1 className="mb-4 text-list text-ink narrow:-order-1 narrow:mb-0 narrow:text-base">
+              <span className="sr-only">{t.app.word}. </span>
+              <PointWord playing={playing} />
+              {t.app.tagline}
+            </h1>
 
-              {/* B: 실시간 미리보기 / 최종 결과 */}
-              <PreviewPane
-                imageFile={state.imageFile}
-                params={state.params}
-                seed={state.seed}
-                gifResult={state.gifResult}
-                isProcessing={state.isProcessing}
-                progress={state.progress}
-                playing={playing && !vars.open}
-                onTogglePlay={togglePlay}
-                variations={
-                  state.imageFile
-                    ? {
-                        open: vars.open,
-                        onToggle: setVariationsOpen,
-                        content: (
-                          <VariationGrid
-                            imageFile={state.imageFile}
-                            params={state.params}
-                            seed={state.seed}
-                            state={vars}
-                            frames={variationFrames.frames}
-                            playing={playing}
-                            busy={state.isProcessing}
-                            onApply={applyVariation}
-                            onToggleSelect={(key) => varDispatch({ type: 'TOGGLE_SELECT', key })}
-                            onMode={(mode: VariationMode) =>
-                              varDispatch({
-                                type: 'SET_MODE',
-                                mode,
-                                currentSeed: state.seed,
-                                seeds: freshSeeds(),
-                                custom: loadCustomPresets(),
-                              })
-                            }
-                            onCount={(count: VariationCount) => varDispatch({ type: 'SET_COUNT', count, seeds: freshSeeds() })}
-                            onReshuffle={() => varDispatch({ type: 'RESHUFFLE', seeds: freshSeeds() })}
-                            onNewPattern={() => varDispatch({ type: 'NEW_PATTERN', seed: randomSeed() })}
-                            onDownload={downloadVariations}
-                          />
-                        ),
-                      }
-                    : undefined
-                }
-              />
-            </div>
+            <PresetList
+              active={state.activePreset}
+              playing={playing}
+              onSelect={(id) => dispatch({ type: 'SET_PRESET', payload: id })}
+            />
+            <Strength
+              active={state.activePreset}
+              level={state.activeLevel}
+              mine={mine?.name ?? null}
+              old={params.calc === 1}
+              onLevel={(level) => state.activePreset && dispatch({ type: 'SET_PRESET', payload: state.activePreset, level })}
+              onModernize={() => dispatch({ type: 'MODERNIZE' })}
+            />
 
-            {/* 하단행: C(ParameterSliders) | D(OutputControls) */}
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_220px] gap-4">
-              {/* C: 파라미터 슬라이더 */}
-              <ParameterSliders
-                params={state.params}
-                onChange={handleParamsChange}
-                onReroll={handleReroll}
-                onCopyLink={handleCopyLink}
-                onModernize={handleModernize}
-              />
+            <details
+              ref={settingsRef}
+              open={settingsOpen}
+              onToggle={(e) => toggleSettings(e.currentTarget.open)}
+              className="narrow:order-1 narrow:-mt-2"
+            >
+              <Summary className="min-h-12 pl-3 narrow:pl-0">{t.settings.title}</Summary>
+              {settingsOpen && (
+                <Tabs<Tab>
+                  label={t.settings.title}
+                  value={tab}
+                  tabs={(['wobble', 'file', 'tools'] as const).map((value) => ({ value, label: t.settings.tabs[value] }))}
+                  onChange={setTab}
+                >
+                  {tab === 'wobble' && <WobbleTab params={params} onChange={change} />}
+                  {tab === 'file' && <FileTab params={params} image={imageFile} onChange={change} />}
+                  {tab === 'tools' && (
+                    <ToolsTab
+                      params={params}
+                      custom={custom}
+                      activeId={mine?.id ?? null}
+                      busy={state.isProcessing}
+                      onCompare={openCompare}
+                      onBatch={() => {
+                        batchOpener.current = document.activeElement as HTMLElement | null
+                        setBatchOpen(true)
+                        track('batch-open')
+                      }}
+                      onCopyLink={copyLink}
+                      onReset={() => {
+                        dispatch({ type: 'RESET' })
+                        notify(t.app.resetDone)
+                      }}
+                      onApply={(preset) => change(preset.params)}
+                      notify={notify}
+                      onError={fail}
+                    />
+                  )}
+                </Tabs>
+              )}
+            </details>
 
-              {/* D: 출력 설정 */}
-              <OutputControls
-                params={state.params}
-                imageFile={state.imageFile}
-                gifResult={state.gifResult}
-                isProcessing={state.isProcessing}
-                progress={state.progress}
-                onGenerate={handleGenerate}
-                onCancel={handleCancel}
-                onParamsChange={handleParamsChange}
-                onDownload={handleDownload}
-                onShare={shareFile ? handleShare : undefined}
-                onOpenBatch={openBatch}
-              />
-            </div>
+            <GetBar
+              buttonRef={getRef}
+              hasImage={!!imageFile}
+              opening={input.opening}
+              progress={state.isProcessing ? (state.progress ?? 0) : null}
+              format={t.output.formatLabel(params.outputFormat)}
+              picked={output.picked}
+              ready={output.ready}
+              size={out ? t.common.size(out.fullW, out.fullH) : ''}
+              blocked={output.blocked}
+              error={state.error ?? (previewError && t.stage.error(previewError))}
+              notice={notice?.text ?? null}
+              onChoose={chooseFile}
+              onGet={get}
+              onCancel={() => {
+                output.cancel()
+                getRef.current?.focus({ preventScroll: true })
+              }}
+              onShare={output.share}
+              onFormat={openFormat}
+            />
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              tabIndex={-1}
+              aria-label={t.get.fileInput}
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                void input.take(file)
+              }}
+            />
           </div>
         </main>
 
-        {/* Sidebar: 모바일은 본문 아래, md+는 우측 */}
-        <aside className="w-full md:w-72 border-t md:border-t-0 md:border-l border-line shrink-0 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] md:overflow-y-auto">
-          <Sidebar
-            params={state.params}
-            activePreset={state.activePreset}
-            activeLevel={state.activeLevel}
-            onPresetSelect={handlePresetSelect}
-            onParamsChange={handleParamsChange}
-            onReset={handleReset}
-            imageFile={state.imageFile}
-            seed={state.seed}
-          />
-        </aside>
-      </div>
+        <GuideSection open={guideOpen} onOpen={setGuideOpen} />
 
-      <GuideSection />
+        <footer className="mx-auto flex max-w-[75rem] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-8 pb-10 text-sm narrow:px-5">
+          <p>{t.footer.notice}</p>
+          <a
+            href={GITHUB}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${NAV_LINK} underline decoration-line-strong underline-offset-4`}
+          >
+            {t.footer.source}
+          </a>
+        </footer>
+      </div>
 
       {batchOpen && (
         <Suspense fallback={null}>
-          <BatchPanel
-            params={state.params}
-            seed={state.seed}
-            summary={batchSummary}
-            onClose={() => setBatchOpen(false)}
-          />
+          <BatchPanel params={params} seed={seed} summary={batchSummary()} returnTo={batchOpener} onClose={() => setBatchOpen(false)} />
         </Suspense>
       )}
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-surface-inverse text-white text-sm px-4 py-2 rounded-lg shadow-lg max-w-[90vw]"
-        >
-          {toast}
-        </div>
-      )}
-    </div>
+    </>
   )
 }

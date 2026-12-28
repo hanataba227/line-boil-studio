@@ -1,0 +1,172 @@
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import FileTab from '../settings/FileTab'
+import WobbleTab from '../settings/WobbleTab'
+import { DEFAULT_PARAMS } from '../../constants/presets'
+import type { ImageFile, ProcessingParams } from '../../types'
+
+const img: ImageFile = { name: 'cat', width: 800, height: 600, dpi: null, dataUrl: 'data:x', format: 'PNG' }
+
+function file(params: Partial<ProcessingParams> = {}, image: ImageFile | null = img) {
+  const onChange = vi.fn()
+  render(<FileTab params={{ ...DEFAULT_PARAMS, ...params }} image={image} onChange={onChange} />)
+  return onChange
+}
+function wobble(params: Partial<ProcessingParams> = {}) {
+  const onChange = vi.fn()
+  render(<WobbleTab params={{ ...DEFAULT_PARAMS, ...params }} onChange={onChange} />)
+  return onChange
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('파일 묶음: 형식', () => {
+  it('MP4를 지원하지 않으면 보여 주지 않고, 고르면 알린다', () => {
+    const onChange = file()
+    expect(screen.queryByRole('radio', { name: 'MP4' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'PNG 프레임' }))
+    expect(onChange).toHaveBeenCalledWith({ outputFormat: 'PNG_SEQ' })
+  })
+
+  it('WebCodecs가 있으면 MP4도 나오고, 투명 배경이면 흰 배경이 된다고 알린다', () => {
+    vi.stubGlobal('VideoEncoder', class {})
+    vi.stubGlobal('VideoFrame', class {})
+    file({ outputFormat: 'MP4', background: 'transparent' })
+    expect(screen.getByRole('radio', { name: 'MP4' })).toBeChecked()
+    expect(screen.getByText(/흰 배경으로 저장돼요/)).toBeInTheDocument()
+  })
+
+  it('용량 줄이기는 APNG에서만', () => {
+    const onChange = file({ outputFormat: 'APNG', apngCompact: false })
+    fireEvent.click(screen.getByRole('checkbox', { name: '용량 줄이기 (256색)' }))
+    expect(onChange).toHaveBeenCalledWith({ apngCompact: true })
+  })
+
+  it('PNG 프레임에는 용량 줄이기와 시트 배치가 없다', () => {
+    file({ outputFormat: 'PNG_SEQ' })
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: '시트 배치' })).not.toBeInTheDocument()
+  })
+
+  it('스프라이트: 배치를 고르고 시트 크기를 본다', () => {
+    const onChange = file({ outputFormat: 'SPRITE', frameCount: 4, spriteLayout: 'grid' })
+    expect(screen.getByText('시트 2열 × 2행 · 1600 × 1200')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: '가로 한 줄' }))
+    expect(onChange).toHaveBeenCalledWith({ spriteLayout: 'row' })
+  })
+
+  it('시트가 너무 크면 그 자리에서 알린다', () => {
+    file({ outputFormat: 'SPRITE', frameCount: 12, spriteLayout: 'row' }, { ...img, width: 4000, height: 4000 })
+    expect(screen.getByText(/스프라이트 시트가 너무 커요/)).toBeInTheDocument()
+  })
+})
+
+describe('파일 묶음: 비율과 크기', () => {
+  it('원본 비율이면 맞추는 방법과 크기 기준이 없고, 비율을 고르면 알린다', () => {
+    const onChange = file()
+    expect(screen.queryByRole('radiogroup', { name: '맞추는 방법' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: '크기 기준' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: '4:5' }))
+    expect(onChange).toHaveBeenCalledWith({ canvasRatio: '4:5' })
+  })
+
+  it('이름, 원본 크기, DPI와 결과 크기를 보여 준다', () => {
+    file({ outputScale: 0.5 }, { ...img, dpi: 144 })
+    expect(screen.getByText('cat · 800 × 600 · 144 DPI')).toBeInTheDocument()
+    expect(screen.getByText('받는 크기 400 × 300')).toBeInTheDocument()
+  })
+
+  it('배율을 바꾸면 숫자로 알린다', () => {
+    const onChange = file()
+    fireEvent.change(screen.getByRole('combobox', { name: '크기' }), { target: { value: '0.5' } })
+    expect(onChange).toHaveBeenCalledWith({ outputScale: 0.5 })
+  })
+
+  it('300 DPI 환산은 DPI 정보가 있을 때만 고를 수 있다', () => {
+    file()
+    expect(screen.getByRole('option', { name: '300 DPI 환산 (DPI 정보 없음)' })).toBeDisabled()
+  })
+
+  it('DPI 정보가 있으면 300 DPI 환산을 고를 수 있다', () => {
+    const onChange = file({}, { ...img, dpi: 72 })
+    fireEvent.change(screen.getByRole('combobox', { name: '크기' }), { target: { value: 'print300' } })
+    expect(onChange).toHaveBeenCalledWith({ outputScale: 'print300' })
+  })
+
+  it('SNS 크기: 배율 선택을 숨기고, 작은 그림을 키우면 알린다', () => {
+    file({ canvasRatio: '1:1', canvasSize: 'sns' }, { ...img, width: 300, height: 300 })
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByText('받는 크기 1080 × 1080')).toBeInTheDocument()
+    expect(screen.getByText(/3\.6배로 키워서/)).toBeInTheDocument()
+  })
+
+  it('그림 해상도 기준이면 배율 선택이 있고 확대 안내가 없다', () => {
+    file({ canvasRatio: '1:1', canvasSize: 'image' }, { ...img, width: 300, height: 300 })
+    expect(screen.getByRole('combobox', { name: '크기' })).toBeInTheDocument()
+    expect(screen.queryByText(/배로 키워서/)).not.toBeInTheDocument()
+  })
+
+  it('메모리 안내는 큰 그림에서만', () => {
+    file({ frameCount: 12 }, { ...img, width: 6000, height: 6000 })
+    expect(screen.getByText(/메모리를 약 \d+MB/)).toBeInTheDocument()
+  })
+
+  it('작은 그림이거나 샘플을 보는 중이면 메모리 안내가 없다', () => {
+    file({}, null)
+    expect(screen.queryByText(/메모리를 약/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^받는 크기/)).not.toBeInTheDocument()
+  })
+})
+
+describe('파일 묶음: 배경과 여백', () => {
+  it('배경을 고르고, GIF에 투명이면 APNG를 권한다', () => {
+    const onChange = file({ background: 'transparent' })
+    expect(screen.getByText(/APNG가 더 깔끔해요/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: '흰색' }))
+    expect(onChange).toHaveBeenCalledWith({ background: 'white' })
+  })
+
+  it('직접 고르기면 색 선택이 나온다', () => {
+    const onChange = file({ background: 'color', backgroundColor: '#112233' })
+    fireEvent.change(screen.getByLabelText('배경색'), { target: { value: '#445566' } })
+    expect(onChange).toHaveBeenCalledWith({ backgroundColor: '#445566' })
+  })
+
+  it('여백을 주면 결과 크기가 커진다', () => {
+    file({ padding: 20 })
+    expect(screen.getByText('받는 크기 840 × 640')).toBeInTheDocument()
+  })
+
+  it('꽉 채워 자르기에서는 여백을 쓸 수 없다', () => {
+    file({ canvasRatio: '1:1', canvasFit: 'crop' })
+    expect(screen.getByRole('slider', { name: '가장자리 여백' })).toBeDisabled()
+  })
+})
+
+describe('떨림 묶음', () => {
+  it('값을 쉬운 말로 읽어 주고 바꾸면 알린다', () => {
+    const onChange = wobble({ fps: 8 })
+    const speed = screen.getByRole('slider', { name: '속도' })
+    expect(speed).toHaveAttribute('aria-valuetext', '1초에 8장')
+    fireEvent.change(speed, { target: { value: '10' } })
+    expect(onChange).toHaveBeenCalledWith({ fps: 10 })
+    expect(screen.getAllByRole('slider')).toHaveLength(5)
+  })
+
+  it('움직이는 방식을 바꾸고, 부드럽게인데 장수가 적으면 안내한다', () => {
+    const onChange = wobble({ style: 'smooth', frameCount: 3 })
+    expect(screen.getByText(/6장 이상일 때/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: '끊어지게' }))
+    expect(onChange).toHaveBeenCalledWith({ style: 'jitter' })
+  })
+
+  it('선만 떨기를 켰을 때만 민감도가 나온다', () => {
+    const onChange = wobble({ lineOnly: true, lineSensitivity: 0.6 })
+    const s = screen.getByRole('slider', { name: '연한 선까지' })
+    expect(s).toHaveAttribute('aria-valuetext', '60%')
+    fireEvent.change(s, { target: { value: '0.8' } })
+    expect(onChange).toHaveBeenCalledWith({ lineSensitivity: 0.8 })
+    fireEvent.click(screen.getByRole('checkbox', { name: '선만 떨기' }))
+    expect(onChange).toHaveBeenCalledWith({ lineOnly: false })
+  })
+})

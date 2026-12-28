@@ -21,7 +21,7 @@ if (typeof ImageData === 'undefined') {
   } as unknown as typeof ImageData
 }
 
-// jsdom에는 ResizeObserver가 없다 (Radix Slider가 사용)
+// jsdom에는 ResizeObserver가 없다 (GetBar, Stage가 사용)
 if (typeof ResizeObserver === 'undefined') {
   ;(globalThis as any).ResizeObserver = class ResizeObserver {
     observe() {}

@@ -74,16 +74,26 @@ export interface OutputParams {
 
 export type ProcessingParams = EffectParams & ModeParams & OutputParams
 
-export interface GIFResult {
+/** 만들어 낸 파일 하나 */
+export interface ExportResult {
   blob: Blob
-  objectUrl: string
   filename: string
   format: OutputFormat
   /** 결과 파일 크기(스프라이트는 시트 전체, PNG 프레임은 한 장) */
   width: number
   height: number
-  /** 결과 자체를 화면에 못 보여 줄 때(ZIP) 대신 보여 줄 첫 프레임 */
-  previewUrl?: string
+}
+
+/** "다시 받기"로 다시 저장할 수 있게 남겨 둔 파일 */
+export interface SavedFile {
+  blob: Blob
+  objectUrl: string
+  filename: string
+  /** 비교 화면에서 골라 받은 칸들. 한 장 화면에서 받았으면 빈 문자열 */
+  picked: string
+  /** 골라 받았을 때 만든 개수와 실패한 개수 */
+  done?: number
+  failed?: number
 }
 
 /** 프리셋에 담기는 값: 효과 + 떨림 방식. 출력 설정은 담지 않는다 */
@@ -111,6 +121,7 @@ export interface SavedPreset {
 }
 
 export interface AppState {
+  /** 사용자가 넣은 그림. 샘플은 넣지 않는다 */
   imageFile: ImageFile | null
   params: ProcessingParams
   seed: number
@@ -118,7 +129,8 @@ export interface AppState {
   activePreset: PresetId | null
   /** activePreset의 세기 단계 */
   activeLevel: StrengthLevel | null
-  gifResult: GIFResult | null
+  /** 지금 그림·설정·무늬로 만든 파일. 하나라도 바뀌면 비운다 */
+  file: SavedFile | null
   isProcessing: boolean
   /** 0–1, 생성 중이 아닐 때는 null */
   progress: number | null

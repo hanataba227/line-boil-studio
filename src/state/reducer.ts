@@ -1,5 +1,5 @@
-import type { AppState, ImageFile, ProcessingParams, GIFResult, PresetId, StrengthLevel } from '../types'
-import { DEFAULT_PARAMS, PRESETS, findPreset, modernize, pickPresetParams } from '../constants/presets'
+import type { AppState, ImageFile, ProcessingParams, SavedFile, PresetId, StrengthLevel } from '../types'
+import { PRESETS, START_PARAMS, findPreset, modernize, pickPresetParams } from '../constants/presets'
 import { randomSeed } from '../engine/rng'
 
 // ─── State & Reducer ──────────────────────────────────────────────────────────
@@ -16,7 +16,7 @@ export type Action =
   | { type: 'RESET' }
   | { type: 'START' }
   | { type: 'PROGRESS'; payload: number }
-  | { type: 'DONE'; payload: GIFResult }
+  | { type: 'DONE'; payload: SavedFile }
   | { type: 'STOP' }
   | { type: 'SET_ERROR'; payload: string | null }
 
@@ -32,27 +32,27 @@ function active(params: ProcessingParams): Pick<AppState, 'activePreset' | 'acti
 
 export const initialState: ExtendedAppState = {
   imageFile: null,
-  params: DEFAULT_PARAMS,
+  params: START_PARAMS,
   seed: randomSeed(),
-  ...active(DEFAULT_PARAMS),
-  gifResult: null,
+  ...active(START_PARAMS),
+  file: null,
   isProcessing: false,
   progress: null,
   error: null,
 }
 
-/** 설정이 바뀌면 이전 결과는 현재 설정과 다르므로 비운다 (다운로드 = 항상 현재 설정) */
+/** 그림·설정·무늬가 바뀌면 만들어 둔 파일은 화면과 다르므로 비운다. 지난 오류도 함께 지운다 */
 export function reducer(state: ExtendedAppState, action: Action): ExtendedAppState {
   switch (action.type) {
     case 'SET_IMAGE':
-      return { ...state, imageFile: action.payload, gifResult: null, error: null }
+      return { ...state, imageFile: action.payload, file: null, error: null, isProcessing: false, progress: null }
     case 'SET_PARAMS': {
       const params = { ...state.params, ...action.payload }
-      return { ...state, params, ...active(params), gifResult: null }
+      return { ...state, params, ...active(params), file: null, error: null }
     }
     case 'MODERNIZE': {
       const params = modernize(state.params)
-      return { ...state, params, ...active(params), gifResult: null }
+      return { ...state, params, ...active(params), file: null, error: null }
     }
     case 'SET_PRESET': {
       const preset = PRESETS.find((p) => p.id === action.payload)
@@ -62,31 +62,34 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
         activePreset: preset.id,
         activeLevel: action.level ?? preset.recommended,
         params: { ...state.params, ...pickPresetParams(preset.levels[action.level ?? preset.recommended]) },
-        gifResult: null,
+        file: null,
+        error: null,
       }
     }
     case 'RESET':
       return {
         ...state,
-        params: DEFAULT_PARAMS,
-        ...active(DEFAULT_PARAMS),
+        params: START_PARAMS,
+        ...active(START_PARAMS),
         seed: randomSeed(),
-        gifResult: null,
+        file: null,
+        error: null,
       }
     case 'REROLL':
-      return { ...state, seed: randomSeed(), gifResult: null }
+      return { ...state, seed: randomSeed(), file: null, error: null }
     case 'SET_SEED':
       if (action.payload === state.seed) return state
-      return { ...state, seed: action.payload >>> 0, gifResult: null }
+      return { ...state, seed: action.payload >>> 0, file: null, error: null }
     case 'START':
       return { ...state, isProcessing: true, progress: 0, error: null }
     case 'PROGRESS':
       return { ...state, progress: action.payload }
     case 'DONE':
-      return { ...state, isProcessing: false, progress: null, gifResult: action.payload }
+      return { ...state, isProcessing: false, progress: null, file: action.payload, error: null }
     case 'STOP':
-      return { ...state, isProcessing: false, progress: null }
+      return { ...state, isProcessing: false, progress: null, error: null }
     case 'SET_ERROR':
+      if (action.payload === state.error) return state
       return { ...state, error: action.payload }
     default:
       return state

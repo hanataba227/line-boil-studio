@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { buildCropSpec, buildSpec, sizeRatio } from '../spec'
+import { buildSpec, sizeRatio } from '../spec'
 import { generateFrames, noiseFrames, type RenderSpec } from '../render'
-import { THUMB_PX, thumbSide } from '../thumb'
 import { DEFAULT_PARAMS, PRESETS } from '../../constants/presets'
 import type { ProcessingParams } from '../../types'
 import calc1Frames from './fixtures/calc1-frames.json'
@@ -94,6 +93,7 @@ describe('calc 2: 그림 크기와 상관없이 같은 세기', () => {
   })
 
   it('아주 작은 그림은 짧은 변 360px로 보고 계산한다 (블러를 건너뛰지 않는다)', () => {
+    expect(sizeRatio(100, 100)).toBeCloseTo(360 / 540)
     for (const side of [32, 64, 100]) {
       const px = movement(buildSpec({ ...DEFAULT_PARAMS, strength: 1, scale: 64, blurRatio: 0.2 }, side, side, 1), Array.from({ length: 300 }, (_, i) => i))
       expect(px / (360 / 1080)).toBeGreaterThan(0.9)
@@ -112,29 +112,5 @@ describe('calc 2: 그림 크기와 상관없이 같은 세기', () => {
   it('아주 긴 그림도 노이즈 격자는 2048칸을 넘지 않는다', () => {
     const { noiseW, noiseH } = buildSpec({ ...DEFAULT_PARAMS, scale: 4 }, 300, 20000, 1)
     expect(Math.max(noiseW, noiseH)).toBeLessThanOrEqual(2048)
-  })
-})
-
-describe('buildCropSpec: 썸네일 세기 = 큰 미리보기 세기', () => {
-  it('두 계산 방식 모두 화면 기준 이동량이 10% 이내로 맞는다', () => {
-    const seeds = Array.from({ length: 120 }, (_, i) => i)
-    for (const calc of [1, 2] as const)
-      for (const { id, params } of PRESETS)
-        for (const [w, h] of [[800, 1000], [2480, 3508]]) {
-          const p = { ...DEFAULT_PARAMS, ...params, calc }
-          const side = thumbSide(w, h)
-          // 조각의 한 변은 원본에서 side px → 썸네일 px를 원본 px로 되돌려 비교
-          const thumb = (movement(buildCropSpec(p, w, h, side, THUMB_PX), seeds) * side) / THUMB_PX
-          const big = movement(buildSpec(p, w, h, 1), seeds.slice(0, 6))
-          expect(thumb / big, `calc${calc} ${id} ${w}`).toBeGreaterThan(0.9)
-          expect(thumb / big, `calc${calc} ${id} ${w}`).toBeLessThan(1.1)
-        }
-  })
-
-  it('조각 크기는 그림 크기에 비례하고 그림보다 크지 않다', () => {
-    expect(thumbSide(540, 900)).toBe(112)
-    expect(thumbSide(2700, 5000)).toBe(560)
-    expect(thumbSide(40, 60)).toBe(40)
-    expect(sizeRatio(100, 100)).toBeCloseTo(360 / 540)
   })
 })

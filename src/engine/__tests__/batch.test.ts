@@ -13,7 +13,6 @@ vi.mock('../encoder', () => ({
   SPRITE_TOO_BIG: 'SPRITE_TOO_BIG',
   sheetDims: () => ({ width: 9000, height: 10 }),
   timestamp: () => 'T',
-  revokeResult: () => {},
   exportAnimation: async (
     img: { name: string },
     p: { outputFormat: string },

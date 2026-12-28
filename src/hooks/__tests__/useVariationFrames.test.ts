@@ -83,4 +83,26 @@ describe('useVariationFrames', () => {
     expect(calls.slice(-2).map((c) => c.w)).toEqual([120, 120])
     expect(result.current.frames.k0[0].width).toBe(120)
   })
+
+  it('닫은 사이에 그림을 바꾸고 다시 열면 이전 그림의 프레임이 나오지 않는다', async () => {
+    const list = items([1, 2])
+    const a = image('a')
+    const seen: number[] = []
+    const { result, rerender } = renderHook(
+      ({ img, l }) => {
+        const r = useVariationFrames(img, DEFAULT_PARAMS, l)
+        for (const f of Object.values(r.frames)) seen.push(f[0].width)
+        return r
+      },
+      { initialProps: { img: a, l: list } },
+    )
+    await waitFor(() => expect(Object.keys(result.current.frames)).toHaveLength(2))
+    const b = image('b', 480, 960)
+    rerender({ img: a, l: [] })
+    rerender({ img: b, l: [] })
+    seen.length = 0
+    rerender({ img: b, l: list })
+    await waitFor(() => expect(Object.keys(result.current.frames)).toHaveLength(2))
+    expect(new Set(seen)).toEqual(new Set([120]))
+  })
 })

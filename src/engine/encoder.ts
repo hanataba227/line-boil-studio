@@ -5,7 +5,7 @@
  * 2. Worker에서 프레임을 하나씩 렌더 → 즉시 인코딩 (GIF / APNG / MP4)
  */
 
-import type { GIFResult, ImageFile, ProcessingParams } from '../types'
+import type { ExportResult, ImageFile, ProcessingParams } from '../types'
 import { PARAM_LIMITS } from '../constants/presets'
 import { loadImage, rasterize } from './image'
 import { AbortError, encodeAnimation, type JobOptions } from './frame-client'
@@ -68,18 +68,12 @@ export function estimateMemory(img: ImageFile, params: ProcessingParams): number
 
 const EXT = { GIF: 'gif', APNG: 'png', MP4: 'mp4', PNG_SEQ: 'zip', SPRITE: 'png' } as const
 
-/** 결과의 objectURL을 모두 해제 */
-export function revokeResult(r: GIFResult): void {
-  URL.revokeObjectURL(r.objectUrl)
-  if (r.previewUrl) URL.revokeObjectURL(r.previewUrl)
-}
-
 export async function exportAnimation(
   img: ImageFile,
   params: ProcessingParams,
   seed: number,
   opts: JobOptions = {},
-): Promise<GIFResult> {
+): Promise<ExportResult> {
   validateParams(params)
   const { placement, factor, fullW, fullH } = outputDims(img, params)
   const sheet = sheetDims(img, params)
@@ -92,7 +86,7 @@ export async function exportAnimation(
   const src = rasterize(image, placement, fill)
   const spec = buildSpec(params, img.width, img.height, factor)
 
-  const { blob, preview } = await encodeAnimation(
+  const blob = await encodeAnimation(
     src,
     spec,
     seed,
@@ -111,8 +105,6 @@ export async function exportAnimation(
   const sprite = params.outputFormat === 'SPRITE'
   return {
     blob,
-    objectUrl: URL.createObjectURL(blob),
-    previewUrl: preview ? URL.createObjectURL(preview) : undefined,
     filename: resultFilename(img.name, params, timestamp()),
     format: params.outputFormat,
     width: sprite ? sheet.width : fullW,

@@ -44,7 +44,7 @@ export type JobMessage =
   | { type: 'progress'; done: number; total: number }
   | { type: 'frames'; buffers: ArrayBuffer[] }
   | { type: 'noise'; buffers: ArrayBuffer[]; w: number; h: number }
-  | { type: 'encoded'; buffer: ArrayBuffer; mime: string; preview?: ArrayBuffer }
+  | { type: 'encoded'; buffer: ArrayBuffer; mime: string }
   | { type: 'error'; message: string }
 
 const MIME = { GIF: 'image/gif', APNG: 'image/png', MP4: 'video/mp4', PNG_SEQ: 'application/zip', SPRITE: 'image/png' } as const
@@ -119,20 +119,17 @@ function encodeApng(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData
 /** 프레임 번호 → 001, 002 … */
 export const frameFileName = (name: string, i: number) => `${name}_${String(i + 1).padStart(3, '0')}.png`
 
-function encodePngSequence(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): { zip: Uint8Array; first: Uint8Array } {
+function encodePngSequence(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): Uint8Array {
   const { width, height, spec, seed, fps, name } = req
   const files: Record<string, Uint8Array> = {}
-  let first: Uint8Array | null = null
   forEachFrame(src, spec, seed, (frame, i) => {
-    const png = encodePng(frame.data, width, height)
-    first ??= png
-    files[frameFileName(name, i)] = png
+    files[frameFileName(name, i)] = encodePng(frame.data, width, height)
     post({ type: 'progress', done: i + 1, total: spec.frameCount })
   })
   const info = { fps, frameCount: spec.frameCount, width, height, loop: true }
   files['frames.json'] = new TextEncoder().encode(JSON.stringify(info, null, 2) + '\n')
   // PNG는 이미 압축돼 있으므로 ZIP은 무압축
-  return { zip: zipSync(files, { level: 0 }), first: first! }
+  return zipSync(files, { level: 0 })
 }
 
 function encodeSprite(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): Uint8Array {
@@ -175,22 +172,19 @@ export async function executeJob(req: JobRequest, post: Post): Promise<void> {
       return
     }
     let bytes: Uint8Array
-    let preview: ArrayBuffer | undefined
     if (req.format === 'MP4') {
       // mediabunny는 MP4를 고를 때만 불러온다
       const { encodeMp4 } = await import('./mp4')
       bytes = await encodeMp4(src, req.spec, req.seed, req.fps, (done, total) => post({ type: 'progress', done, total }))
     } else if (req.format === 'PNG_SEQ') {
-      const { zip, first } = encodePngSequence(req, src, post)
-      bytes = zip
-      preview = first.slice().buffer as ArrayBuffer
+      bytes = encodePngSequence(req, src, post)
     } else if (req.format === 'SPRITE') {
       bytes = encodeSprite(req, src, post)
     } else {
       bytes = req.format === 'APNG' ? encodeApng(req, src, post) : encodeGif(req, src, post)
     }
     const buffer = bytes.slice().buffer as ArrayBuffer
-    post({ type: 'encoded', buffer, mime: MIME[req.format], preview }, preview ? [buffer, preview] : [buffer])
+    post({ type: 'encoded', buffer, mime: MIME[req.format] }, [buffer])
   } catch (err) {
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) })
   }

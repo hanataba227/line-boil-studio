@@ -1,186 +1,153 @@
-import { BookOpen, SlidersHorizontal, Palette, Code2, MessageSquarePlus, HelpCircle } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { PRESETS } from '../constants/presets'
 import { useT } from '../i18n'
 import { guideEn, guideKo } from '../i18n/guide'
 
-const TH = 'px-3 py-2 font-semibold border-b border-line'
-const TD = 'px-3 py-2'
+const CELL = 'px-3 py-2 text-left align-top'
 
-/** 메인 페이지 하단 사용법·FAQ 섹션 */
-export default function GuideSection() {
-  const basePath = import.meta.env.BASE_URL
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group/fold border-b border-line">
+      <Summary>{title}</Summary>
+      <p className="mb-5 max-w-[60ch]">{children}</p>
+    </details>
+  )
+}
+
+/** 접는 줄. 오른쪽 화살표가 열림을 알려 준다 */
+export function Summary({ children, className = 'min-h-14 text-list' }: { children: ReactNode; className?: string }) {
+  return (
+    <summary className={`flex cursor-pointer items-center justify-between gap-4 text-ink ${className}`}>
+      {children}
+      <span
+        aria-hidden="true"
+        className="chevron mr-3.5 h-2 w-2 shrink-0 -translate-y-0.5 rotate-45 border-b-2 border-r-2 border-line-strong"
+      />
+    </summary>
+  )
+}
+
+function Table({ label, head, rows }: { label: string; head: string[]; rows: string[][] }) {
+  return (
+    // 좁은 화면에서는 표만 옆으로 민다 (키보드로도 밀 수 있게 포커스를 받는다)
+    <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto rounded border border-line">
+      <table className="w-full min-w-[40rem] text-sm [overflow-wrap:break-word]">
+        <thead>
+          <tr className="bg-surface text-ink">
+            {head.map((h) => (
+              <th key={h} scope="col" className={`${CELL} font-semibold`}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([first, ...rest]) => (
+            <tr key={first} className="border-t border-line">
+              <th scope="row" className={`${CELL} font-normal text-ink`}>
+                {first}
+              </th>
+              {rest.map((v, i) => (
+                <td key={i} className={CELL}>
+                  {v}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+interface Props {
+  /** "자세한 사용법과 단축키"를 펼쳤는가 */
+  open: boolean
+  onOpen: (open: boolean) => void
+}
+
+/** 화면 아래의 질문 3개와 접어 둔 자세한 사용법 */
+export default function GuideSection({ open, onOpen }: Props) {
   const t = useT()
   const g = t.lang === 'en' ? guideEn : guideKo
+  const heading = 'mb-3 mt-8 text-list font-semibold text-ink'
 
   return (
-    <section id="guide" aria-label={g.region} className="scroll-mt-14 border-t border-line bg-surface">
-      <div className="max-w-3xl mx-auto px-4 py-12 space-y-12">
+    <section
+      id="guide"
+      aria-labelledby="guide-title"
+      className="mx-auto grid w-[calc(100%-4rem)] max-w-[71rem] grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-10 border-t border-line py-14 narrow:w-[calc(100%-2.5rem)] narrow:grid-cols-[minmax(0,1fr)] narrow:gap-4 narrow:py-10"
+    >
+      <h2 id="guide-title" className="text-title font-semibold text-ink">
+        {g.title}
+      </h2>
+      <div>
+        {g.quick.map(([q, a]) => (
+          <Fold key={q} title={q}>
+            {a}
+          </Fold>
+        ))}
+        <details
+          open={open}
+          onToggle={(e) => {
+            // 안쪽 질문의 toggle은 올라오지 않지만, 구조가 바뀌어도 안전하게
+            if (e.target === e.currentTarget) onOpen(e.currentTarget.open)
+          }}
+          className="border-b border-line"
+        >
+          <Summary>{g.more}</Summary>
+          <div className="pb-8">
+            <h3 className={heading.replace('mt-8', 'mt-2')}>{g.paramsTitle}</h3>
+            <Table label={g.paramsTitle} head={g.paramsHead} rows={g.paramsRows} />
 
-        {/* 섹션 1: 앱 소개 */}
-        <section>
-          <div className="flex items-center gap-2 mb-4">
-            <BookOpen className="w-5 h-5 text-brand" />
-            <h2 className="text-xl font-bold">{g.intro}</h2>
-          </div>
-          <div className="space-y-3 text-sm leading-relaxed text-ink-secondary">
-            <p>{g.introText}</p>
-          </div>
+            <h3 className={heading}>{g.presetsTitle}</h3>
+            <Table
+              label={g.presetsTitle}
+              head={g.presetsHead}
+              rows={PRESETS.map(({ id, params: p }) => [
+                t.presets[id].name,
+                t.presets[id].desc,
+                p.strength.toFixed(1),
+                String(p.scale),
+                p.blurRatio.toFixed(2),
+                String(p.fps),
+                String(p.frameCount),
+                (p.style === 'smooth' ? t.params.smooth : t.params.jitter) +
+                  (p.lineOnly ? t.common.dot + t.params.lineOnlyShort : ''),
+              ])}
+            />
+            <p className="mt-3 text-sm">{g.presetTip}</p>
 
-          {/* 예시 이미지 */}
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="border border-line rounded-lg overflow-hidden">
-              <div className="bg-surface-sunken px-3 py-1.5 text-xs font-medium text-ink-muted border-b border-line">
-                {g.inputLabel}
-              </div>
-              <img
-                src={`${basePath}example_input.jpg`}
-                alt={g.inputAlt}
-                className="w-full h-auto"
-              />
+            <h3 className={heading}>{g.tipsTitle}</h3>
+            <dl className="grid gap-4">
+              {g.tips.map(([title, desc]) => (
+                <div key={title}>
+                  <dt className="text-ink">{title}</dt>
+                  <dd className="m-0 text-ui">{desc}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <h3 className={heading}>{g.keysTitle}</h3>
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-ui">
+              {g.keys.map(([key, what]) => (
+                <div key={key} className="contents">
+                  <dt className="text-ink">{key}</dt>
+                  <dd className="m-0">{what}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <h3 className={heading}>{g.faqTitle}</h3>
+            <div className="border-t border-line">
+              {g.faq.map(([q, a]) => (
+                <Fold key={q} title={q}>
+                  {a}
+                </Fold>
+              ))}
             </div>
-            <div className="border border-line rounded-lg overflow-hidden">
-              <div className="bg-surface-sunken px-3 py-1.5 text-xs font-medium text-ink-muted border-b border-line">
-                {g.outputLabel}
-              </div>
-              <img
-                src={`${basePath}example_output.gif`}
-                alt={g.outputAlt}
-                className="w-full h-auto"
-              />
-            </div>
           </div>
-        </section>
-
-        {/* 섹션 2: 파라미터 설명 */}
-        <section>
-          <div className="flex items-center gap-2 mb-4">
-            <SlidersHorizontal className="w-5 h-5 text-brand" />
-            <h2 className="text-xl font-bold">{g.paramsTitle}</h2>
-          </div>
-          <div className="overflow-x-auto border border-line rounded-lg">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-surface-sunken text-left">
-                  {g.paramsHead.map((h, i) => (
-                    <th key={h} className={`${TH}${i < 2 ? ' whitespace-nowrap' : ''}`}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="text-ink-secondary">
-                {g.paramsRows.map(([name, range, desc, low, high], i) => (
-                  <tr key={name} className={i < g.paramsRows.length - 1 ? 'border-b border-line-subtle' : ''}>
-                    <td className={`${TD} font-medium whitespace-nowrap`}>{name}</td>
-                    <td className={`${TD} whitespace-nowrap`}>{range}</td>
-                    <td className={TD}>{desc}</td>
-                    <td className={TD}>{low}</td>
-                    <td className={TD}>{high}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* 섹션 3: 프리셋 기본값 */}
-        <section>
-          <div className="flex items-center gap-2 mb-4">
-            <Palette className="w-5 h-5 text-brand" />
-            <h2 className="text-xl font-bold">{g.presetsTitle}</h2>
-          </div>
-          <div className="overflow-x-auto border border-line rounded-lg">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-surface-sunken text-left">
-                  {g.presetsHead.map((h) => (
-                    <th key={h} className={TH}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="text-ink-secondary">
-                {PRESETS.map(({ id, params: p }, i) => (
-                  <tr key={id} className={i < PRESETS.length - 1 ? 'border-b border-line-subtle' : ''}>
-                    <td className={`${TD} font-medium whitespace-nowrap`}>{t.presets[id].name}</td>
-                    <td className={TD}>{t.presets[id].desc}</td>
-                    <td className={TD}>{p.frameCount}</td>
-                    <td className={TD}>{p.fps}</td>
-                    <td className={TD}>{p.strength.toFixed(1)}</td>
-                    <td className={TD}>{p.scale}</td>
-                    <td className={TD}>{p.blurRatio.toFixed(2)}</td>
-                    <td className={`${TD} whitespace-nowrap`}>
-                      {(p.style === 'smooth' ? t.params.smooth : t.params.jitter) + (p.lineOnly ? t.sidebar.lineOnlySuffix : '')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="mt-4 p-3 bg-surface-sunken rounded-lg border border-line text-sm text-ink-secondary">
-            <span className="font-medium text-brand">Tip</span>{' '}
-            {g.presetTip}
-          </div>
-        </section>
-
-        {/* 섹션 4: 출력 설정 */}
-        <section>
-          <div className="flex items-center gap-2 mb-4">
-            <Palette className="w-5 h-5 text-brand" />
-            <h2 className="text-xl font-bold">{g.tipsTitle}</h2>
-          </div>
-          <ul className="space-y-2 text-sm text-ink-secondary list-disc pl-5">
-            {g.tips.map(([title, desc]) => (
-              <li key={title}>
-                <span className="font-medium text-ink-strong">{title}</span> — {desc}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* 섹션 5: FAQ */}
-        <section>
-          <div className="flex items-center gap-2 mb-4">
-            <HelpCircle className="w-5 h-5 text-brand" />
-            <h2 className="text-xl font-bold">{g.faqTitle}</h2>
-          </div>
-          <div className="space-y-2">
-            {g.faq.map(([q, a]) => (
-              <details key={q} className="group border border-line rounded-lg px-4 py-3">
-                <summary className="cursor-pointer text-sm font-medium text-ink-strong list-none flex justify-between">
-                  {q}
-                  <span className="text-ink-subtle group-open:rotate-45 transition-transform">+</span>
-                </summary>
-                <p className="mt-2 text-sm text-ink-secondary leading-relaxed">{a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        {/* 하단: GitHub + 건의함 */}
-        <section className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-line">
-          <a
-            href="https://github.com/hanataba227/line-boil-studio"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex-1 flex items-center gap-3 p-4 rounded-lg border border-line hover:bg-surface-sunken transition-colors"
-          >
-            <Code2 className="w-5 h-5 shrink-0 text-brand" />
-            <div>
-              <div className="text-sm font-medium">GitHub</div>
-              <div className="text-xs text-ink-muted">{g.githubDesc}</div>
-            </div>
-          </a>
-          <a
-            href="https://forms.gle/KSacKqNWgkF7i1RVA"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex-1 flex items-center gap-3 p-4 rounded-lg border border-line hover:bg-surface-sunken transition-colors"
-          >
-            <MessageSquarePlus className="w-5 h-5 shrink-0 text-brand" />
-            <div>
-              <div className="text-sm font-medium">{g.feedback}</div>
-              <div className="text-xs text-ink-muted">{g.feedbackDesc}</div>
-            </div>
-          </a>
-        </section>
+        </details>
       </div>
     </section>
   )

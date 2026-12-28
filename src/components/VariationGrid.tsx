@@ -1,11 +1,12 @@
 /**
- * 변형 보기 그리드 (V1–V8)
+ * 비교 화면 — 그림 자리에 나오는 격자
  *
- * - 칸들은 하나의 타이머로 함께 재생된다 (같은 시각 → 칸마다 자기 fps로 프레임 계산)
- * - 칸을 누르면 적용, 길게 누르고 있으면 원본, 왼쪽 위 체크로 받을 칸 선택
+ * - 칸들은 하나의 타이머로 함께 움직인다 (같은 시각 → 칸마다 자기 속도로 프레임 계산)
+ * - 칸을 누르면 적용, 길게 누르고 있으면 원본, 왼쪽 위 체크로 받을 칸을 고른다
+ * - 고른 칸은 화면에 하나뿐인 금색 버튼으로 받는다 (GetBar)
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { ImageFile, ProcessingParams } from '../types'
 import type { VariationFrames } from '../hooks/useVariationFrames'
 import {
@@ -19,92 +20,55 @@ import {
 } from '../state/variations'
 import { useT, type Messages } from '../i18n'
 import { canvasLayout } from '../engine/canvas'
-import { originalStyle } from './original-style'
-import { CHECKER_STYLE } from './checker'
+import { cx } from '../utils/cx'
+import { Button } from './ui/Button'
+import { Choice } from './ui/Choice'
+import { Original } from './Original'
 
 const HOLD_MS = 350
 
 interface Props {
-  imageFile: ImageFile
+  image: ImageFile
   params: ProcessingParams
   seed: number
   state: VariationState
   frames: VariationFrames
   playing: boolean
+  /** 만드는 중에는 새로 섞기를 막는다 */
   busy: boolean
+  /** 받을 칸을 체크할 수 있는가 (샘플이면 아니다) */
+  selectable: boolean
   onApply: (index: number) => void
   onToggleSelect: (key: string) => void
   onMode: (mode: VariationMode) => void
   onCount: (count: VariationCount) => void
   onReshuffle: () => void
   onNewPattern: () => void
-  onDownload: () => void
+  onTogglePlay: () => void
+  onClose: () => void
 }
 
 function cellLabel(t: Messages, cell: VariationCell, index: number): string {
-  if (!cell.preset) return t.variations.pattern(index + 1)
+  if (!cell.preset) return t.compare.pattern(index + 1)
   return cell.preset.kind === 'builtin' ? t.presets[cell.preset.id].name : cell.preset.preset.name
 }
 
-function Segment<T extends string | number>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value: T
-  options: { value: T; label: string }[]
-  onChange: (v: T) => void
-}) {
-  return (
-    <div className="flex gap-1" role="radiogroup" aria-label={label}>
-      {options.map((o) => {
-        const active = o.value === value
-        return (
-          <button
-            key={String(o.value)}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(o.value)}
-            className={[
-              'rounded-md border px-2 py-1 text-caption transition-colors duration-200 cursor-pointer',
-              active ? 'border-brand bg-brand-subtle text-brand' : 'border-line text-ink-secondary hover:border-brand',
-            ].join(' ')}
-          >
-            {o.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-export default function VariationGrid({
-  imageFile,
-  params,
-  seed,
-  state,
-  frames,
-  playing,
-  busy,
-  onApply,
-  onToggleSelect,
-  onMode,
-  onCount,
-  onReshuffle,
-  onNewPattern,
-  onDownload,
-}: Props) {
+export default function VariationGrid(p: Props) {
+  const { image, params, seed, state, frames, playing } = p
   const t = useT()
   const { mode, count, cells } = state
-  const selected = cells.filter((c) => c.selected).length
-  const transparentBg = params.background === 'transparent'
-  const layout = canvasLayout(imageFile.width, imageFile.height, params)
-  const aspect = `${layout.boxW} / ${layout.boxH}`
+  const layout = canvasLayout(image.width, image.height, params)
+  const ratio = layout.boxW / layout.boxH
+  const few = cells.length <= 4
+  /** 아주 길거나 납작한 그림. 체크가 그림을 가리지 않게 이름 아래(긴 그림)나 옆(납작한 그림)에 두고 열 수를 바꾼다 */
+  const tall = ratio < 0.5
+  const flat = ratio > 2
+  const below = p.selectable && tall
+  const aside = p.selectable && flat
+  const cols = flat || few ? 2 : 3
+  const wideCols = tall ? (cells.length <= 8 ? 4 : 5) : few ? 2 : 3
 
-  // ── 함께 재생 ───────────────────────────────────────────
+  // ── 함께 움직이기 ───────────────────────────────────────
   const canvases = useRef(new Map<string, HTMLCanvasElement>())
   const latest = useRef({ cells, frames, params, playing })
   latest.current = { cells, frames, params, playing }
@@ -112,11 +76,6 @@ export default function VariationGrid({
     let clock = 0
     let last = performance.now()
     const drawn = new Map<string, { frames: ImageData[]; idx: number; canvas: HTMLCanvasElement }>()
-    const raf =
-      typeof requestAnimationFrame === 'function'
-        ? requestAnimationFrame
-        : (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 16) as unknown as number
-    const caf = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : (id: number) => clearTimeout(id)
     let id = 0
     const tick = (now: number) => {
       const cur = latest.current
@@ -139,156 +98,168 @@ export default function VariationGrid({
           canvas.getContext('2d')?.putImageData(f[idx], 0, 0)
           drawn.set(cell.key, { frames: f, idx, canvas })
         } catch {
-          // 한 칸이 실패해도 재생은 계속
+          // 한 칸이 실패해도 나머지는 계속 움직인다
         }
       }
-      id = raf(tick)
+      id = requestAnimationFrame(tick)
     }
-    id = raf(tick)
-    return () => caf(id)
+    id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(id)
   }, [])
 
   // ── 누르면 적용, 길게 누르면 원본 ──────────────────────────
   const [comparing, setComparing] = useState<string | null>(null)
-  const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; long: boolean }>({ timer: null, long: false })
+  const hold = useRef<{ timer?: ReturnType<typeof setTimeout>; long: boolean }>({ long: false })
   const startHold = (key: string) => {
     hold.current.long = false
-    if (hold.current.timer) clearTimeout(hold.current.timer)
+    clearTimeout(hold.current.timer)
     hold.current.timer = setTimeout(() => {
       hold.current.long = true
       setComparing(key)
     }, HOLD_MS)
   }
   const endHold = () => {
-    if (hold.current.timer) clearTimeout(hold.current.timer)
-    hold.current.timer = null
+    clearTimeout(hold.current.timer)
     setComparing(null)
   }
-  useEffect(() => endHold, [])
+  useEffect(() => () => clearTimeout(hold.current.timer), [])
 
-  const cols = cells.length <= 4 ? 'grid-cols-2' : 'grid-cols-2 md:grid-cols-3'
+  const allPicked = mode === 'seed' && cells.every((c) => c.selected)
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Segment
-          label={t.variations.modeGroup}
+    <div className="grid w-full max-w-[37.5rem] grid-cols-[minmax(0,1fr)] gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+        <Choice
+          name="compare-mode"
+          label={t.compare.mode}
           value={mode}
           options={[
-            { value: 'seed' as const, label: t.variations.seedMode },
-            { value: 'preset' as const, label: t.variations.presetMode },
+            { value: 'seed', label: t.compare.seed },
+            { value: 'preset', label: t.compare.preset },
           ]}
-          onChange={onMode}
+          onChange={p.onMode}
         />
         {mode === 'seed' && (
-          <Segment
-            label={t.variations.countGroup}
-            value={count}
-            options={VARIATION_COUNTS.map((c) => ({ value: c, label: String(c) }))}
-            onChange={onCount}
+          <Choice
+            name="compare-count"
+            label={t.compare.count}
+            value={String(count)}
+            options={VARIATION_COUNTS.map((c) => ({ value: String(c), label: t.compare.countValue(c) }))}
+            onChange={(v) => p.onCount(Number(v) as VariationCount)}
           />
         )}
       </div>
+      <p className="text-center text-sm">
+        {t.compare.hint} {p.selectable && t.compare.hintSelect}
+      </p>
 
-      <div className="relative">
-        <ul className={`grid ${cols} gap-2`} aria-label={mode === 'seed' ? t.variations.seedMode : t.variations.presetMode}>
-          {cells.map((cell, i) => {
-            const label = cellLabel(t, cell, i)
-            const current = isCurrentCell(cell, params, seed)
-            const ready = !!frames[cell.key]?.length
-            return (
-              <li
-                key={cell.key}
-                className={[
-                  'relative rounded-lg border overflow-hidden bg-surface',
-                  current ? 'border-brand ring-1 ring-brand' : cell.selected ? 'border-brand' : 'border-line',
-                ].join(' ')}
+      <ul
+        aria-label={mode === 'seed' ? t.compare.seed : t.compare.preset}
+        className={cx(
+          'mx-auto grid w-full grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-x-3.5 gap-y-3 phone:gap-x-2.5',
+          'max-w-[max(calc(var(--cols)*7.5rem),calc(var(--cell)*var(--cols)))]',
+          '[--cell:calc(max(var(--floor),min(60vh,100vh-12rem-var(--rows)*var(--under)))/var(--rows)*var(--ratio))]',
+          '[--cols:var(--c)] [--floor:320px] [--rows:var(--r)] [--under:2.4rem]',
+          'wide:[--cols:var(--wc)] wide:[--floor:240px] wide:[--rows:var(--wr)] wide:[--under:var(--wu)]',
+        )}
+        // 모든 줄이 화면 높이에 들어오게 그림 폭(--cell)을 정한다. --under는 줄마다 그림 아래에 드는 높이.
+        // 칸은 이름이 보일 만큼은 넓다
+        style={
+          {
+            '--ratio': ratio,
+            '--c': cols,
+            '--r': Math.ceil(cells.length / cols),
+            '--wc': wideCols,
+            '--wr': Math.ceil(cells.length / wideCols),
+            '--wu': below ? '6.4rem' : aside ? '3.9rem' : '2.4rem',
+          } as CSSProperties
+        }
+      >
+        {cells.map((cell, i) => {
+          const label = cellLabel(t, cell, i)
+          // 숫자 키로 고를 수 있게 떨림 이름 앞에도 번호를 적는다
+          const text = cell.preset ? `${i + 1}. ${label}` : label
+          const current = isCurrentCell(cell, params, seed)
+          const ready = !!frames[cell.key]?.length
+          return (
+            <li key={cell.key} className="relative min-w-0">
+              <button
+                type="button"
+                aria-label={t.compare.apply(label)}
+                aria-current={current || undefined}
+                onPointerDown={() => startHold(cell.key)}
+                onPointerUp={endHold}
+                onPointerLeave={endHold}
+                onPointerCancel={endHold}
+                onContextMenu={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (hold.current.long) hold.current.long = false
+                  else p.onApply(i)
+                }}
+                className="group block w-full cursor-pointer touch-manipulation select-none text-center text-sm hover:text-ink aria-[current]:font-semibold aria-[current]:text-ink"
               >
-                <button
-                  type="button"
-                  aria-label={t.variations.apply(label)}
-                  title={t.variations.hint}
-                  onPointerDown={() => startHold(cell.key)}
-                  onPointerUp={endHold}
-                  onPointerLeave={endHold}
-                  onPointerCancel={endHold}
-                  onContextMenu={(e) => e.preventDefault()}
-                  onClick={() => {
-                    if (hold.current.long) {
-                      hold.current.long = false
-                      return
-                    }
-                    onApply(i)
-                  }}
-                  className="relative block w-full cursor-pointer select-none touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                  style={{ aspectRatio: aspect, ...(transparentBg ? CHECKER_STYLE : {}) }}
+                <span
+                  className={cx(
+                    'relative mx-auto block max-w-[var(--cell)] rounded-art outline-offset-[3px] outline-primary group-aria-[current]:outline group-aria-[current]:outline-2',
+                    params.background === 'transparent' && 'checker',
+                    !ready && 'animate-pulse bg-surface motion-reduce:animate-none',
+                  )}
+                  style={{ aspectRatio: `${layout.boxW} / ${layout.boxH}` }}
                 >
                   <canvas
                     ref={(el) => {
                       if (el) canvases.current.set(cell.key, el)
                       else canvases.current.delete(cell.key)
                     }}
-                    className={['absolute inset-0 w-full h-full', ready ? '' : 'invisible'].join(' ')}
+                    className={cx('absolute inset-0 h-full w-full rounded-art', !ready && 'invisible')}
                   />
-                  {!ready && <span className="absolute inset-0 bg-surface-strong animate-pulse" aria-hidden />}
-                  {comparing === cell.key && (
-                    <span className="absolute inset-0 overflow-hidden bg-surface-muted">
-                      <img
-                        src={imageFile.dataUrl}
-                        alt={t.preview.compareAlt}
-                        className="absolute max-w-none"
-                        style={originalStyle(layout, imageFile)}
-                        draggable={false}
-                      />
-                    </span>
+                  {comparing === cell.key && <Original image={image} params={params} />}
+                </span>
+                <span className={cx('mt-1.5', aside ? 'grid min-h-11 content-center pl-11 text-left' : 'block', below && 'pb-11')}>
+                  <span className="line-clamp-2 leading-snug">{current ? `${text} (${t.compare.current})` : text}</span>
+                </span>
+              </button>
+              {p.selectable && (
+                <label
+                  className={cx(
+                    'absolute grid h-11 w-11 cursor-pointer place-items-center',
+                    below ? 'bottom-0 left-1/2 -translate-x-1/2' : aside ? 'bottom-0 left-0' : 'left-0 top-0',
+                    // "원본" 표시와 겹치지 않게
+                    comparing === cell.key && 'invisible',
                   )}
-                </button>
-                <label className="absolute top-1 left-1 flex items-center justify-center w-6 h-6 rounded bg-surface/90 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={cell.selected}
-                    onChange={() => onToggleSelect(cell.key)}
-                    aria-label={t.variations.select(label)}
-                    className="accent-brand cursor-pointer"
-                  />
-                </label>
-                {current && (
-                  <span className="absolute top-1 right-1 text-micro font-semibold bg-brand text-white px-1.5 py-0.5 rounded">
-                    {t.variations.current}
+                >
+                  <span className="grid h-7 w-7 place-items-center rounded-md bg-deep">
+                    <input
+                      type="checkbox"
+                      checked={cell.selected}
+                      onChange={() => p.onToggleSelect(cell.key)}
+                      aria-label={t.compare.select(label)}
+                      className="m-0 h-[18px] w-[18px] cursor-pointer accent-ink"
+                    />
                   </span>
-                )}
-                <p className="flex items-center gap-1 px-2 py-1 text-caption text-ink-secondary border-t border-line">
-                  {i < 9 && <span className="text-micro text-ink-faint">{i + 1}</span>}
-                  <span className="truncate">{label}</span>
-                </p>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
+                </label>
+              )}
+            </li>
+          )
+        })}
+      </ul>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={mode === 'seed' ? onReshuffle : onNewPattern}
-          disabled={busy || (mode === 'seed' && selected === cells.length)}
-          className="text-caption text-ink-muted hover:text-brand cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+      <div className="flex flex-wrap items-center justify-center gap-x-2">
+        <Button look="plain" onClick={p.onTogglePlay}>
+          {playing ? t.stage.pause : t.stage.play}
+        </Button>
+        <Button
+          look="plain"
+          onClick={mode === 'seed' ? p.onReshuffle : p.onNewPattern}
+          blocked={p.busy || allPicked}
+          title={mode === 'seed' ? t.compare.reshuffleTitle : t.compare.newPattern}
         >
-          {mode === 'seed' ? t.variations.reshuffle : t.variations.newPattern}
-        </button>
-        <button
-          type="button"
-          onClick={onDownload}
-          disabled={busy || selected === 0}
-          className={[
-            'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-200',
-            busy || selected === 0
-              ? 'bg-surface-strong text-ink-subtle cursor-not-allowed'
-              : 'bg-brand text-white hover:bg-brand-hover active:bg-brand-active cursor-pointer',
-          ].join(' ')}
-        >
-          {t.variations.download(selected)}
-        </button>
+          {t.compare.reshuffle}
+        </Button>
+        <span aria-hidden="true" className="mx-1.5 h-4 w-px bg-line" />
+        <Button look="plain" onClick={p.onClose}>
+          {t.compare.close}
+        </Button>
       </div>
     </div>
   )

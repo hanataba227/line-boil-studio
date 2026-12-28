@@ -8,9 +8,9 @@
  *   PNG 프레임(ZIP) 결과는 ZIP 안에 ZIP을 넣지 않고 `lineboil_{이름}/` 폴더로 풀어 넣는다.
  */
 
-import type { GIFResult, ImageFile, ProcessingParams } from '../types'
+import type { ExportResult, ImageFile, ProcessingParams } from '../types'
 import { fileToImageFile, type ImageFileMessages } from '../utils/image-file'
-import { SPRITE_TOO_BIG, exportAnimation, revokeResult, sheetDims, timestamp } from './encoder'
+import { SPRITE_TOO_BIG, exportAnimation, sheetDims, timestamp } from './encoder'
 import { AbortError, isAbortError, type JobOptions } from './frame-client'
 import { MP4_UNSUPPORTED } from './mp4-dims'
 
@@ -56,7 +56,7 @@ export type ZipEntries = Record<string, Uint8Array>
  * - 보통: `{base}.{확장자}`
  * - PNG 프레임(ZIP): ZIP 안에 ZIP을 넣지 않고 `{base}/` 폴더로 풀어 넣는다
  */
-export type ResultFile = Pick<GIFResult, 'blob' | 'filename' | 'format'>
+export type ResultFile = Pick<ExportResult, 'blob' | 'filename' | 'format'>
 
 export async function addResult(entries: ZipEntries, used: Set<string>, base: string, res: ResultFile): Promise<void> {
   const bytes = await bytesOf(res.blob)
@@ -125,7 +125,6 @@ export async function exportOne(
   if (opts.signal?.aborted) throw new AbortError()
   try {
     const res = await exportAnimation(img, params, seed, opts)
-    revokeResult(res)
     return { name: img.name, blob: res.blob, filename: res.filename, format: res.format }
   } catch (err) {
     if (isAbortError(err)) throw err
@@ -179,7 +178,6 @@ export async function exportVariations(
         signal: opts.signal,
         onProgress: (p) => opts.onProgress?.((i + Math.min(1, p)) / items.length),
       })
-      revokeResult(res)
       const base = `lineboil_${img.name}_${tag}`
       if (items.length === 1) single = { blob: res.blob, filename: base + res.filename.slice(res.filename.lastIndexOf('.')) }
       else await addResult(entries, used, base, res)

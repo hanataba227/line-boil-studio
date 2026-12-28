@@ -1,5 +1,5 @@
 /**
- * 파라미터 → RenderSpec 변환 (미리보기·썸네일·출력 공용)
+ * 파라미터 → RenderSpec 변환 (미리보기·출력 공용)
  *
  * 떨림을 계산하는 방식이 두 가지다 (params.calc).
  * - calc 1: strength·scale이 "원본 px" 기준. 그림이 클수록, 블러가 클수록 약해진다.
@@ -87,31 +87,4 @@ export function buildSpec(
   // 1e-6: 소수 오차로 한 칸 늘면 난수 배열이 밀려 같은 시드인데 다른 모양이 된다
   const cells = (len: number) => Math.max(2, Math.ceil(len / cell - 1e-6))
   return { ...base, noiseW: cells(boxW), noiseH: cells(boxH), blurSigma: evenSigma(params) }
-}
-
-/**
- * 원본의 정사각형 조각(한 변 side px)을 outSide px로 그릴 때의 spec — 프리셋 썸네일용.
- * 물결 크기와 세기는 조각이 아니라 원본 전체로 계산해 큰 미리보기와 맞춘다.
- */
-export function buildCropSpec(
-  params: ProcessingParams,
-  origW: number,
-  origH: number,
-  side: number,
-  outSide: number,
-): RenderSpec {
-  const spec = buildSpec(params, origW, origH, outSide / side)
-  const { boxW, boxH } = canvasLayout(origW, origH, params)
-  const cell = Math.max(boxW / Math.max(1, spec.noiseW - 1), boxH / Math.max(1, spec.noiseH - 1))
-  const n = Math.ceil(side / cell - 1e-6) + 1
-  // calc 1도 가장자리 영향 없이 가운데 조각처럼 보이게 고른 방식으로 만든다
-  const blurred = spec.noiseW >= 3 && spec.noiseH >= 3
-  const blurSigma = spec.blurSigma ?? (blurred ? legacySigma(spec) : undefined)
-  return { ...spec, noiseW: n, noiseH: n, blurRatio: blurred ? spec.blurRatio : 0, blurSigma }
-}
-
-/** calc 1이 실제로 쓰는 블러 반경 (applyGaussianBlur의 커널 크기 / 6) */
-function legacySigma({ noiseW, noiseH, blurRatio }: RenderSpec): number {
-  const size = Math.max(3, Math.round(Math.min(noiseW, noiseH) * blurRatio))
-  return (size % 2 === 0 ? size + 1 : size) / 6
 }

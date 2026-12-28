@@ -1,23 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import { reducer, initialState, initState } from '../reducer'
 import { DEFAULT_PARAMS, PRESETS, STRENGTH_LEVELS, findPreset } from '../../constants/presets'
-import type { GIFResult } from '../../types'
+import type { SavedFile } from '../../types'
 
-const result: GIFResult = {
-  blob: new Blob(['x']),
-  objectUrl: 'blob:x',
-  filename: 'a.gif',
-  format: 'GIF',
-  width: 1,
-  height: 1,
-}
+const result: SavedFile = { blob: new Blob(['x']), objectUrl: 'blob:x', filename: 'a.gif', picked: '' }
 
-const withResult = { ...initialState, gifResult: result }
+const withResult = { ...initialState, file: result }
 
 describe('App reducer', () => {
   it('파라미터 변경 시 이전 결과를 비운다', () => {
     const s = reducer(withResult, { type: 'SET_PARAMS', payload: { strength: 3 } })
-    expect(s.gifResult).toBeNull()
+    expect(s.file).toBeNull()
     expect(s.activePreset).toBeNull()
   })
 
@@ -78,14 +71,27 @@ describe('App reducer', () => {
   it('SET_SEED는 시드를 정하고 결과를 비운다 (같은 시드면 그대로)', () => {
     const s = reducer(withResult, { type: 'SET_SEED', payload: 12345 })
     expect(s.seed).toBe(12345)
-    expect(s.gifResult).toBeNull()
+    expect(s.file).toBeNull()
     expect(reducer(s, { type: 'SET_SEED', payload: 12345 })).toBe(s)
   })
 
   it('다시 섞기는 시드를 바꾸고 결과를 비운다', () => {
     const s = reducer(withResult, { type: 'REROLL' })
     expect(s.seed).not.toBe(withResult.seed)
-    expect(s.gifResult).toBeNull()
+    expect(s.file).toBeNull()
+  })
+
+  it('만드는 중에 새 그림을 넣으면 바로 만들 수 있는 상태로 돌아간다', () => {
+    const busy = { ...reducer(initialState, { type: 'START' }), progress: 0.4 }
+    const image = { name: 'b', width: 1, height: 1, dpi: null, dataUrl: 'data:b', format: 'PNG' as const }
+    expect(reducer(busy, { type: 'SET_IMAGE', payload: image })).toMatchObject({ isProcessing: false, progress: null, imageFile: image })
+  })
+
+  it('다음 조작을 하면 지난 오류를 지운다', () => {
+    const failed = reducer(initialState, { type: 'SET_ERROR', payload: '실패' })
+    expect(reducer(failed, { type: 'SET_PARAMS', payload: { fps: 9 } }).error).toBeNull()
+    expect(reducer(failed, { type: 'REROLL' }).error).toBeNull()
+    expect(reducer(failed, { type: 'RESET' })).toMatchObject({ error: null, activePreset: 'bold', activeLevel: 'high' })
   })
 
   it('START → PROGRESS → DONE 흐름', () => {
@@ -97,6 +103,6 @@ describe('App reducer', () => {
     s = reducer(s, { type: 'DONE', payload: result })
     expect(s.isProcessing).toBe(false)
     expect(s.progress).toBeNull()
-    expect(s.gifResult).toBe(result)
+    expect(s.file).toBe(result)
   })
 })

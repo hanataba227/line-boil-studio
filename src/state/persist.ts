@@ -11,6 +11,7 @@ import {
   LINK_SEED,
   PADDING_LIMITS,
   PARAM_LIMITS,
+  START_PARAMS,
   modernPreset,
 } from '../constants/presets'
 import { CANVAS_RATIOS } from '../engine/canvas'
@@ -128,14 +129,14 @@ function restoreStored(saved: Partial<ProcessingParams>): ProcessingParams {
 
 /**
  * 링크가 있으면 링크만 쓴다. 빠진 값은 고정값으로 채워 받는 사람의 저장된 설정이 섞이지 않게 한다.
- * 링크가 없으면 기본값 ← 저장된 설정.
+ * 링크가 없으면 저장된 설정, 그것도 없으면 처음 설정(START_PARAMS).
  */
 export function initialSettings(hash: string, fallbackSeed: number): Settings & { fromLink: boolean } {
   const linked = decodeSettings(hash)
   if (linked) return { params: { ...LINK_DEFAULTS, ...linked.params }, seed: linked.seed ?? LINK_SEED, fromLink: true }
   const stored = loadSettings()
   return {
-    params: stored ? restoreStored(stored.params) : DEFAULT_PARAMS,
+    params: stored ? restoreStored(stored.params) : START_PARAMS,
     seed: stored?.seed ?? fallbackSeed,
     fromLink: false,
   }

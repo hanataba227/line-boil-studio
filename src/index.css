@@ -1,3 +1,17 @@
+@font-face {
+  font-family: 'Line Boil Sans';
+  src: url('./assets/fonts/line-boil-sans-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Line Boil Sans';
+  src: url('./assets/fonts/line-boil-sans-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,52 +19,160 @@
 /*
  * 디자인 토큰 — 색의 유일한 기준.
  * 값은 "R G B" 채널로 두고 tailwind.config.js가 rgb(var(--x) / <alpha-value>)로 참조한다.
- * 컴포넌트에서는 hex 대신 bg-brand, text-ink-muted 같은 역할 이름을 쓴다.
+ * 컴포넌트에서는 hex 대신 bg-surface, text-ink-body 같은 역할 이름을 쓴다.
  */
 :root {
-  /* 브랜드 */
-  --brand: 108 99 255; /* #6C63FF */
-  --brand-hover: 91 82 224; /* #5B52E0 */
-  --brand-active: 78 71 200; /* #4E47C8 */
-  --brand-subtle: 250 245 255; /* #FAF5FF */
-  --brand-muted: 243 232 255; /* #F3E8FF */
-
-  /* 면 */
-  --surface: 255 255 255; /* #FFFFFF */
-  --surface-muted: 245 245 245; /* #F5F5F5 */
-  --surface-sunken: 249 250 251; /* #F9FAFB */
-  --surface-hover: 243 244 246; /* #F3F4F6 */
-  --surface-strong: 229 231 235; /* #E5E7EB */
-  --surface-stronger: 209 213 219; /* #D1D5DB */
-  --surface-inverse: 17 24 39; /* #111827 */
-
-  /* 선 */
-  --line: 229 231 235; /* #E5E7EB */
-  --line-strong: 209 213 219; /* #D1D5DB */
-  --line-subtle: 243 244 246; /* #F3F4F6 */
-
-  /* 글자 */
-  --ink: 26 26 26; /* #1A1A1A */
-  --ink-strong: 31 41 55; /* #1F2937 */
-  --ink-secondary: 75 85 99; /* #4B5563 */
-  --ink-muted: 107 114 128; /* #6B7280 */
-  --ink-subtle: 156 163 175; /* #9CA3AF */
-  --ink-faint: 209 213 219; /* #D1D5DB */
-
-  /* 상태 */
-  --warning: 217 119 6; /* #D97706 */
-  --danger: 220 38 38; /* #DC2626 */
-  --danger-strong: 185 28 28; /* #B91C1C */
-  --danger-subtle: 254 242 242; /* #FEF2F2 */
-  --danger-line: 254 202 202; /* #FECACA */
+  color-scheme: dark;
+  --bg: 92 101 119; /* #5C6577 바탕. 더 밝게 하면 본문 대비가 4.5 아래로 내려간다 */
+  --glow: 119 129 154; /* #77819A 그림 뒤의 빛 */
+  --surface: 71 80 99; /* #475063 고른 줄, 누를 수 없는 버튼 */
+  --deep: 28 33 48; /* #1C2130 밝은 색 위의 글자 */
+  --line: 120 129 154; /* #78819A 장식용 구분선 */
+  --line-strong: 217 213 203; /* #D9D5CB 조작 부품의 테두리 */
+  --ink: 244 239 227; /* #F4EFE3 제목, 고른 것 */
+  --ink-body: 237 234 226; /* #EDEAE2 본문 */
+  --primary: 255 215 106; /* #FFD76A 주 버튼, 고른 떨림의 선 */
+  --primary-hover: 255 224 138; /* #FFE08A */
+  --focus: 255 255 255; /* #FFFFFF 키보드 포커스 */
+  --danger: 255 224 227; /* #FFE0E3 오류 문장 */
 }
 
-body {
-  background-color: rgb(var(--surface));
-  color: rgb(var(--ink));
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+@layer base {
+  html {
+    /* --bar: 화면 아래에 붙는 받기 영역의 실제 높이 (GetBar가 넣는다) */
+    scroll-padding-bottom: var(--bar, 8.75rem);
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: rgb(var(--bg));
+    color: rgb(var(--ink-body));
+    font-family: 'Line Boil Sans', 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    overflow-x: clip;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--focus));
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  summary {
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
 }
 
-* {
-  box-sizing: border-box;
+/* 작은 미리보기가 위쪽에 붙어 있는 동안 */
+@media (max-width: 58.8124em) and (min-height: 37.5em) {
+  html[data-mini] {
+    scroll-padding-top: 174px;
+  }
+}
+
+/* 받기 영역을 고정하지 않는 낮은 화면 */
+@media (max-height: 31.25em) {
+  html {
+    scroll-padding-bottom: 0;
+  }
+}
+
+/* 투명한 그림 뒤의 바둑판 무늬 */
+.checker {
+  background: repeating-conic-gradient(rgb(var(--ink)) 0 25%, rgb(var(--line-strong)) 0 50%) 0 0 / 20px 20px;
+}
+
+/* 슬라이더. --fill은 지금 값의 위치(%) */
+.range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.range:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    rgb(var(--ink)) var(--fill, 0%),
+    rgb(var(--deep) / 0.6) var(--fill, 0%)
+  );
+}
+
+.range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(var(--deep) / 0.6);
+}
+
+.range::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(var(--ink));
+}
+
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: rgb(var(--ink));
+}
+
+.range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(var(--ink));
+}
+
+/* 고대비 모드에서는 배경색이 사라지므로 고른 것과 슬라이더를 시스템 색으로 그린다 */
+@media (forced-colors: active) {
+  input:checked + span {
+    outline: 2px solid Highlight;
+  }
+
+  .range::-webkit-slider-runnable-track {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .range::-moz-range-track,
+  .range::-moz-range-progress {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .range::-webkit-slider-thumb {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .range::-moz-range-thumb {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/* 펼친 줄의 화살표는 위를 본다 */
+details[open] > summary > .chevron {
+  transform: translateY(2px) rotate(225deg);
 }

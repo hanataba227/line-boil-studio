@@ -13,41 +13,43 @@
   </tr>
 </table>
 
-Upload a single image and get a GIF, APNG or MP4 with a hand-drawn **line boil** wobble, or PNG frames and a sprite sheet for your editing tools.
+Add a single image and get a GIF, APNG or MP4 with a hand-drawn **line boil** wobble, or PNG frames and a sprite sheet for your editing tools.
 Everything runs in your browser: your image is never uploaded to a server, and there is no sign-up.
 
 ---
 
 ## ✨ Features
 
-- Upload PNG / JPG / WebP (drag and drop · click · **Ctrl+V paste**)
+- Sample drawings are already moving when you arrive, so you can try every wobble and strength before adding your own
+- Add PNG / JPG / WebP (file picker · drop anywhere on the page · **Ctrl+V paste**)
+- 7 wobbles by drawing type, each with **Low · Medium · High** strength
+- **One button to get your file**: it saves as soon as it is made, and pressing again saves the same file while nothing has changed
 - **Live preview**: instant updates with WebGL2 (GPU), with an automatic Web Worker (CPU) fallback on unsupported devices
-  - **🔍 Zoom**: renders the same pattern at full resolution; drag to pan
-  - **Hold to compare** with the original, play / pause
-- **🎲 Reroll**: keep the settings and draw a new wobble pattern (seeded and reproducible)
-- **Variations**: play several results side by side and pick one
-  - Compare patterns: 4, 6 or 9 cells with the same settings and different patterns. "Reshuffle unselected" keeps the ones you like
-  - Compare presets: the 7 built-in presets plus your most recent custom presets with the same pattern (up to 9 cells)
-  - Click a cell to apply it; tick cells to download them with the current output settings (a ZIP for more than one)
-- Wobble style **Jittery / Smooth** (seamless loop), **Lines only** (backgrounds and fills stay still) with line sensitivity
-- Output formats **GIF / APNG / MP4**
-  - APNG: full color with smooth transparency, plus a "Smaller file (256 colors)" option
+  - Hold to see the original, pause, zoom in and drag to pan
+  - On phones, a small preview stays on top while you adjust the settings
+- **Reroll**: keep the settings and draw a new wobble pattern (seeded and reproducible)
+- **Compare wobbles**: play several results side by side and pick one
+  - Patterns: 4, 6 or 9 cells with the same settings and different patterns. Ticked cells stay while the rest shuffle
+  - Wobbles: the 7 built-in wobbles plus your most recent presets with the same pattern (up to 9 cells)
+  - Click a cell to apply it; tick cells to get them all at once (a ZIP for more than one)
+- Motion **Jittery / Smooth** (seamless loop), **Lines only** (backgrounds and fills stay still) with a slider for including lighter lines
+- Formats **GIF / APNG / MP4**
+  - APNG: original colors with smooth transparency, plus a "Smaller file (256 colors)" option
   - MP4: for social media, looped to at least 3 seconds (browsers with WebCodecs)
-- Frame export **PNG frames / Sprite sheet**
-  - PNG frames: one PNG per frame in a ZIP, with `frames.json` (fps, frame count, size). Import as an image sequence in tools like CapCut, Premiere or Clip Studio
-  - Sprite sheet: every frame on one PNG, as a grid or a single row. For game engines and Aseprite
-- Canvas ratio **original · 1:1 · 4:5 · 3:4 · 9:16 · 16:9**: add padding or crop to fill, at social media size or image resolution
-- **White / transparent / custom color** background, edge padding, output size **100% · 75% · 50% · 25% · 300 DPI**, memory warning
-- **Batch**: process up to 30 images with the current settings and the same pattern
-  - Review the queue (thumbnails, sizes) before starting: remove or add files, and check the settings on an animated preview of the first file
+- Formats for editing: **PNG frames / Sprite sheet**
+  - PNG frames: one PNG per drawing in a ZIP, with `frames.json` (fps, frame count, size). Import as an image sequence in tools like CapCut, Premiere or Clip Studio
+  - Sprite sheet: every drawing on one PNG, as a grid or a single row. For game engines and Aseprite
+- Ratio **original · 1:1 · 4:5 · 3:4 · 9:16 · 16:9**: add padding or crop to fill, at social media size or image resolution
+- **White / transparent / custom color** background, edge padding, size **100% · 75% · 50% · 25% · 300 DPI**, memory warning
+- **Many images at once**: up to 30 images with the current settings and the same pattern
+  - Review the queue before starting: remove or add files, and check the settings on an animated preview of the first file
   - Per-file status and progress, failure reasons, retry failed files only; cancelling keeps finished results
-  - Download files one by one or all as a ZIP (PNG frames go into one folder per image)
+  - Get files one by one or all as a ZIP (PNG frames go into one folder per image)
 - **Copy settings link**: share your settings and wobble pattern in the URL; settings are saved automatically
-- 7 built-in presets by drawing type, with thumbnails made from your image; hover (long-press on mobile) to preview the motion
-- Your own presets: create, rename, export / import as JSON (wobble style included)
-- **Share** on mobile (Web Share), keyboard shortcuts (Space · R · V · 1–9 · Ctrl+Enter · Esc)
+- Your own presets: save, rename, export / import as a file
+- **Share** on mobile (Web Share), keyboard shortcuts (Space · R · V · 1–9 · Ctrl+Enter · Esc), everything reachable by keyboard
 - **Korean / English** pages, **PWA** (install to home screen, works offline)
-- Progress and cancel; all heavy work streams through a Web Worker
+- All heavy work streams through a Web Worker, with progress and cancel
 
 ---
 
@@ -57,33 +59,33 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 
 ---
 
-## 🎛️ Parameters
+## 🎛️ Settings
 
-| Parameter | Range | What it does | Low | High |
+| Setting | Range | What it does | Low | High |
 | --- | --- | --- | --- | --- |
-| **Frames** | 2 – 12 | Number of still frames in the loop | Less motion, smaller file | Richer motion, larger file |
-| **FPS** | 1 – 24 | Frames shown per second (playback speed) | Slow, choppy | Fast, lively wobble |
-| **Strength** | 0.1 – 5.0 | How far lines move (1.0 = 1px on average in an image 1080px on its short side) | Subtle, close to the original | Strong, wavy distortion |
-| **Scale** | 4 – 64 | Size of each ripple, scaled with the image | Fine, grainy wobble | Broad, blobby warping |
-| **Blur** | 0.01 – 0.20 | Gaussian blur applied to the noise | Sharp, rough edges | Smoothly connected warping |
+| **Drawings** (Frames) | 2 – 12 | Number of still frames in the loop | Less motion, smaller file | Richer motion, larger file |
+| **Speed** (FPS) | 1 – 24 | Frames shown per second (playback speed) | Slow, choppy | Fast, lively wobble |
+| **Distance** (Strength) | 0.1 – 5.0 | How far lines move (1.0 = 1px on average in an image 1080px on its short side) | Subtle, close to the original | Strong, wavy distortion |
+| **Wave size** (Scale) | 4 – 64 | Size of each ripple, scaled with the image | Fine, busy ripples | Broad, sweeping waves |
+| **Softness** (Blur) | 0.01 – 0.20 | How alike neighboring lines move | Rough and sharp | Smoothly connected |
 
-### Built-in presets
+### Values of the 7 wobbles
 
-| Preset | Best for | Frames | FPS | Strength | Scale | Blur | Wobble |
+| Wobble | Best for | Drawings | Speed | Distance | Wave size | Softness | Motion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Subtle | Line art & sketches | 3 | 8 | 1.0 | 32 | 0.02 | Jittery |
 | Soft | Colored illustrations | 3 | 8 | 1.0 | 32 | 0.10 | Jittery |
 | Bold | Strong emphasis | 3 | 8 | 5.0 | 16 | 0.10 | Jittery |
-| Lines only | Only the lines move, fills stay still | 3 | 8 | 1.2 | 24 | 0.04 | Jittery · lines only (sensitivity 0.6) |
+| Lines only | Only the lines move, fills stay still | 3 | 8 | 1.2 | 24 | 0.04 | Jittery · lines only (lighter lines 60%) |
 | Flow | Dreamy mood, longer loop | 8 | 12 | 3.4 | 32 | 0.08 | Smooth |
-| Text & logo | Titles, logos, speech bubbles | 3 | 6 | 0.6 | 12 | 0.05 | Jittery · lines only (sensitivity 0.5) |
+| Text & logo | Titles, logos, speech bubbles | 3 | 6 | 0.6 | 12 | 0.05 | Jittery · lines only (lighter lines 50%) |
 | Rough | Doodles, crayon feel | 4 | 10 | 3.0 | 8 | 0.02 | Jittery |
 
-Every preset has three strength levels: Low, Medium and High. The table shows the recommended level you start with (High for Bold and Flow, Medium for the rest).
+Every wobble has three strength levels: Low, Medium and High. The table shows the recommended level you start with (High for Bold and Flow, Medium for the rest).
 
-> Presets change the effect values and wobble style only; output format, size, background and padding stay as they are.
+> Picking a wobble keeps your format, size, background and padding.
 
-> Strength and Scale are **relative to the image size**. The same settings look equally strong whether the original is 800px or 5000px, and shrinking the output keeps the look. (Settings links and custom presets made earlier still use the older calculation and reproduce the same result.)
+> Distance and Wave size are **relative to the image size**. The same settings look equally strong whether the original is 800px or 5000px, and shrinking the output keeps the look. (Settings links and custom presets made earlier still use the older calculation and reproduce the same result.)
 
 ---
 
@@ -93,14 +95,15 @@ Every preset has three strength levels: Low, Medium and High. The table shows th
 line-boil-studio/
 ├── index.html · en/index.html     # Korean / English entries (Vite multi-page)
 ├── vite.config.ts                 # Build + service worker plugin
-├── scripts/sw-template.js         # Service worker (offline cache)
-├── public/                        # Icons · manifests · robots.txt · sitemap.xml
+├── scripts/                       # Service worker template · UI font subsetting
+├── public/                        # Icons · manifests · font license · robots.txt · sitemap.xml
 └── src/
-    ├── App.tsx                    # Main screen
+    ├── App.tsx                    # Ties the state together and lays out the screen
+    ├── samples.ts · assets/       # Sample drawings · UI font · brush word
     ├── i18n/                      # Korean and English dictionaries
-    ├── state/                     # Reducer · saved settings / share links · preset validation · variation state
-    ├── hooks/                     # Live preview (GPU / CPU) · preset thumbnails · variation cells
-    ├── components/                # Uploader · preview · variation grid · parameters · output · sidebar · guide
+    ├── state/                     # Reducer · saved settings / share links · preset validation · compare state
+    ├── hooks/                     # Live preview (GPU / CPU) · export · image input · shortcuts · presets · compare cells
+    ├── components/                # Stage · wobble list · get button · settings · compare · batch · guide
     ├── engine/                    # Noise, rendering, WebGL2, Worker jobs, GIF/APNG/MP4/PNG encoders, sprite sheets, batch ZIP
     └── utils/                     # Output size · file conversion · download
 ```
@@ -112,7 +115,7 @@ line-boil-studio/
 | Library | Used for |
 | --- | --- |
 | [React 18](https://react.dev) · [Vite](https://vite.dev) · [TypeScript](https://www.typescriptlang.org) | UI · build |
-| [Tailwind CSS](https://tailwindcss.com) · [Radix Slider](https://www.radix-ui.com) | Styling · sliders |
+| [Tailwind CSS](https://tailwindcss.com) | Styling |
 | [gifenc](https://github.com/mattdesl/gifenc) | GIF encoding |
 | [pako](https://github.com/nodeca/pako) | APNG compression (the encoder itself is custom) |
 | [mediabunny](https://mediabunny.dev) | MP4 (WebCodecs) |
@@ -146,3 +149,5 @@ Analytics (optional): set the repository variable `VITE_GOATCOUNTER_CODE` to a [
 ## 📄 License
 
 MIT
+
+The UI font `Line Boil Sans` is a subset of [IBM Plex Sans KR](https://github.com/IBM/plex), and the brush word uses outlines from [East Sea Dokdo](https://fonts.google.com/specimen/East+Sea+Dokdo). Both are under the [SIL Open Font License 1.1](public/fonts/OFL.txt).

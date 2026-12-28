@@ -102,18 +102,14 @@ export async function renderNoiseFields(
   return { fields: res.buffers.map((b) => new Float32Array(b)), w: res.w, h: res.h }
 }
 
-/** 결과 파일과, 화면에 못 보여 주는 결과(ZIP)일 때의 첫 프레임 PNG */
 export async function encodeAnimation(
   src: ImageData,
   spec: RenderSpec,
   seed: number,
   enc: EncodeOptions,
   opts: JobOptions = {},
-): Promise<{ blob: Blob; preview?: Blob }> {
+): Promise<Blob> {
   const res = await run({ kind: 'encode', ...base(src, spec, seed), ...enc }, opts)
   if (res.type !== 'encoded') throw new Error('인코딩 결과가 없습니다.')
-  return {
-    blob: new Blob([res.buffer], { type: res.mime }),
-    preview: res.preview ? new Blob([res.preview], { type: 'image/png' }) : undefined,
-  }
+  return new Blob([res.buffer], { type: res.mime })
 }

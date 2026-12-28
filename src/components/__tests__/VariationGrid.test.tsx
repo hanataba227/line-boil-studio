@@ -20,17 +20,19 @@ function setup(state: VariationState, extra: Partial<Parameters<typeof Variation
     onCount: vi.fn(),
     onReshuffle: vi.fn(),
     onNewPattern: vi.fn(),
-    onDownload: vi.fn(),
+    onTogglePlay: vi.fn(),
+    onClose: vi.fn(),
   }
   render(
     <VariationGrid
-      imageFile={img}
+      image={img}
       params={DEFAULT_PARAMS}
       seed={7}
       state={state}
       frames={{}}
       playing
       busy={false}
+      selectable
       {...handlers}
       {...extra}
     />,
@@ -39,17 +41,18 @@ function setup(state: VariationState, extra: Partial<Parameters<typeof Variation
 }
 
 describe('VariationGrid', () => {
-  it('칸 수만큼 보여 주고, 지금 설정과 같은 칸에 "현재" 표시', () => {
+  it('칸 수만큼 보여 주고, 지금 설정과 같은 칸에 "지금" 표시', () => {
     setup(seedState(6))
     const cells = screen.getAllByRole('listitem')
     expect(cells).toHaveLength(6)
-    expect(within(cells[0]).getByText('현재')).toBeInTheDocument()
-    expect(within(cells[1]).queryByText('현재')).not.toBeInTheDocument()
+    expect(within(cells[0]).getByRole('button')).toHaveAttribute('aria-current', 'true')
+    expect(within(cells[0]).getByText('무늬 1 (지금)')).toBeInTheDocument()
+    expect(within(cells[1]).getByRole('button')).not.toHaveAttribute('aria-current')
   })
 
   it('칸을 누르면 그 칸 순서로 적용 콜백', () => {
     const h = setup(seedState())
-    fireEvent.click(screen.getByRole('button', { name: '패턴 2 적용' }))
+    fireEvent.click(screen.getByRole('button', { name: '무늬 2 고르기' }))
     expect(h.onApply).toHaveBeenCalledWith(1)
   })
 
@@ -57,55 +60,65 @@ describe('VariationGrid', () => {
     vi.useFakeTimers()
     try {
       const h = setup(seedState())
-      const btn = screen.getByRole('button', { name: '패턴 3 적용' })
+      const btn = screen.getByRole('button', { name: '무늬 3 고르기' })
       fireEvent.pointerDown(btn)
       act(() => vi.advanceTimersByTime(400))
-      expect(screen.getByAltText('원본 비교')).toBeInTheDocument()
+      expect(screen.getByAltText('원본 그림')).toBeInTheDocument()
       fireEvent.pointerUp(btn)
       fireEvent.click(btn)
       expect(h.onApply).not.toHaveBeenCalled()
-      expect(screen.queryByAltText('원본 비교')).not.toBeInTheDocument()
+      expect(screen.queryByAltText('원본 그림')).not.toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('체크로 선택하고, 고른 칸이 없으면 받기 버튼이 꺼진다', () => {
+  it('체크로 받을 칸을 고르고, 샘플이면 체크가 없다', () => {
     const s = seedState()
     const h = setup(s)
-    expect(screen.getByRole('button', { name: '받을 칸을 고르세요' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('checkbox', { name: '패턴 2 선택' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '무늬 2 받을 목록에 넣기' }))
     expect(h.onToggleSelect).toHaveBeenCalledWith(s.cells[1].key)
   })
 
-  it('고른 칸 수를 받기 버튼에 보여 주고 누르면 받기 콜백', () => {
-    let s = seedState()
-    s = variationReducer(s, { type: 'TOGGLE_SELECT', key: s.cells[0].key })
-    s = variationReducer(s, { type: 'TOGGLE_SELECT', key: s.cells[2].key })
-    const h = setup(s)
-    fireEvent.click(screen.getByRole('button', { name: '선택한 2개 받기' }))
-    expect(h.onDownload).toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '🎲 선택 안 한 것 새로 섞기' }))
-    expect(h.onReshuffle).toHaveBeenCalled()
+  it.each([
+    ['긴 그림', 600, 2400],
+    ['납작한 그림', 2000, 600],
+  ])('%s: 체크가 그림을 가리지 않는다', (_, width, height) => {
+    setup(seedState(), { image: { ...img, width, height } })
+    expect(screen.getAllByRole('checkbox')[0].closest('label')).toHaveClass('bottom-0')
   })
 
-  it('생성 중에는 받기·새로 섞기를 막는다', () => {
-    let s = seedState()
-    s = variationReducer(s, { type: 'TOGGLE_SELECT', key: s.cells[0].key })
-    setup(s, { busy: true })
-    expect(screen.getByRole('button', { name: '선택한 1개 받기' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '🎲 선택 안 한 것 새로 섞기' })).toBeDisabled()
+  it('샘플 그림에서는 체크와 그 안내가 없다', () => {
+    setup(seedState(), { selectable: false })
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByText(/체크하세요/)).not.toBeInTheDocument()
+  })
+
+  it('새로 섞기와 돌아가기. 만드는 중이거나 모두 체크했으면 섞지 않는다', () => {
+    const h = setup(seedState())
+    fireEvent.click(screen.getByRole('button', { name: '새로 섞기' }))
+    expect(h.onReshuffle).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '한 장으로 돌아가기' }))
+    expect(h.onClose).toHaveBeenCalled()
+  })
+
+  it('만드는 중에는 새로 섞기를 막는다', () => {
+    const h = setup(seedState(), { busy: true })
+    const btn = screen.getByRole('button', { name: '새로 섞기' })
+    expect(btn).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(btn)
+    expect(h.onReshuffle).not.toHaveBeenCalled()
   })
 
   it('방식·개수 바꾸기', () => {
     const h = setup(seedState())
-    fireEvent.click(screen.getByRole('radio', { name: '프리셋 비교' }))
+    fireEvent.click(screen.getByRole('radio', { name: '떨림 종류' }))
     expect(h.onMode).toHaveBeenCalledWith('preset')
-    fireEvent.click(screen.getByRole('radio', { name: '9' }))
+    fireEvent.click(screen.getByRole('radio', { name: '9칸' }))
     expect(h.onCount).toHaveBeenCalledWith(9)
   })
 
-  it('프리셋 비교: 칸 아래 프리셋 이름, 개수 선택 대신 패턴 바꾸기', () => {
+  it('떨림 종류 비교: 칸 아래 이름, 칸 수 선택 없음, 섞기는 모든 칸의 무늬를 바꾼다', () => {
     const state: VariationState = {
       ...initialVariations,
       open: true,
@@ -114,10 +127,10 @@ describe('VariationGrid', () => {
     }
     const h = setup(state)
     expect(screen.getAllByRole('listitem')).toHaveLength(8)
-    expect(screen.getByText('섬세하게')).toBeInTheDocument()
-    expect(screen.getByText('내 거친 선')).toBeInTheDocument()
-    expect(screen.queryByRole('radiogroup', { name: '칸 개수' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '🎲 패턴 바꾸기' }))
+    expect(screen.getByRole('button', { name: '섬세하게 고르기' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '내 거친 선 고르기' })).toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: '칸 수' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '새로 섞기' }))
     expect(h.onNewPattern).toHaveBeenCalled()
   })
 })

@@ -1,19 +1,20 @@
 /**
  * 실시간 미리보기
  *
- * - GPU(WebGL2) 경로 (A6): Worker는 작은 노이즈 필드만 만들고, 변위는 셰이더가 매 프레임 계산.
+ * - GPU(WebGL2) 경로: Worker는 작은 노이즈 필드만 만들고, 변위는 셰이더가 매 프레임 계산.
  *   변형 강도·선만 떨기·민감도는 uniform이라 슬라이더를 움직이는 즉시 반영된다.
  *   블러·규모에 따른 강도 보정은 노이즈 필드와, 그림 크기에 따른 배율은 원본과 짝이라
  *   각각 새 필드·새 원본이 준비될 때 함께 바꾼다.
  * - CPU 경로 (폴백): Worker가 축소 해상도 프레임을 통째로 만들어 캔버스에 재생.
  *
  * 두 경로 모두 최종 출력과 같은 RenderSpec 규칙을 써서 같은 시드면 같은 모양이다.
- * maxPx를 키우면(B4 확대) 같은 패턴을 더 높은 해상도로 본다.
+ * 확대하면 같은 무늬를 더 높은 해상도로 본다.
+ * 그림을 바꾸면 새 그림이 준비될 때까지 이전 그림을 그대로 보여 준다 (화면이 비거나 흔들리지 않게).
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { CalcVersion, ImageFile, ProcessingParams } from '../types'
-import { PREVIEW_MAX_PX, frameKey, noiseKey } from '../constants/presets'
+import { PREVIEW_PX, frameKey, noiseKey } from '../constants/presets'
 import { loadImage, rasterize } from '../engine/image'
 import { isAbortError, renderNoiseFields, renderPreviewFrames } from '../engine/frame-client'
 import { buildSpec, noiseGain, sizeGain } from '../engine/spec'
@@ -22,27 +23,28 @@ import { GlBoilRenderer } from '../engine/webgl'
 
 const DEBOUNCE_MS = 180
 const GPU_DEBOUNCE_MS = 40
-/** CPU 폴백은 프레임을 통째로 메모리에 들고 있어 확대 해상도를 낮게 제한 */
-const CPU_MAX_PX = 1024
 
-export interface LivePreviewState {
-  isRendering: boolean
-  error: string | null
-  /** GPU 경로 사용 중 */
-  gpu: boolean
+export interface LivePreviewOptions {
+  playing?: boolean
+  zoomed?: boolean
+  /** 캔버스에 새 프레임을 그릴 때마다 (작은 미리보기가 같은 그림을 베껴 쓴다) */
+  onDraw?: () => void
 }
 
+/** 보여 줄 수 없으면 이유를, 아니면 null을 돌려준다 */
 export function useLivePreview(
   canvasRef: RefObject<HTMLCanvasElement | null>,
-  imageFile: ImageFile | null,
+  imageFile: ImageFile,
   params: ProcessingParams,
   seed: number,
-  playing = true,
-  maxPx = PREVIEW_MAX_PX,
-): LivePreviewState {
+  { playing = true, zoomed = false, onDraw }: LivePreviewOptions = {},
+): string | null {
+  const drawn = useRef(onDraw)
+  drawn.current = onDraw
   const [src, setSrc] = useState<{ data: ImageData; factor: number; origW: number; origH: number } | null>(null)
   const [frames, setFrames] = useState<ImageData[]>([])
-  const [isRendering, setIsRendering] = useState(false)
+  /** 그림을 여는 오류와 떨림을 계산하는 오류는 따로 생기고 따로 풀린다 */
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   // GPU 렌더러: 캔버스 하나에 컨텍스트 종류는 하나뿐이라 마운트 때 한 번 결정한다
@@ -61,13 +63,12 @@ export function useLivePreview(
   }, [canvasRef])
 
   const canvas = canvasKey(params)
-  const limit = gl ? Math.min(maxPx, gl.maxSize) : Math.min(maxPx, CPU_MAX_PX)
+  const px = zoomed ? 'zoom' : 'fit'
+  const limit = gl ? Math.min(PREVIEW_PX.gpu[px], gl.maxSize) : PREVIEW_PX.cpu[px]
 
   // 1) 이미지/배경/여백/비율/해상도가 바뀌면 축소 원본 준비
   useEffect(() => {
-    setFrames([])
-    setSrc(null)
-    if (!imageFile) return
+    if (!glDecided) return
     let cancelled = false
     loadImage(imageFile.dataUrl)
       .then((img) => {
@@ -79,16 +80,17 @@ export function useLivePreview(
           origW: imageFile.width,
           origH: imageFile.height,
         })
+        setLoadError(null)
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err))
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : String(err))
       })
     return () => {
       cancelled = true
     }
     // params 중 캔버스에 영향을 주는 값은 canvas 키로 비교한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imageFile, canvas, limit])
+  }, [imageFile, canvas, limit, glDecided])
 
   const { strength, lineOnly, lineSensitivity, fps } = params
   const noise = noiseKey(params)
@@ -107,24 +109,21 @@ export function useLivePreview(
 
   // 노이즈 필드는 모양(시드·프레임 수·규모·블러·방식·여백)이 바뀔 때만 다시 만든다
   useEffect(() => {
-    if (!gl || !imageFile) return
+    if (!gl) return
     const ctrl = new AbortController()
     const spec = buildSpec(params, imageFile.width, imageFile.height, 1)
     const next = { calc: params.calc, gain: noiseGain(params) }
     const timer = setTimeout(() => {
-      setIsRendering(true)
       setError(null)
       renderNoiseFields(spec, seed, { signal: ctrl.signal })
         .then(({ fields, w, h }) => {
           gl.setFields(fields, w, h)
           field.current = next
           setGlVersion((v) => v + 1)
-          setIsRendering(false)
         })
         .catch((err: unknown) => {
           if (isAbortError(err)) return
           setError(err instanceof Error ? err.message : String(err))
-          setIsRendering(false)
         })
     }, GPU_DEBOUNCE_MS)
     return () => {
@@ -145,6 +144,7 @@ export function useLivePreview(
         lineOnly,
         lineThreshold: 1 - lineSensitivity,
       })
+      drawn.current?.()
     }
     draw(false)
     if (!playing) return
@@ -156,21 +156,18 @@ export function useLivePreview(
   const cpu = glDecided && !gl
 
   useEffect(() => {
-    if (!cpu || !src || !imageFile) return
+    if (!cpu || !src) return
     const ctrl = new AbortController()
     const spec = buildSpec(params, imageFile.width, imageFile.height, src.factor)
     const timer = setTimeout(() => {
-      setIsRendering(true)
       setError(null)
       renderPreviewFrames(src.data, spec, seed, { signal: ctrl.signal })
         .then((res) => {
           setFrames(res)
-          setIsRendering(false)
         })
         .catch((err: unknown) => {
           if (isAbortError(err)) return
           setError(err instanceof Error ? err.message : String(err))
-          setIsRendering(false)
         })
     }, DEBOUNCE_MS)
     return () => {
@@ -192,6 +189,7 @@ export function useLivePreview(
     const draw = () => {
       frameIdx.current = (frameIdx.current + 1) % frames.length
       ctx.putImageData(frames[frameIdx.current], 0, 0)
+      drawn.current?.()
     }
     draw()
     if (!playing) return
@@ -199,5 +197,5 @@ export function useLivePreview(
     return () => clearInterval(id)
   }, [cpu, canvasRef, frames, fps, playing])
 
-  return { isRendering, error, gpu: !!gl }
+  return loadError ?? error
 }

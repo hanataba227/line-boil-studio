@@ -5,50 +5,46 @@ const token = (name) => `rgb(var(--${name}) / <alpha-value>)`
 export default {
   content: ['./index.html', './en/index.html', './src/**/*.{ts,tsx}'],
   theme: {
+    // 기본 팔레트를 쓰지 않도록 통째로 바꾼다
+    colors: {
+      transparent: 'transparent',
+      current: 'currentColor',
+      bg: token('bg'),
+      glow: token('glow'),
+      surface: token('surface'),
+      deep: token('deep'),
+      line: { DEFAULT: token('line'), strong: token('line-strong') },
+      ink: { DEFAULT: token('ink'), body: token('ink-body') },
+      primary: { DEFAULT: token('primary'), hover: token('primary-hover') },
+      focus: token('focus'),
+      danger: token('danger'),
+    },
+    // 14px보다 작은 글자는 쓰지 않는다. 글자 크기 설정을 따르도록 rem으로 둔다
+    fontSize: {
+      sm: '0.875rem',
+      ui: '0.9375rem',
+      base: '1rem',
+      list: '1.0625rem',
+      cta: '1.125rem',
+      title: '1.5rem',
+    },
+    // 뒤에 있는 조건이 앞의 조건을 이긴다.
+    // 브라우저의 글자 크기를 키우면 좁은 화면 배치로 넘어가게 em으로 둔다 (1em = 16px)
+    screens: {
+      wide: { raw: '(min-width: 58.8125em)' },
+      /** 흔한 노트북 창: 떨림 이름만 두 열 */
+      short: { raw: '(min-width: 58.8125em) and (max-height: 48.75em)' },
+      // wide와 사이에 빈틈이 없게 한다 (글자 크기에 따라 창 폭이 그 사이에 걸릴 수 있다)
+      narrow: { raw: '(max-width: 58.8124em)' },
+      /** 작은 미리보기를 위에 붙여도 되는 휴대폰 */
+      mini: { raw: '(max-width: 58.8124em) and (min-height: 37.5em)' },
+      phone: { raw: '(max-width: 30em)' },
+      tiny: { raw: '(max-width: 23.75em)' },
+      /** 화면을 크게 확대했거나 휴대폰을 가로로 들었을 때 */
+      low: { raw: '(max-height: 31.25em)' },
+    },
     extend: {
-      colors: {
-        brand: {
-          DEFAULT: token('brand'),
-          hover: token('brand-hover'),
-          active: token('brand-active'),
-          subtle: token('brand-subtle'),
-          muted: token('brand-muted'),
-        },
-        surface: {
-          DEFAULT: token('surface'),
-          muted: token('surface-muted'),
-          sunken: token('surface-sunken'),
-          hover: token('surface-hover'),
-          strong: token('surface-strong'),
-          stronger: token('surface-stronger'),
-          inverse: token('surface-inverse'),
-        },
-        line: {
-          DEFAULT: token('line'),
-          strong: token('line-strong'),
-          subtle: token('line-subtle'),
-        },
-        ink: {
-          DEFAULT: token('ink'),
-          strong: token('ink-strong'),
-          secondary: token('ink-secondary'),
-          muted: token('ink-muted'),
-          subtle: token('ink-subtle'),
-          faint: token('ink-faint'),
-        },
-        warning: token('warning'),
-        danger: {
-          DEFAULT: token('danger'),
-          strong: token('danger-strong'),
-          subtle: token('danger-subtle'),
-          line: token('danger-line'),
-        },
-      },
-      // 줄 높이는 지정하지 않는다 (부모에서 상속 — 예전 text-[11px]·text-[10px]와 같은 동작)
-      fontSize: {
-        caption: '11px',
-        micro: '10px',
-      },
+      borderRadius: { DEFAULT: '10px', art: '4px' },
     },
   },
   plugins: [],

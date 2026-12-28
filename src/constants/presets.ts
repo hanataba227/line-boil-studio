@@ -135,6 +135,9 @@ export const DEFAULT_PARAMS: ProcessingParams = {
   spriteLayout: 'grid',
 }
 
+/** 처음 온 사람과 "처음 설정으로"에 쓰는 설정. 무엇을 하는 도구인지 바로 보이게 센 떨림으로 시작한다 */
+export const START_PARAMS: ProcessingParams = { ...DEFAULT_PARAMS, ...PRESETS.find((p) => p.id === 'bold')!.params }
+
 /**
  * 설정 링크에 없는 값을 채우는 고정값. 나중에 DEFAULT_PARAMS를 바꿔도 예전 링크의 결과가 달라지지 않게
  * 따로 두며, 바꾸지 않는다. (calc가 없는 링크는 예전 계산)
@@ -179,5 +182,8 @@ export const LINE_SENSITIVITY_LIMITS = { min: 0.1, max: 0.9, step: 0.05 } as con
 /** 출력 최대 변 길이(px) */
 export const MAX_OUTPUT_PX = 4096
 
-/** 실시간 미리보기 최대 변 길이(px) */
-export const PREVIEW_MAX_PX = 480
+/** 실시간 미리보기 최대 변 길이(px). CPU는 프레임을 통째로 메모리에 들고 있어 낮게 둔다 */
+export const PREVIEW_PX = {
+  gpu: { fit: 1024, zoom: 2048 },
+  cpu: { fit: 640, zoom: 1024 },
+} as const

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { decodeSettings, encodeSettings, initialSettings, saveSettings, SETTINGS_KEY } from '../persist'
-import { DEFAULT_PARAMS, LINK_DEFAULTS, LINK_SEED, PRESETS } from '../../constants/presets'
+import { DEFAULT_PARAMS, LINK_DEFAULTS, LINK_SEED, PRESETS, START_PARAMS, findPreset } from '../../constants/presets'
 import type { ProcessingParams } from '../../types'
 
 const custom: ProcessingParams = {
@@ -71,14 +71,15 @@ describe('설정 직렬화', () => {
 describe('initialSettings', () => {
   beforeEach(() => localStorage.clear())
 
-  it('저장된 설정이 없으면 기본값', () => {
+  it('저장된 설정이 없으면 처음 설정(강하게)', () => {
     const s = initialSettings('', 42)
-    expect(s.params).toEqual(DEFAULT_PARAMS)
+    expect(s.params).toEqual(START_PARAMS)
+    expect(findPreset(s.params)).toEqual({ id: 'bold', level: 'high' })
     expect(s.seed).toBe(42)
     expect(s.fromLink).toBe(false)
   })
 
-  it('저장된 설정을 불러온다 (C2)', () => {
+  it('저장된 설정을 불러온다', () => {
     saveSettings({ params: custom, seed: 7 })
     expect(localStorage.getItem(SETTINGS_KEY)).toBeTruthy()
     const s = initialSettings('', 42)
@@ -86,7 +87,7 @@ describe('initialSettings', () => {
     expect(s.seed).toBe(7)
   })
 
-  it('공유 링크가 저장된 설정보다 우선한다 (C1)', () => {
+  it('공유 링크가 저장된 설정보다 우선한다', () => {
     saveSettings({ params: custom, seed: 7 })
     const hash = '#' + encodeSettings({ params: { ...DEFAULT_PARAMS, frameCount: 4 }, seed: 99 })
     const s = initialSettings(hash, 42)
