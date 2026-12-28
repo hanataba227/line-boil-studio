@@ -2,9 +2,15 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { DEFAULT_PARAMS } from '../../constants/presets'
 import { strengthGain } from '../../engine/spec'
+import { HoldMask } from '../../state/hold-mask'
 import type { ImageFile, ProcessingParams } from '../../types'
 
 const draws: number[] = []
+/** 그릴 때마다: 선을 찾은 방식과 그때 올라가 있던 지도·고정 */
+const looks: { line: number; map: string | null; held: boolean }[] = []
+const lineJobs: { name: string; resolve: () => void }[] = []
+/** true면 선 지도가 resolve를 부를 때까지 오지 않는다 */
+let slowLines = false
 let gate: Promise<void> | null = null
 const noise = vi.fn()
 
@@ -21,10 +27,21 @@ vi.mock('../../engine/frame-client', () => ({
     return { fields: [new Float32Array(8)], w: 2, h: 2 }
   },
 }))
+vi.mock('../../engine/lines', () => ({
+  lineMapFor: (image: ImageFile, sensitivity: number) =>
+    new Promise((resolve) => {
+      const map = { data: new Uint8Array(1), w: 1, h: 1, empty: false, id: `${image.name}:${sensitivity}` }
+      const done = () => resolve(map)
+      lineJobs.push({ name: map.id, resolve: done })
+      if (!slowLines) done()
+    }),
+}))
 vi.mock('../../engine/webgl', () => ({
   GlBoilRenderer: {
     create: () => {
       let fields = 0
+      let map: string | null = null
+      let held = false
       return {
         maxSize: 4096,
         get frameCount() {
@@ -35,7 +52,13 @@ vi.mock('../../engine/webgl', () => ({
         },
         setSource: () => {},
         setFields: (f: unknown[]) => (fields = f.length),
-        draw: (_i: number, u: { strength: number }) => draws.push(u.strength),
+        setLines: (m: { id: string } | null) => (map = m?.id ?? null),
+        setHold: (m: unknown) => (held = !!m),
+        draw: (_i: number, u: { strength: number; lineOnly: boolean; lineVer: number }) => {
+          if (u.lineOnly && u.lineVer === 2 && !map) throw new Error('선 지도가 없습니다.')
+          draws.push(u.strength)
+          looks.push({ line: u.lineOnly ? u.lineVer : 0, map, held })
+        },
         dispose: () => {},
       }
     },
@@ -50,6 +73,9 @@ const last = () => draws[draws.length - 1]
 
 beforeEach(() => {
   draws.length = 0
+  looks.length = 0
+  lineJobs.length = 0
+  slowLines = false
   gate = null
   noise.mockClear()
 })
@@ -226,5 +252,94 @@ describe('새 무늬가 살아나는 연출', () => {
     expect(starts).toBeGreaterThanOrEqual(1)
     expect(starts).toBeLessThanOrEqual(4)
     expect(last()).toBeCloseTo(FULL)
+  })
+})
+
+describe('선 지도를 기다리는 동안', () => {
+  const lined: ProcessingParams = { ...DEFAULT_PARAMS, lineOnly: true, lineVer: 2 }
+  const FULL = strengthGain(lined, image.width, image.height) * FACTOR
+  const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)))
+  const start = (p = lined) => {
+    const canvas = { current: document.createElement('canvas') }
+    return renderHook(({ p, img }) => useLivePreview(canvas, img, p, 1, {}), { initialProps: { p, img: image } })
+  }
+
+  it('새 그림을 멈춘 채 바로 보여 주고, 지도가 오면 살아난다', async () => {
+    slowLines = true
+    start()
+    await waitFor(() => expect(draws.length).toBeGreaterThan(0))
+    await wait(100)
+    expect(new Set(draws)).toEqual(new Set([0]))
+    draws.length = 0
+    lineJobs[0].resolve()
+    await wait(10)
+    await wait(550)
+    expect(draws[0]).toBeLessThan(FULL * 0.1)
+    expect(last()).toBeCloseTo(FULL)
+    expect(looks[looks.length - 1]).toMatchObject({ line: 2, map: 'a:0.6' })
+  })
+
+  it('떨고 있던 그림에서 켜면 지도가 올 때까지 하던 대로 떨고, 민감도를 바꾸면 전의 지도로 떤다', async () => {
+    const { rerender } = start(DEFAULT_PARAMS)
+    await waitFor(() => expect(draws.length).toBeGreaterThan(0))
+    slowLines = true
+    looks.length = draws.length = 0
+    rerender({ p: lined, img: image })
+    await wait(100)
+    expect(looks.every((l) => l.line === 0)).toBe(true)
+    expect(Math.min(...draws)).toBeCloseTo(FULL)
+    lineJobs[0].resolve()
+    await wait(50)
+    expect(looks[looks.length - 1]).toMatchObject({ line: 2, map: 'a:0.6' })
+    rerender({ p: { ...lined, lineSensitivity: 0.8 }, img: image })
+    await wait(150)
+    expect(looks[looks.length - 1]).toMatchObject({ line: 2, map: 'a:0.6' })
+    lineJobs[1].resolve()
+    await wait(50)
+    expect(looks[looks.length - 1].map).toBe('a:0.8')
+    expect(last()).toBeCloseTo(FULL)
+  })
+
+  it('다른 그림의 지도로 그리지 않는다', async () => {
+    const { rerender } = start()
+    await waitFor(() => expect(last()).toBeCloseTo(FULL))
+    slowLines = true
+    rerender({ p: lined, img: { ...image, name: 'b', dataUrl: 'data:b' } })
+    await wait(150)
+    expect(last()).toBe(0)
+    lineJobs[lineJobs.length - 1].resolve()
+    await wait(10)
+    await wait(550)
+    expect(looks[looks.length - 1].map).toBe('b:0.6')
+    expect(last()).toBeCloseTo(FULL)
+  })
+
+  it('예전 방식에서는 지도를 만들지 않는다', async () => {
+    start({ ...lined, lineVer: 1 })
+    await waitFor(() => expect(last()).toBeCloseTo(FULL))
+    expect(lineJobs).toHaveLength(0)
+    expect(looks[looks.length - 1].line).toBe(1)
+  })
+})
+
+describe('떨지 않을 곳', () => {
+  it('칠하면 멈춰 있어도 바로 다시 그리고, 재생 타이머를 다시 시작하지 않는다', async () => {
+    const hold = new HoldMask(image)
+    const canvas = { current: document.createElement('canvas') }
+    const timers = vi.spyOn(globalThis, 'setInterval')
+    renderHook(() => useLivePreview(canvas, image, DEFAULT_PARAMS, 1, { hold }))
+    await waitFor(() => expect(draws.length).toBeGreaterThan(0))
+    expect(looks[looks.length - 1].held).toBe(false)
+    const before = timers.mock.calls.filter(([, ms]) => ms === 1000 / DEFAULT_PARAMS.fps).length
+    act(() => {
+      hold.begin()
+      hold.line({ x: 100, y: 100 }, { x: 200, y: 200 }, 50, false)
+    })
+    await waitFor(() => expect(looks[looks.length - 1].held).toBe(true))
+    act(() => hold.end())
+    act(() => hold.clear())
+    await waitFor(() => expect(looks[looks.length - 1].held).toBe(false))
+    expect(timers.mock.calls.filter(([, ms]) => ms === 1000 / DEFAULT_PARAMS.fps)).toHaveLength(before)
+    timers.mockRestore()
   })
 })

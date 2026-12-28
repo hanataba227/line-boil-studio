@@ -32,6 +32,8 @@ interface Props {
   summary: string
   /** 다른 앱 안에서 열린 화면인가 */
   inApp: boolean
+  /** 지금 그림에 떨지 않을 곳을 칠해 두었는가. 여기에는 들어가지 않는다고 알린다 */
+  painted: boolean
   /** 닫은 뒤 포커스가 돌아갈 부품 */
   returnTo: RefObject<HTMLElement | null>
   onClose: () => void
@@ -82,7 +84,7 @@ const STATUS_STYLE: Record<QueueItem['status'], string> = {
   failed: 'font-semibold text-danger',
 }
 
-export default function BatchPanel({ params, seed, summary, inApp, returnTo, onClose }: Props) {
+export default function BatchPanel({ params, seed, summary, inApp, painted, returnTo, onClose }: Props) {
   const t = useT()
   const q = useBatchQueue(params, seed, t.uploader)
   const { items, running } = q
@@ -277,6 +279,7 @@ export default function BatchPanel({ params, seed, summary, inApp, returnTo, onC
             {first && <p className="truncate text-ink">{t.batch.previewOf(first.file.name)}</p>}
             <p>{summary}</p>
             <p>{t.batch.sameSettings}</p>
+            {painted && <p>{t.batch.paintedSkipped}</p>}
           </div>
         </div>
 

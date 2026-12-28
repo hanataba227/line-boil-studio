@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, type Dispatch } from 'react'
 import type { ImageFile, ProcessingParams, SavedFile } from '../types'
+import type { HoldMask } from '../state/hold-mask'
 import type { Action, ExtendedAppState } from '../state/reducer'
 import { encodeSettings } from '../state/persist'
 import { cellParams, cellTag, type VariationState } from '../state/variations'
@@ -17,6 +18,7 @@ import { MP4_UNSUPPORTED, supportsMp4 } from '../engine/mp4-dims'
 import { findPurpose } from '../constants/purposes'
 import { revokeLater, saveUrl } from '../utils/download'
 import { doneText } from '../utils/done-text'
+import { useHoldVersion } from './useHoldVersion'
 import { track } from '../analytics'
 import { PARAM_LIMITS } from '../constants/presets'
 import type { Messages } from '../i18n'
@@ -25,6 +27,8 @@ interface Options {
   state: ExtendedAppState
   dispatch: Dispatch<Action>
   vars: VariationState
+  /** 지금 그림에 칠해 둔 떨지 않을 곳 */
+  hold: HoldMask
   /** 지금 떨림이 받은 링크 그대로인가 */
   received: boolean
   inApp: boolean
@@ -47,7 +51,7 @@ function errorText(err: unknown, img: ImageFile, params: ProcessingParams, t: Me
   return t.app.failed(raw)
 }
 
-export function useExport({ state, dispatch, vars, received, inApp, notify, report, t }: Options) {
+export function useExport({ state, dispatch, vars, hold, received, inApp, notify, report, t }: Options) {
   const { imageFile, params, seed, file } = state
   const abort = useRef<AbortController | null>(null)
   /** 비교 화면에서 체크한 칸 */
@@ -89,13 +93,21 @@ export function useExport({ state, dispatch, vars, received, inApp, notify, repo
     dispatch({ type: 'SET_ERROR', payload: null })
   }, [dispatch])
 
+  // 칠한 것이 바뀌면 만들어 둔 파일은 화면과 다르다
+  const holdVersion = useHoldVersion(hold)
+  useEffect(() => {
+    if (holdVersion > 0) dispatch({ type: 'HOLD_CHANGED' })
+  }, [hold, holdVersion, dispatch])
+
   const make = async (img: ImageFile) => {
     abort.current?.abort()
     const ctrl = new AbortController()
     abort.current = ctrl
     dispatch({ type: 'START' })
     let lastPct = -1
+    const held = hold.image === img ? hold.snapshot() : null
     const opts = {
+      hold: held,
       signal: ctrl.signal,
       onProgress: (p: number) => {
         const pct = Math.round(p * 100)
@@ -121,7 +133,9 @@ export function useExport({ state, dispatch, vars, received, inApp, notify, repo
       track(picks.length > 0 ? 'variation-download' : `generate-${params.outputFormat}`)
       if (purpose) track(`purpose-${purpose}`)
       if (received && picks.length === 0) track('link-make')
-      if (encodeSettings(latest.current) !== encodeSettings({ params, seed })) {
+      if (held) track('pin-make')
+      if (picks.length === 0 && params.lineOnly && params.lineVer === 1) track('line-old-make')
+      if (encodeSettings(latest.current) !== encodeSettings({ params, seed }) || hold.version !== holdVersion) {
         revokeLater(objectUrl)
         dispatch({ type: 'STOP' })
         report([failed && t.compare.saved(done ?? 0, failed), t.get.stale, inApp && t.get.inAppDone].filter(Boolean).join(' '))

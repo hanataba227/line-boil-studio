@@ -42,6 +42,8 @@ export default {
       tiny: { raw: '(max-width: 23.75em)' },
       /** 화면을 크게 확대했거나 휴대폰을 가로로 들었을 때 */
       low: { raw: '(max-height: 31.25em)' },
+      /** 가로로 든 휴대폰: 칠하는 창의 도구를 오른쪽에 둔다 */
+      side: { raw: '(max-height: 31.25em) and (min-width: 37.5em)' },
     },
     extend: {
       borderRadius: { DEFAULT: '10px', art: '4px' },

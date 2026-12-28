@@ -3,16 +3,19 @@
  *
  * 'frames': 미리보기용 프레임 배열 반환 (작은 해상도)
  * 'noise' : GPU 미리보기용 노이즈 필드만 (dx,dy 인터리브)
+ * 'lines' : 선 지도 (lineVer 2의 "선만 떨기")
  * 'encode': 프레임을 하나씩 렌더하자마자 인코딩 → 결과 바이트만 반환
  *   GIF / APNG / MP4: 애니메이션 한 파일
  *   PNG_SEQ: 프레임마다 PNG + frames.json → 무압축 ZIP (첫 프레임 PNG를 미리보기로 따로 보냄)
  *   SPRITE: 모든 프레임을 한 장의 PNG 시트로
  */
 
-import { GIFEncoder, applyPalette, quantize, type ColorFormat, type Palette } from 'gifenc'
+import { GIFEncoder, quantize, type Palette } from 'gifenc'
 import { zipSync } from 'fflate'
 import type { OutputFormat, SpriteLayout } from '../types'
 import { ApngWriter, encodePng } from './apng'
+import { colorMapper } from './color-map'
+import { lineContrast, lineMap, type LineContrast, type LineMap } from './linemap'
 import { forEachFrame, generateFrames, noiseFrames, type RenderSpec } from './render'
 import { blitFrame, spriteSize } from './sprite'
 
@@ -24,7 +27,15 @@ interface JobBase {
   seed: number
 }
 
+/** 선 지도 만들기. 그림이 바뀌면 source, 민감도만 바뀌면 전에 받은 contrast를 넘긴다 */
+export interface LinesJob {
+  kind: 'lines'
+  sensitivity: number
+  from: { source: ArrayBuffer; w: number; h: number; side: number } | { contrast: LineContrast }
+}
+
 export type JobRequest =
+  | LinesJob
   | (JobBase & { kind: 'frames' })
   | (JobBase & { kind: 'noise' })
   | (JobBase & EncodeOptions & { kind: 'encode' })
@@ -44,6 +55,7 @@ export type JobMessage =
   | { type: 'progress'; done: number; total: number }
   | { type: 'frames'; buffers: ArrayBuffer[] }
   | { type: 'noise'; buffers: ArrayBuffer[]; w: number; h: number }
+  | { type: 'lines'; contrast: LineContrast; map: LineMap }
   | { type: 'encoded'; buffer: ArrayBuffer; mime: string }
   | { type: 'error'; message: string }
 
@@ -62,28 +74,30 @@ function thresholdAlpha(d: Uint8ClampedArray): void {
 }
 
 /** 첫 프레임으로 공용 팔레트를 만든다 (프레임 간 색 깜빡임 방지) */
-function buildPalette(data: Uint8ClampedArray, transparent: boolean): { palette: Palette; format: ColorFormat; tIndex: number } {
-  if (!transparent) return { palette: quantize(data, 256, { format: 'rgb565' }), format: 'rgb565', tIndex: -1 }
+function buildPalette(data: Uint8ClampedArray, transparent: boolean): { palette: Palette; tIndex: number } {
+  if (!transparent) return { palette: quantize(data, 256, { format: 'rgb565' }), tIndex: -1 }
   const palette = quantize(data, 255, { format: 'rgba4444', oneBitAlpha: true })
   let tIndex = palette.findIndex((c) => c[3] === 0)
   if (tIndex < 0) {
     palette.push([0, 0, 0, 0])
     tIndex = palette.length - 1
   }
-  return { palette, format: 'rgba4444', tIndex }
+  return { palette, tIndex }
 }
 
 function encodeGif(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): Uint8Array {
   const { width: w, height: h, spec, seed, transparent } = req
   const gif = GIFEncoder()
   const delay = Math.round(1000 / req.fps)
-  let pal: ReturnType<typeof buildPalette> | null = null
+  let pal: (ReturnType<typeof buildPalette> & { map: ReturnType<typeof colorMapper> }) | null = null
 
   forEachFrame(src, spec, seed, (frame, i) => {
     if (transparent) thresholdAlpha(frame.data)
-    if (!pal) pal = buildPalette(frame.data, transparent)
-    const index = applyPalette(frame.data, pal.palette, pal.format)
-    gif.writeFrame(index, w, h, {
+    if (!pal) {
+      const p = buildPalette(frame.data, transparent)
+      pal = { ...p, map: colorMapper(frame.data, p.palette, transparent) }
+    }
+    gif.writeFrame(pal.map(frame.data), w, h, {
       palette: i === 0 ? pal.palette : undefined,
       delay,
       repeat: 0,
@@ -99,14 +113,16 @@ function encodeGif(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData,
 function encodeApng(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): Uint8Array {
   const { width, height, spec, seed, transparent, compact } = req
   let writer: ApngWriter | null = null
-  let palette: Palette | null = null
-  const format: ColorFormat = transparent ? 'rgba4444' : 'rgb565'
+  let map: ReturnType<typeof colorMapper> | null = null
 
   forEachFrame(src, spec, seed, (frame, i) => {
     if (compact) {
-      if (!palette) palette = quantize(frame.data, 256, { format })
-      writer ??= new ApngWriter({ width, height, frameCount: spec.frameCount, delayMs: 1000 / req.fps, palette })
-      writer.addFrame(applyPalette(frame.data, palette, format))
+      if (!writer || !map) {
+        const palette = quantize(frame.data, 256, { format: transparent ? 'rgba4444' : 'rgb565' })
+        writer = new ApngWriter({ width, height, frameCount: spec.frameCount, delayMs: 1000 / req.fps, palette })
+        map = colorMapper(frame.data, palette, transparent)
+      }
+      writer.addFrame(map(frame.data))
     } else {
       writer ??= new ApngWriter({ width, height, frameCount: spec.frameCount, delayMs: 1000 / req.fps })
       writer.addFrame(frame.data)
@@ -149,6 +165,16 @@ function encodeSprite(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageDa
 
 export async function executeJob(req: JobRequest, post: Post): Promise<void> {
   try {
+    if (req.kind === 'lines') {
+      const { from } = req
+      const contrast =
+        'contrast' in from
+          ? from.contrast
+          : lineContrast(new ImageData(new Uint8ClampedArray(from.source), from.w, from.h), from.side)
+      const map = lineMap(contrast, req.sensitivity)
+      post({ type: 'lines', contrast, map }, [contrast.data.buffer as ArrayBuffer, map.data.buffer as ArrayBuffer])
+      return
+    }
     if (req.kind === 'noise') {
       const buffers: ArrayBuffer[] = []
       for (const f of noiseFrames(req.spec, req.seed)) {

@@ -1,4 +1,5 @@
 import type { Placement } from './canvas'
+import { lineMapSize } from './linemap'
 
 export function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -32,4 +33,10 @@ export function rasterize(
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(image, x, y, w, h)
   return ctx.getImageData(0, 0, canvas.width, canvas.height)
+}
+
+/** 선 지도용 원본: 배치와 바탕색 없이 그림만 줄인다. side는 lineContrast에 넘긴다 */
+export function rasterizeForLines(image: CanvasImageSource, imgW: number, imgH: number): { img: ImageData; side: number } {
+  const { w, h, side } = lineMapSize(imgW, imgH)
+  return { img: rasterize(image, { width: w, height: h, x: 0, y: 0, w, h, factor: w / imgW }, null), side }
 }

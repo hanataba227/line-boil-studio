@@ -31,6 +31,14 @@ describe('내 프리셋 읽기', () => {
     expect(bad.params).toMatchObject({ style: 'jitter', lineOnly: false, lineSensitivity: 0.9 })
   })
 
+  it('선을 찾는 방식: 적혀 있지 않은 선만 떨기는 예전 방식으로 남긴다', () => {
+    const ver = (params: object) => sanitizePresets([{ id: 'a', name: 'a', params: { ...effect, ...params } }])[0].params.lineVer
+    expect(ver({ lineOnly: true })).toBe(1)
+    expect(ver({ lineOnly: true, lineVer: 2 })).toBe(2)
+    expect(ver({ lineOnly: true, lineVer: 9 })).toBe(1)
+    expect(ver({})).toBe(2)
+  })
+
   it('손상된 저장 내용은 무시한다', () => {
     localStorage.setItem(CUSTOM_PRESETS_KEY, '{깨짐')
     expect(loadCustomPresets()).toEqual([])

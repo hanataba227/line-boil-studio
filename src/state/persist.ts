@@ -12,6 +12,8 @@ import {
   PADDING_LIMITS,
   PARAM_LIMITS,
   START_PARAMS,
+  findPreset,
+  lineVerOf,
   modernPreset,
 } from '../constants/presets'
 import { CANVAS_RATIOS } from '../engine/canvas'
@@ -46,6 +48,8 @@ export function encodeSettings({ params: p, seed }: Settings): string {
   // 1이어도 항상 적는다 — 생략하면 calc가 생기기 전에 저장한 설정과 구분할 수 없다
   q.set('calc', String(p.calc))
   q.set('sty', p.style === 'smooth' ? 's' : 'j')
+  // lo보다 앞에 둔다 — 링크는 lo까지 읽히면 떨림 값이 온전하다고 본다 (readLink)
+  q.set('lv', String(p.lineVer))
   q.set('lo', p.lineOnly ? '1' : '0')
   q.set('fmt', p.outputFormat)
   q.set('os', String(p.outputScale))
@@ -75,6 +79,8 @@ export function decodeSettings(str: string): { params: Partial<ProcessingParams>
   if (calc === '1' || calc === '2') params.calc = calc === '2' ? 2 : 1
   const sty = q.get('sty')
   if (sty === 's' || sty === 'j') params.style = sty === 's' ? 'smooth' : 'jitter'
+  const lv = q.get('lv')
+  if (lv === '1' || lv === '2') params.lineVer = lv === '2' ? 2 : 1
   const lo = q.get('lo')
   if (lo === '0' || lo === '1') params.lineOnly = lo === '1'
   const fmt = q.get('fmt')
@@ -122,11 +128,16 @@ export function loadSettings(): ReturnType<typeof decodeSettings> {
   }
 }
 
-/** calc가 생기기 전에 저장한 설정: 예전 기본 프리셋이면 지금 값으로, 직접 조절한 값이면 예전 계산 그대로 */
+/**
+ * calc나 lineVer가 생기기 전에 저장한 설정:
+ * 기본 프리셋을 골라 둔 것이면 지금 값으로, 직접 조절한 값이면 예전 방식 그대로
+ */
 function restoreStored(saved: Partial<ProcessingParams>): ProcessingParams {
-  if (saved.calc) return { ...DEFAULT_PARAMS, ...saved }
-  const old: ProcessingParams = { ...DEFAULT_PARAMS, ...saved, calc: 1 }
-  return { ...old, ...modernPreset(old) }
+  const params: ProcessingParams = { ...DEFAULT_PARAMS, ...saved, calc: saved.calc ?? 1 }
+  // lineVer 말고 모두 기본 프리셋과 같은가
+  const preset = !saved.lineVer && findPreset({ ...params, lineVer: 2 })
+  params.lineVer = preset ? 2 : lineVerOf(params.lineOnly, saved.lineVer)
+  return saved.calc ? params : { ...params, ...modernPreset(params) }
 }
 
 /** 이 브라우저에서 쓸 수 있는 설정. MP4를 만들 수 없으면 GIF로 바꾼다 */
@@ -173,7 +184,8 @@ export function readLink(hash: string): SettingsLink | null {
     return { raw: hash, settings: null, problem: read ? 'broken' : 'unreadable', mp4ToGif: false }
   }
   const seed = linkSeed(new URLSearchParams(hash.slice(1)).get('seed'))
-  const { mp4ToGif, ...settings } = usable({ ...LINK_DEFAULTS, ...read.params }, seed ?? LINK_SEED)
+  const lineVer = lineVerOf(read.params.lineOnly, read.params.lineVer)
+  const { mp4ToGif, ...settings } = usable({ ...LINK_DEFAULTS, ...read.params, lineVer }, seed ?? LINK_SEED)
   return { raw: hash, settings, problem: seed === null ? 'tail' : null, mp4ToGif }
 }
 

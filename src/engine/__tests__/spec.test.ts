@@ -60,7 +60,7 @@ describe('calc 1: 예전 결과 유지', () => {
   }
 
   it.each(calc1Frames.map((c, i) => [i, c] as const))('기준값 %i과 프레임이 같다', (_i, c) => {
-    const params = { ...DEFAULT_PARAMS, ...c.params, calc: 1 } as ProcessingParams
+    const params = { ...DEFAULT_PARAMS, ...c.params, calc: 1, lineVer: 1 } as ProcessingParams
     const frames = generateFrames(source(c.outW, c.outH), buildSpec(params, c.w, c.h, c.factor), c.seed)
     expect(frames.map((f) => hash(f.data))).toEqual(c.hashes)
   })

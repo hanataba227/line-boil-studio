@@ -13,6 +13,8 @@ interface Options {
   messages: ImageFileMessages
   /** 일괄 처리 창이 열려 있으면 그 창이 파일을 받는다 */
   disabled: boolean
+  /** 칠하는 창이 열려 있으면 넣지 않는다. 놓은 파일을 브라우저가 열어 페이지를 떠나지도 않게 한다 */
+  blocked: boolean
   onImage: (image: ImageFile) => void
   onError: (message: string) => void
 }
@@ -47,19 +49,28 @@ export function useImageInput(options: Options) {
     }
     /** 글자나 링크를 끌 때는 건드리지 않는다 */
     const hasFiles = (e: DragEvent) => !latest.current.disabled && !!e.dataTransfer?.types.includes('Files')
+    const refuse = (e: DragEvent) => {
+      if (!latest.current.blocked) return false
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'
+      return true
+    }
     const onEnter = (e: DragEvent) => {
+      if (refuse(e)) return
       if (!hasFiles(e)) return
       e.preventDefault()
       depth++
       setDragging(true)
     }
     const onOver = (e: DragEvent) => {
+      if (refuse(e)) return
       if (hasFiles(e)) e.preventDefault()
     }
     const onLeave = (e: DragEvent) => {
       if (hasFiles(e) && --depth <= 0) reset()
     }
     const onDrop = (e: DragEvent) => {
+      if (refuse(e)) return
       const mine = hasFiles(e)
       reset()
       if (!mine) return
@@ -67,7 +78,7 @@ export function useImageInput(options: Options) {
       take(e.dataTransfer?.files[0])
     }
     const onPaste = (e: ClipboardEvent) => {
-      if (latest.current.disabled || isTyping(e.target)) return
+      if (latest.current.disabled || latest.current.blocked || isTyping(e.target)) return
       const file = Array.from(e.clipboardData?.items ?? [])
         .find((i) => i.kind === 'file' && i.type.startsWith('image/'))
         ?.getAsFile()

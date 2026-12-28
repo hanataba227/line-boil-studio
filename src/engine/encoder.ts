@@ -1,15 +1,17 @@
 /**
  * 최종 애니메이션 출력
  *
- * 1. 원본을 출력 캔버스(여백·비율 포함)에 래스터화
+ * 1. 원본을 출력 캔버스(여백·비율 포함)에 래스터화하고, 필요하면 선 지도를 만든다
  * 2. Worker에서 프레임을 하나씩 렌더 → 즉시 인코딩 (GIF / APNG / MP4)
  */
 
 import type { ExportResult, ImageFile, ProcessingParams } from '../types'
-import { PARAM_LIMITS } from '../constants/presets'
+import { PARAM_LIMITS, needsLineMap } from '../constants/presets'
 import { loadImage, rasterize } from './image'
 import { AbortError, encodeAnimation, type JobOptions } from './frame-client'
-import { buildSpec } from './spec'
+import type { Plane } from './linemap'
+import { lineMapFor } from './lines'
+import { buildSpec, withMaps } from './spec'
 import { canvasFill, outputPlacement } from './canvas'
 import { evenDims } from './mp4-dims'
 import { spriteSize } from './sprite'
@@ -68,11 +70,16 @@ export function estimateMemory(img: ImageFile, params: ProcessingParams): number
 
 const EXT = { GIF: 'gif', APNG: 'png', MP4: 'mp4', PNG_SEQ: 'zip', SPRITE: 'png' } as const
 
+export interface ExportOptions extends JobOptions {
+  /** 이 그림에 칠해 둔 고정 마스크 */
+  hold?: Plane | null
+}
+
 export async function exportAnimation(
   img: ImageFile,
   params: ProcessingParams,
   seed: number,
-  opts: JobOptions = {},
+  opts: ExportOptions = {},
 ): Promise<ExportResult> {
   validateParams(params)
   const { placement, factor, fullW, fullH } = outputDims(img, params)
@@ -80,11 +87,12 @@ export async function exportAnimation(
   if (params.outputFormat === 'SPRITE' && sheet.tooBig) throw new Error(SPRITE_TOO_BIG)
 
   const image = await loadImage(img.dataUrl)
+  const lines = needsLineMap(params) ? await lineMapFor(img, params.lineSensitivity) : null
   if (opts.signal?.aborted) throw new AbortError()
   // MP4는 투명을 지원하지 않아 흰 배경으로
   const fill = canvasFill(params) ?? (params.outputFormat === 'MP4' ? '#ffffff' : null)
   const src = rasterize(image, placement, fill)
-  const spec = buildSpec(params, img.width, img.height, factor)
+  const spec = withMaps(buildSpec(params, img.width, img.height, factor), placement, { lines, hold: opts.hold })
 
   const blob = await encodeAnimation(
     src,

@@ -5,11 +5,13 @@ import { matchesPreset } from './constants/presets'
 import { outputDims } from './engine/encoder'
 import { randomSeed } from './engine/rng'
 import { initState, reducer } from './state/reducer'
+import { HoldMask } from './state/hold-mask'
 import { initialSettings, shareUrl, type Settings } from './state/persist'
 import { canMix, cellParams, initialVariations, variationReducer } from './state/variations'
 import { useCustomPresets } from './hooks/useCustomPresets'
 import { useExport } from './hooks/useExport'
 import { useImageInput } from './hooks/useImageInput'
+import { useLayer } from './hooks/useLayer'
 import { GUIDE_HASH, useReceivedLink } from './hooks/useReceivedLink'
 import { useShortcuts } from './hooks/useShortcuts'
 import { VARIATION_LARGE_PX, VARIATION_PX, useVariationFrames } from './hooks/useVariationFrames'
@@ -24,13 +26,17 @@ import PointWord from './components/PointWord'
 import { PresetList, Strength } from './components/PresetList'
 import Stage from './components/Stage'
 import VariationGrid from './components/VariationGrid'
+import { HoldRow } from './components/hold/HoldRow'
 import FileTab from './components/settings/FileTab'
 import ToolsTab from './components/settings/ToolsTab'
 import WobbleTab from './components/settings/WobbleTab'
 import { Button } from './components/ui/Button'
 import { Tabs } from './components/ui/Tabs'
 
-const BatchPanel = lazy(() => import('./components/BatchPanel'))
+const loadBatch = () => import('./components/BatchPanel')
+const loadHold = () => import('./components/hold/HoldScreen')
+const BatchPanel = lazy(loadBatch)
+const HoldScreen = lazy(loadHold)
 
 /** 안내를 보여 주는 시간. 긴 문장은 읽을 만큼 더 둔다 */
 const noticeMs = (text: string) => Math.max(3500, text.length * 80)
@@ -58,6 +64,9 @@ export default function App() {
   const [sample, setSample] = useState<SampleId>('window')
   /** 화면에 보이는 그림. 샘플은 state에 넣지 않는다 */
   const shown = imageFile ?? SAMPLES.find((s) => s.id === sample)!.image
+  /** 떨지 않을 곳. 그림에 딸린 값이라 그림이 바뀌면 비어 있는 채로 시작한다 */
+  const hold = useMemo(() => new HoldMask(shown), [shown])
+  const holdOpener = useRef<HTMLButtonElement>(null)
 
   const [playing, setPlaying] = useState(() => !reducedMotion())
   const clearError = useCallback(() => dispatch({ type: 'SET_ERROR', payload: null }), [])
@@ -130,6 +139,22 @@ export default function App() {
     fail: (message) => dispatch({ type: 'SET_ERROR', payload: message, stays: true }),
     t,
   })
+  const { resume } = link
+  const holdLayer = useLayer(resume)
+  /** 그림을 열거나 파일을 만드는 중, 또는 다른 창이 열려 있다 */
+  const busyRef = useRef(false)
+  /** 세부 설정에서 보고 있는 곳. 기다리는 동안 다른 곳으로 옮겼으면 창을 열지 않는다 */
+  const placeRef = useRef('')
+  placeRef.current = [tab, settingsOpen, vars.open].join()
+  /** 창의 코드를 다 받은 뒤에 연다. 받지 못하면 화면은 그대로 두고 알린다 */
+  const openWhenReady = (load: () => Promise<unknown>, open: () => void) => {
+    clearError()
+    const from = placeRef.current
+    load().then(
+      () => busyRef.current || placeRef.current !== from || open(),
+      () => fail(t.app.openFailed),
+    )
+  }
   const goBack = () => {
     link.goBack()
     // 누른 버튼이 사라진다. 낮은 화면에서는 금색 버튼과 안내가 화면 밖에 있으므로 보이게 옮긴다
@@ -157,7 +182,13 @@ export default function App() {
     () => (vars.open ? vars.cells.map((c) => ({ key: c.key, params: cellParams(c, params), seed: c.seed })) : []),
     [vars.open, vars.cells, params],
   )
-  const { frames } = useVariationFrames(shown, params, items, vars.cells.length <= 4 ? VARIATION_LARGE_PX : VARIATION_PX)
+  const { frames } = useVariationFrames(
+    shown,
+    params,
+    items,
+    vars.cells.length <= 4 ? VARIATION_LARGE_PX : VARIATION_PX,
+    hold,
+  )
 
   const applyCell = (index: number) => {
     const cell = vars.cells[index]
@@ -171,11 +202,12 @@ export default function App() {
   }
 
   // ── 받기와 그림 넣기 ──────────────────────────────────────────
-  const output = useExport({ state, dispatch, vars, received: link.received, inApp, notify, report, t })
+  const output = useExport({ state, dispatch, vars, hold, received: link.received, inApp, notify, report, t })
 
   const input = useImageInput({
     messages: t.uploader,
     disabled: batchOpen,
+    blocked: holdLayer.open,
     onImage: (image: ImageFile) => {
       output.cancel()
       setNotice(null)
@@ -185,6 +217,7 @@ export default function App() {
     },
     onError: fail,
   })
+  busyRef.current = state.isProcessing || input.opening || batchOpen || holdLayer.open
   const chooseFile = () => {
     clearError()
     fileRef.current?.click()
@@ -199,7 +232,7 @@ export default function App() {
   const newPattern = () => varDispatch({ type: 'NEW_PATTERN', seed: randomSeed() })
 
   useShortcuts({
-    disabled: batchOpen,
+    disabled: batchOpen || holdLayer.open,
     processing: state.isProcessing,
     cells: vars.open ? vars.cells.length : 0,
     togglePlay,
@@ -260,20 +293,22 @@ export default function App() {
 
   const copyLink = async () => {
     const url = shareUrl({ params, seed })
+    const painted = !hold.stats.empty
     try {
       await navigator.clipboard.writeText(url)
-      notify(t.app.linkCopied)
+      notify(painted ? t.app.linkCopiedPainted : t.app.linkCopied)
       track('share-link')
     } catch {
-      window.prompt(t.app.copyPrompt, url)
+      window.prompt(painted ? t.app.copyPromptPainted : t.app.copyPrompt, url)
     }
   }
 
-  // ── 여러 장 한꺼번에 ──────────────────────────────────────────
+  // ── 여러 장 한꺼번에, 떨지 않을 곳 칠하기 ───────────────────────
+  const covered = batchOpen || holdLayer.open
   // 창이 열려 있는 동안 뒤쪽 화면은 누를 수도, 포커스를 받을 수도, 스크롤할 수도 없다
   useLayoutEffect(() => {
-    if (pageRef.current) pageRef.current.inert = batchOpen
-    if (!batchOpen) return
+    if (pageRef.current) pageRef.current.inert = covered
+    if (!covered) return
     const { style, clientWidth } = document.documentElement
     // 스크롤 막대가 사라진 만큼 채워 뒤쪽 화면이 옆으로 움직이지 않게 한다
     style.paddingRight = `${Math.max(0, window.innerWidth - clientWidth)}px`
@@ -282,7 +317,7 @@ export default function App() {
       style.paddingRight = ''
       style.overflow = ''
     }
-  }, [batchOpen])
+  }, [covered])
 
   /** 기본 떨림과 겹치지 않을 때만, 지금 설정과 같은 내 프리셋 */
   const mine = state.activePreset ? null : (custom.presets.find((x) => matchesPreset(params, x.params)) ?? null)
@@ -351,7 +386,8 @@ export default function App() {
               sample={imageFile ? null : sample}
               params={params}
               seed={seed}
-              playing={playing}
+              hold={hold}
+              playing={playing && !holdLayer.open}
               dragging={input.dragging}
               mini={settingsOpen && settingsSeen}
               onTogglePlay={togglePlay}
@@ -431,7 +467,11 @@ export default function App() {
                   tabs={(['wobble', 'file', 'tools'] as const).map((value) => ({ value, label: t.settings.tabs[value] }))}
                   onChange={setTab}
                 >
-                  {tab === 'wobble' && <WobbleTab params={params} onChange={change} />}
+                  {tab === 'wobble' && (
+                    <WobbleTab params={params} image={shown} onChange={change}>
+                      <HoldRow hold={hold} openerRef={holdOpener} busy={state.isProcessing || input.opening} onOpen={() => openWhenReady(loadHold, holdLayer.show)} />
+                    </WobbleTab>
+                  )}
                   {tab === 'file' && (
                     <FileTab
                       params={params}
@@ -449,13 +489,15 @@ export default function App() {
                       onCompare={openCompare}
                       onBatch={() => {
                         batchOpener.current = document.activeElement as HTMLElement | null
-                        setBatchOpen(true)
-                        track('batch-open')
+                        openWhenReady(loadBatch, () => {
+                          setBatchOpen(true)
+                          track('batch-open')
+                        })
                       }}
                       onCopyLink={copyLink}
                       onReset={() => {
                         dispatch({ type: 'RESET' })
-                        notify(t.app.resetDone)
+                        notify(hold.stats.empty ? t.app.resetDone : t.app.resetPainted)
                       }}
                       onApply={(preset) => change(preset.params)}
                       notify={notify}
@@ -535,11 +577,27 @@ export default function App() {
             seed={seed}
             summary={batchSummary()}
             inApp={inApp}
+            painted={!hold.stats.empty}
             returnTo={batchOpener}
             onClose={() => {
               flushSync(() => setBatchOpen(false))
               link.resume()
             }}
+          />
+        </Suspense>
+      )}
+
+      {holdLayer.open && (
+        <Suspense fallback={null}>
+          <HoldScreen
+            image={shown}
+            params={params}
+            seed={seed}
+            playing={playing}
+            hold={hold}
+            returnTo={holdOpener}
+            onTogglePlay={togglePlay}
+            onClose={holdLayer.hide}
           />
         </Suspense>
       )}

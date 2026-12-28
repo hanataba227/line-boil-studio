@@ -7,6 +7,7 @@ import { guideEn, guideKo } from '../i18n/guide'
 import GuideSection from '../components/GuideSection'
 import { PresetList } from '../components/PresetList'
 import WobbleTab from '../components/settings/WobbleTab'
+import { SAMPLES } from '../samples'
 import { DEFAULT_PARAMS, PRESETS } from '../constants/presets'
 
 /** 두 객체의 키 구조가 같은지 (함수·값 타입 포함) */
@@ -27,7 +28,7 @@ describe('i18n', () => {
     const { container } = render(
       <LangContext.Provider value="en">
         <PresetList active="text" playing={false} onSelect={() => {}} />
-        <WobbleTab params={DEFAULT_PARAMS} onChange={() => {}} />
+        <WobbleTab params={DEFAULT_PARAMS} image={SAMPLES[0].image} onChange={() => {}} />
         <GuideSection open onOpen={() => {}} />
       </LangContext.Provider>,
     )

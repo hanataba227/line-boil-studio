@@ -20,14 +20,20 @@ export interface EffectParams {
 export type BoilStyle = 'jitter' | 'smooth'
 
 export type CalcVersion = 1 | 2
+export type LineVersion = 1 | 2
 
 export interface ModeParams {
   /** jitter: 프레임마다 새 패턴(끊어지는 손그림 느낌) / smooth: 순환하며 흐르는 움직임 */
   style: BoilStyle
-  /** 어두운 선 주변만 떨고 배경·면은 고정 */
+  /** 선 주변만 떨고 배경·면은 고정 */
   lineOnly: boolean
-  /** 0.1–0.9, 높을수록 더 밝은 픽셀까지 선으로 판단 */
+  /** 0.1–0.9, 높을수록 더 연한 선까지 움직인다 */
   lineSensitivity: number
+  /**
+   * 선을 찾는 방식. 1: 어두운 픽셀 전부 (예전 링크·프리셋) / 2: 선 지도 (engine/linemap.ts).
+   * lineOnly가 꺼져 있으면 결과가 같으므로 읽을 때 2로 둔다 (constants/presets.ts의 lineVerOf).
+   */
+  lineVer: LineVersion
   /**
    * 세기 계산 방식 (engine/spec.ts). 1: 예전 링크·프리셋 / 2: 그림 크기와 상관없이 같은 세기.
    * 저장된 값에 없으면 1이다. 슬라이더 값이 아니므로 PARAM_LIMITS에 넣지 않는다.

@@ -1,5 +1,5 @@
 import type { BoilStyle, PresetParams, SavedPreset } from '../types'
-import { DEFAULT_PARAMS, LINE_SENSITIVITY_LIMITS, PARAM_LIMITS } from '../constants/presets'
+import { DEFAULT_PARAMS, LINE_SENSITIVITY_LIMITS, PARAM_LIMITS, lineVerOf } from '../constants/presets'
 
 const clamp = (v: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, v))
 
@@ -24,9 +24,10 @@ export function sanitizePresets(input: unknown): SavedPreset[] {
       typeof raw.lineSensitivity === 'number' && Number.isFinite(raw.lineSensitivity)
         ? clamp(raw.lineSensitivity, LINE_SENSITIVITY_LIMITS)
         : DEFAULT_PARAMS.lineSensitivity
-    // calc가 없으면 예전 프리셋 — 결과가 달라지지 않게 예전 계산을 쓴다
+    // calc와 lineVer가 없으면 예전 프리셋 — 결과가 달라지지 않게 예전 방식을 쓴다
     const calc = raw.calc === 2 ? 2 : 1
-    const params: PresetParams = { ...effect, style, lineOnly, lineSensitivity, calc }
+    const lineVer = lineVerOf(lineOnly, raw.lineVer === 2 ? 2 : 1)
+    const params: PresetParams = { ...effect, style, lineOnly, lineSensitivity, lineVer, calc }
     return [{ id: p.id, name: p.name.trim().slice(0, 40), params, createdAt: Number(p.createdAt) || Date.now() }]
   })
 }

@@ -37,6 +37,7 @@ describe('noiseKey / frameKey', () => {
     [{ strength: 2 }, false, true],
     [{ lineOnly: false }, false, true],
     [{ lineSensitivity: 0.3 }, false, true],
+    [{ lineVer: 1 }, false, true],
     [{ fps: 12 }, false, false],
   ]
   it.each(cases)('%o', (change, noise, frame) => {

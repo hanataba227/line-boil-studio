@@ -1,4 +1,4 @@
-import type { Preset, PresetId, PresetParams, ProcessingParams, StrengthLevel } from '../types'
+import type { LineVersion, Preset, PresetId, PresetParams, ProcessingParams, StrengthLevel } from '../types'
 
 export const STRENGTH_LEVELS: readonly StrengthLevel[] = ['low', 'mid', 'high']
 
@@ -17,6 +17,7 @@ function preset(
     style: 'jitter',
     lineOnly: false,
     lineSensitivity: 0.6,
+    lineVer: 2,
     calc: 2,
     ...rest,
     strength: values[level][0],
@@ -49,23 +50,31 @@ export const PRESETS: Preset[] = [
 
 /** 프리셋에 담기는 값만 고른다 */
 export function pickPresetParams(p: PresetParams): PresetParams {
-  const { frameCount, fps, strength, scale, blurRatio, style, lineOnly, lineSensitivity, calc } = p
-  return { frameCount, fps, strength, scale, blurRatio, style, lineOnly, lineSensitivity, calc }
+  const { frameCount, fps, strength, scale, blurRatio, style, lineOnly, lineSensitivity, lineVer, calc } = p
+  return { frameCount, fps, strength, scale, blurRatio, style, lineOnly, lineSensitivity, lineVer, calc }
 }
+
+/** 저장된 값의 선 찾는 방식. 적혀 있지 않으면 예전 방식이고, 선만 떨기가 꺼져 있으면 나중에 켤 때를 위해 새 방식이다 */
+export function lineVerOf(lineOnly: boolean, saved: LineVersion | undefined): LineVersion {
+  return lineOnly ? (saved ?? 1) : 2
+}
+
+/** 선 지도가 있어야 그릴 수 있는 설정인가 */
+export const needsLineMap = (p: Pick<PresetParams, 'lineOnly' | 'lineVer'>) => p.lineOnly && p.lineVer === 2
 
 /** 노이즈 필드가 달라지는 값 (강도·선만 떨기는 필드를 다시 만들지 않아도 된다) */
 export function noiseKey(p: PresetParams): string {
   return [p.calc, p.frameCount, p.scale, p.blurRatio, p.style].join(',')
 }
 
-/** 프레임 모양이 달라지는 값 (fps는 재생 속도라 제외, 민감도는 선만 떨기일 때만) */
+/** 프레임 모양이 달라지는 값 (fps는 재생 속도라 제외, 선 찾는 방식과 민감도는 선만 떨기일 때만) */
 export function frameKey(p: PresetParams): string {
-  return [noiseKey(p), p.strength, p.lineOnly ? p.lineSensitivity : '-'].join(',')
+  return [noiseKey(p), p.strength, p.lineOnly ? `${p.lineVer}:${p.lineSensitivity}` : '-'].join(',')
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
 
-/** 현재 설정이 프리셋과 같은가 (선만 떨기가 꺼져 있으면 민감도는 비교하지 않는다) */
+/** 현재 설정이 프리셋과 같은가 (선만 떨기가 꺼져 있으면 선 찾는 방식과 민감도는 비교하지 않는다) */
 export function matchesPreset(params: PresetParams, preset: PresetParams): boolean {
   return (
     params.calc === preset.calc &&
@@ -76,7 +85,7 @@ export function matchesPreset(params: PresetParams, preset: PresetParams): boole
     near(params.blurRatio, preset.blurRatio) &&
     params.style === preset.style &&
     params.lineOnly === preset.lineOnly &&
-    (!preset.lineOnly || near(params.lineSensitivity, preset.lineSensitivity))
+    (!preset.lineOnly || (params.lineVer === preset.lineVer && near(params.lineSensitivity, preset.lineSensitivity)))
   )
 }
 
@@ -101,16 +110,16 @@ export function modernPreset(params: PresetParams): PresetParams | null {
   const old = CALC1_PRESETS.find(({ strength, scale, blurRatio }) =>
     matchesPreset(
       { ...params, calc: 1 },
-      { frameCount: 3, fps: 8, strength, scale, blurRatio, style: 'jitter', lineOnly: false, lineSensitivity: 0.6, calc: 1 },
+      { frameCount: 3, fps: 8, strength, scale, blurRatio, style: 'jitter', lineOnly: false, lineSensitivity: 0.6, lineVer: 2, calc: 1 },
     ),
   )
   return old ? PRESETS.find((p) => p.id === old.id)!.params : null
 }
 
-/** 예전 계산 설정을 새 계산으로. 예전 기본 프리셋이면 그 프리셋의 지금 값을 쓴다 */
+/** 예전 계산 설정을 새 계산으로 (선 찾는 방식도 함께). 예전 기본 프리셋이면 그 프리셋의 지금 값을 쓴다 */
 export function modernize<T extends PresetParams>(params: T): T {
   if (params.calc === 2) return params
-  return { ...params, calc: 2, ...modernPreset(params) }
+  return { ...params, calc: 2, lineVer: 2, ...modernPreset(params) }
 }
 
 export const DEFAULT_PARAMS: ProcessingParams = {
@@ -122,6 +131,7 @@ export const DEFAULT_PARAMS: ProcessingParams = {
   style: 'jitter',
   lineOnly: false,
   lineSensitivity: 0.6,
+  lineVer: 2,
   calc: 2,
   outputFormat: 'GIF',
   outputScale: 1,
@@ -140,7 +150,7 @@ export const START_PARAMS: ProcessingParams = { ...DEFAULT_PARAMS, ...PRESETS.fi
 
 /**
  * 설정 링크에 없는 값을 채우는 고정값. 나중에 DEFAULT_PARAMS를 바꿔도 예전 링크의 결과가 달라지지 않게
- * 따로 두며, 바꾸지 않는다. (calc가 없는 링크는 예전 계산)
+ * 따로 두며, 바꾸지 않는다. (calc가 없는 링크는 예전 계산, lv가 없는 링크는 예전 선 찾기)
  */
 export const LINK_DEFAULTS: ProcessingParams = {
   frameCount: 3,
@@ -151,6 +161,7 @@ export const LINK_DEFAULTS: ProcessingParams = {
   style: 'jitter',
   lineOnly: false,
   lineSensitivity: 0.6,
+  lineVer: 1,
   calc: 1,
   outputFormat: 'GIF',
   outputScale: 1,

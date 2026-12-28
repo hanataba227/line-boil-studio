@@ -1,9 +1,15 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import FileTab from '../settings/FileTab'
 import WobbleTab from '../settings/WobbleTab'
 import { DEFAULT_PARAMS } from '../../constants/presets'
+import type { LineMap } from '../../engine/linemap'
 import type { ImageFile, ProcessingParams } from '../../types'
+
+const lineMap = { empty: false }
+vi.mock('../../engine/lines', () => ({
+  lineMapFor: async (): Promise<LineMap> => ({ data: new Uint8Array(1), w: 1, h: 1, empty: lineMap.empty }),
+}))
 
 const img: ImageFile = { name: 'cat', width: 800, height: 600, dpi: null, dataUrl: 'data:x', format: 'PNG' }
 
@@ -14,7 +20,7 @@ function file(params: Partial<ProcessingParams> = {}, image: ImageFile | null = 
 }
 function wobble(params: Partial<ProcessingParams> = {}) {
   const onChange = vi.fn()
-  render(<WobbleTab params={{ ...DEFAULT_PARAMS, ...params }} onChange={onChange} />)
+  render(<WobbleTab params={{ ...DEFAULT_PARAMS, ...params }} image={img} onChange={onChange} />)
   return onChange
 }
 
@@ -233,5 +239,28 @@ describe('떨림 묶음', () => {
     expect(onChange).toHaveBeenCalledWith({ lineSensitivity: 0.8 })
     fireEvent.click(screen.getByRole('checkbox', { name: '선만 떨기' }))
     expect(onChange).toHaveBeenCalledWith({ lineOnly: false })
+  })
+
+  it('선만 떨기를 켜면 예전 방식과 새 방식을 오갈 수 있다', () => {
+    wobble()
+    expect(screen.queryByRole('button', { name: /방식으로$/ })).not.toBeInTheDocument()
+    const toOld = wobble({ lineOnly: true })
+    fireEvent.click(screen.getByRole('button', { name: '예전 방식으로' }))
+    expect(toOld).toHaveBeenCalledWith({ lineVer: 1 })
+    const toNew = wobble({ lineOnly: true, lineVer: 1 })
+    expect(screen.getByText(/어두운 곳을 모두 움직여요/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '새 방식으로' }))
+    expect(toNew).toHaveBeenCalledWith({ lineVer: 2 })
+  })
+
+  it('움직일 선이 없으면 알려 준다. 예전 방식에서는 알리지 않는다', async () => {
+    lineMap.empty = true
+    wobble({ lineOnly: true })
+    expect(await screen.findByText('움직일 선이 없어요. 연한 선까지 올려 보세요.')).toBeInTheDocument()
+    cleanup()
+    wobble({ lineOnly: true, lineVer: 1 })
+    await new Promise((r) => setTimeout(r, 60))
+    expect(screen.queryByText(/움직일 선이 없어요/)).not.toBeInTheDocument()
+    lineMap.empty = false
   })
 })

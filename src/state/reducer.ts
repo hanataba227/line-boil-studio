@@ -17,6 +17,8 @@ export type Action =
   /** 받은 링크나 저장해 둔 설정. 설정과 무늬를 한 번에 바꾼다 */
   | { type: 'APPLY'; payload: Settings }
   | { type: 'RESET' }
+  /** 떨지 않을 곳을 고쳤다. 칠한 것 자체는 state/hold-mask.ts에 있다 */
+  | { type: 'HOLD_CHANGED' }
   | { type: 'START' }
   | { type: 'PROGRESS'; payload: number }
   | { type: 'DONE'; payload: SavedFile }
@@ -85,6 +87,8 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
         file: null,
         error: null,
       }
+    case 'HOLD_CHANGED':
+      return state.file || state.error ? { ...state, file: null, error: null } : state
     case 'REROLL':
       return { ...state, seed: randomSeed(), file: null, error: null }
     case 'SET_SEED':

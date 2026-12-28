@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Messages } from '../i18n'
 import { START_PARAMS, matchesPreset } from '../constants/presets'
 import { randomSeed } from '../engine/rng'
+import { onLayer } from './useLayer'
 import { encodeSettings, readLink, saveSettings, storedSettings, type Settings, type SettingsLink } from '../state/persist'
 
 /** 자세한 사용법을 여는 주소 */
@@ -101,7 +102,8 @@ export function useReceivedLink(options: Options) {
     const { link, mine, untouched, paused, settings, apply, notify, fail, t } = latest.current
     const hash = window.location.hash
     if (GUIDE_HASH.test(hash)) return
-    if (paused) {
+    // 칠하는 창의 기록을 지나는 중에도 미룬다. 원래 기록에 닿으면 resume이 읽는다
+    if (paused || onLayer()) {
       waiting.current = true
       return
     }

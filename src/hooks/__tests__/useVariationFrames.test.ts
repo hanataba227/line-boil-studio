@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { DEFAULT_PARAMS } from '../../constants/presets'
+import type { RenderSpec } from '../../engine/render'
+import { HoldMask } from '../../state/hold-mask'
 import type { ImageFile } from '../../types'
 
-const calls: { seed: number; signal?: AbortSignal; w: number }[] = []
+const calls: { seed: number; signal?: AbortSignal; w: number; spec: RenderSpec }[] = []
 let gate: Promise<void> | null = null
 
 vi.mock('../../engine/image', () => ({
@@ -11,10 +13,13 @@ vi.mock('../../engine/image', () => ({
   rasterize: vi.fn((_img: unknown, p: { width: number; height: number }) => new ImageData(p.width, p.height)),
 }))
 
+vi.mock('../../engine/lines', () => ({
+  lineMapFor: async (_img: unknown, sensitivity: number) => ({ data: new Uint8Array([sensitivity * 100]), w: 1, h: 1, empty: false }),
+}))
 vi.mock('../../engine/frame-client', () => ({
   isAbortError: (e: unknown) => (e as Error)?.name === 'AbortError',
-  renderPreviewFrames: vi.fn(async (src: ImageData, _spec: unknown, seed: number, opts: { signal?: AbortSignal }) => {
-    calls.push({ seed, signal: opts.signal, w: src.width })
+  renderPreviewFrames: vi.fn(async (src: ImageData, spec: RenderSpec, seed: number, opts: { signal?: AbortSignal }) => {
+    calls.push({ seed, signal: opts.signal, w: src.width, spec })
     if (gate) await gate
     if (opts.signal?.aborted) throw Object.assign(new Error('취소'), { name: 'AbortError' })
     return [new ImageData(src.width, src.height)]
@@ -104,5 +109,26 @@ describe('useVariationFrames', () => {
     rerender({ img: b, l: list })
     await waitFor(() => expect(Object.keys(result.current.frames)).toHaveLength(2))
     expect(new Set(seen)).toEqual(new Set([120]))
+  })
+
+  it('선만 떨기 칸에는 그 민감도의 선 지도를, 칠한 곳은 모든 칸에 넘긴다. 칠한 것이 바뀌면 다시 만든다', async () => {
+    const img = image('a')
+    const hold = new HoldMask(img)
+    const list = [
+      { key: 'k0', params: DEFAULT_PARAMS, seed: 1 },
+      { key: 'k1', params: { ...DEFAULT_PARAMS, lineOnly: true, lineSensitivity: 0.4 }, seed: 1 },
+    ]
+    renderHook(() => useVariationFrames(img, DEFAULT_PARAMS, list, VARIATION_PX, hold))
+    await waitFor(() => expect(calls).toHaveLength(2))
+    expect(calls.map((c) => c.spec.lines?.data[0])).toEqual([undefined, 40])
+    expect(calls[0].spec.hold).toBeUndefined()
+    act(() => hold.invert())
+    await waitFor(() => expect(calls).toHaveLength(4))
+    expect(calls[3].spec.hold?.data[0]).toBe(255)
+    expect(calls[3].spec.place).toMatchObject({ w: 240, h: 120 })
+    // 되돌리면 새 버전이지만 칠한 곳이 없으므로 처음 만든 것을 다시 쓴다
+    act(() => hold.undo())
+    await new Promise((r) => setTimeout(r, 300))
+    expect(calls).toHaveLength(4)
   })
 })

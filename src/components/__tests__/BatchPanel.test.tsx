@@ -29,9 +29,9 @@ vi.mock('../../engine/batch', async () => {
 const { default: BatchPanel } = await import('../BatchPanel')
 
 const files = (...names: string[]) => names.map((n) => new File([n], n, { type: 'image/png' }))
-function setup(params: Partial<ProcessingParams> = {}, inApp = false) {
+function setup(params: Partial<ProcessingParams> = {}, inApp = false, painted = false) {
   const onClose = vi.fn()
-  render(<BatchPanel inApp={inApp} returnTo={{ current: null }} params={{ ...DEFAULT_PARAMS, ...params }} seed={1} summary="현재 설정: 섬세하게 · GIF · 원본 (100%)" onClose={onClose} />)
+  render(<BatchPanel inApp={inApp} painted={painted} returnTo={{ current: null }} params={{ ...DEFAULT_PARAMS, ...params }} seed={1} summary="현재 설정: 섬세하게 · GIF · 원본 (100%)" onClose={onClose} />)
   const add = (list: File[]) => fireEvent.change(screen.getByLabelText('한꺼번에 만들 그림 파일'), { target: { files: list } })
   const rows = () => within(screen.getByRole('list', { name: '대기열' })).getAllByRole('listitem')
   return { onClose, add, rows }
@@ -50,6 +50,11 @@ describe('BatchPanel', () => {
     expect(await screen.findByText('저장되지 않았다면 다른 브라우저로 열어 주세요.')).toBeInTheDocument()
   })
 
+  it('지금 그림에 떨지 않을 곳을 칠해 두었을 때만 여기에는 들어가지 않는다고 알린다', () => {
+    setup({}, false, true)
+    expect(screen.getByText('칠한 곳은 지금 그림에만 쓰고, 여기에는 들어가지 않아요.')).toBeInTheDocument()
+  })
+
   it('비어 있으면 안내와 파일 고르기, 현재 설정 요약', () => {
     setup()
     expect(screen.getByRole('dialog', { name: '여러 장 한꺼번에' })).toBeInTheDocument()
@@ -57,6 +62,7 @@ describe('BatchPanel', () => {
     expect(screen.getByRole('button', { name: '파일 고르기' })).toBeInTheDocument()
     expect(screen.getByText('현재 설정: 섬세하게 · GIF · 원본 (100%)')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /만들기$/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/칠한 곳/)).not.toBeInTheDocument()
   })
 
   it('파일을 고르면 대기열에 보이고 바로 처리하지 않는다, 첫 파일 미리보기는 빼면 다음 파일로', async () => {

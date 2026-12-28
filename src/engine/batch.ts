@@ -10,7 +10,7 @@
 
 import type { ExportResult, ImageFile, ProcessingParams } from '../types'
 import { fileToImageFile, type ImageFileMessages } from '../utils/image-file'
-import { SPRITE_TOO_BIG, exportAnimation, sheetDims, timestamp } from './encoder'
+import { SPRITE_TOO_BIG, exportAnimation, sheetDims, timestamp, type ExportOptions } from './encoder'
 import { AbortError, isAbortError, type JobOptions } from './frame-client'
 import { MP4_UNSUPPORTED } from './mp4-dims'
 
@@ -169,7 +169,7 @@ export interface VariationItem {
 export async function exportVariations(
   img: ImageFile,
   items: VariationItem[],
-  opts: JobOptions = {},
+  opts: ExportOptions = {},
 ): Promise<BatchResult> {
   const entries: ZipEntries = {}
   const used = new Set<string>()
@@ -184,6 +184,7 @@ export async function exportVariations(
     try {
       const res = await exportAnimation(img, params, seed, {
         signal: opts.signal,
+        hold: opts.hold,
         onProgress: (p) => opts.onProgress?.((i + Math.min(1, p)) / items.length),
       })
       sizes.push(res.blob.size)

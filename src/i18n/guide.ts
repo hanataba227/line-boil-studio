@@ -61,6 +61,7 @@ export const guideKo: GuideContent = {
   tips: [
     ['다시 뽑기', '설정은 그대로 두고 떨림 무늬만 새로 뽑아요. 마음에 드는 무늬가 나올 때까지 눌러 보세요.'],
     ['여러 떨림 비교하기', '세부 설정의 "도구"에서 열어요. 떨림 무늬는 같은 설정에 무늬만 다른 4·6·9칸, 떨림 종류는 같은 무늬에 떨림만 다른 칸을 함께 보여 줘요. 칸을 누르면 그 떨림으로 바뀌어요. 내 그림을 넣었으면 여러 칸을 체크해 한꺼번에 받을 수도 있어요.'],
+    ['떨지 않을 곳 칠하기', '세부 설정의 "떨림"에서 "떨지 않을 곳"의 "칠하기"를 누르고, 글자나 배경같이 가만히 둘 곳을 칠하세요. 크게 보면서 칠할 수도 있어요. 칠한 곳은 받는 파일에서도 그대로 멈춰 있어요. 새 그림을 넣으면 지워져요.'],
     ['어디에 쓸지 고르기', '세부 설정의 "파일"에서 쓸 곳을 고르면 형식, 비율, 크기가 한 번에 맞춰져요. 고른 뒤에 하나씩 바꿔도 돼요.'],
     ['형식 고르기', '메신저와 대부분의 사이트에는 GIF, 색이 많거나 투명한 그림에는 APNG, 인스타그램이나 유튜브 쇼츠에는 MP4가 좋아요. MP4는 짧은 반복을 3초 이상 이어 붙여 만들어요.'],
     ['편집 프로그램이나 게임에 쓰기', 'CapCut, Premiere, Clip Studio에서 다른 작업과 합치려면 PNG 프레임을, 게임이나 Aseprite에서 쓰려면 스프라이트 시트를 고르세요. 둘 다 색이 그대로예요. 투명하게 받으려면 배경을 "투명"으로 고르세요. PNG 프레임은 1초에 보여 줄 장수를 떨림의 속도와 똑같이 맞추고 반복해야 해요. 파일이나 폴더 이름에 있는 8fps 같은 숫자가 그 속도예요. CapCut에서는 MP4가 더 편할 수 있어요.'],
@@ -76,7 +77,12 @@ export const guideKo: GuideContent = {
     ['1–9', '비교하는 중에 칸 고르기'],
     ['Ctrl + V', '그림 붙여넣기'],
     ['Ctrl + Enter', '받기'],
-    ['Esc', '만드는 중에 취소'],
+    ['Esc', '만드는 중에 취소, 창 닫기'],
+    ['화살표, Enter', '칠하는 창에서 자리 옮기기, 칠하기'],
+    ['Shift + 화살표', '칠하는 창에서 이어서 칠하기'],
+    ['X', '칠하는 창에서 칠하기와 지우기 바꾸기'],
+    ['[ ]', '칠하는 창에서 크기 바꾸기'],
+    ['Ctrl + Z', '칠하는 창에서 되돌리기'],
   ],
   faqTitle: '다른 질문',
   faq: [
@@ -86,7 +92,7 @@ export const guideKo: GuideContent = {
     ],
     [
       '배경까지 일렁여서 지저분해요.',
-      '떨림 목록에서 "선만 떨기"를 고르거나, 세부 설정의 "떨림"에서 "선만 떨기"를 켜세요. 어디까지 선으로 볼지는 "연한 선까지"로 조절해요.',
+      '떨림 목록에서 "선만 떨기"를 고르거나, 세부 설정의 "떨림"에서 "선만 떨기"를 켜세요. 어두운 배경은 멈춰 있고 그 위의 연한 색 선은 움직여요. 어디까지 선으로 볼지는 "연한 선까지"로 조절해요. 그래도 움직이는 곳은 "떨지 않을 곳"에서 칠해 멈추세요.',
     ],
     [
       '파일 용량을 줄이고 싶어요.',
@@ -94,7 +100,7 @@ export const guideKo: GuideContent = {
     ],
     [
       '이 떨림을 다른 사람과 나눌 수 있나요?',
-      '세부 설정의 "도구"에서 "설정 링크 복사"를 누르세요. 그 주소로 열면 설정과 떨림 무늬가 똑같이 적용돼요. 그림은 링크에 들어가지 않아요.',
+      '세부 설정의 "도구"에서 "설정 링크 복사"를 누르세요. 그 주소로 열면 설정과 떨림 무늬가 똑같이 적용돼요. 그림과 칠한 곳은 링크에 들어가지 않아요.',
     ],
   ],
 }
@@ -135,6 +141,7 @@ export const guideEn: GuideContent = {
   tips: [
     ['Reroll', 'Keeps your settings and draws a new wobble pattern. Press it until you like what you see.'],
     ['Compare wobbles', 'Open it from "Tools" under "More settings". Patterns shows 4, 6 or 9 cells with the same settings; Wobbles shows each wobble with the same pattern. Click a cell to switch to it. With your own image added, you can also tick several and get them together.'],
+    ['Keep parts still', 'In "Wobble" under "More settings", press "Paint" next to "Keep still" and paint what should not move, such as text or the background. You can zoom in while you paint. Painted areas stay still in the file you get, too. Adding a new image clears the paint.'],
     ['Choosing where to use it', 'Pick a place in "File" under "More settings" and the format, ratio and size are set together. You can still change each one afterwards.'],
     ['Choosing a format', 'GIF for messengers and most sites, APNG for colorful or transparent art, MP4 for Instagram or YouTube Shorts. MP4 repeats the short loop for at least 3 seconds.'],
     ['Editors and games', 'Choose PNG frames to combine the result with other work in CapCut, Premiere or Clip Studio, and a sprite sheet for games or Aseprite. Both keep full color. For transparency, set the background to "Transparent". Play PNG frames at the same speed as the wobble and loop them; the number in the file or folder name, such as 8fps, is that speed. In CapCut, MP4 may be easier.'],
@@ -150,7 +157,12 @@ export const guideEn: GuideContent = {
     ['1–9', 'Choose a cell while comparing'],
     ['Ctrl + V', 'Paste an image'],
     ['Ctrl + Enter', 'Get your file'],
-    ['Esc', 'Cancel while making'],
+    ['Esc', 'Cancel while making, close a window'],
+    ['Arrow keys, Enter', 'Move the brush and paint, in the painting window'],
+    ['Shift + arrow keys', 'Paint a line, in the painting window'],
+    ['X', 'Switch between Paint and Erase, in the painting window'],
+    ['[ ]', 'Change the brush size, in the painting window'],
+    ['Ctrl + Z', 'Undo, in the painting window'],
   ],
   faqTitle: 'More questions',
   faq: [
@@ -160,7 +172,7 @@ export const guideEn: GuideContent = {
     ],
     [
       'The background wobbles too and looks messy.',
-      'Choose "Lines only" from the wobble list, or turn on "Lines only" under "More settings" > "Wobble". "Include lighter lines" controls what counts as a line.',
+      'Choose "Lines only" from the wobble list, or turn on "Lines only" under "More settings" > "Wobble". Light lines on a dark background count as lines too. "Include fainter lines" controls what counts as a line. If something still moves, paint over it with "Keep still".',
     ],
     [
       'How can I make the file smaller?',
@@ -168,7 +180,7 @@ export const guideEn: GuideContent = {
     ],
     [
       'Can I share this wobble with someone?',
-      'Press "Copy settings link" under "More settings" > "Tools". The link opens with the same settings and wobble pattern. Your image is not in the link.',
+      'Press "Copy settings link" under "More settings" > "Tools". The link opens with the same settings and wobble pattern. Your image and painted areas are not in the link.',
     ],
   ],
 }

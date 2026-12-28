@@ -6,16 +6,19 @@
  * - 칸을 차례로 렌더하고, 끝난 칸부터 바로 보여 준다. 새 프레임이 나올 때까지는 이전 프레임을 유지한다
  *   (슬라이더를 움직이는 동안 깜빡이지 않게).
  * - 이미지·배경·여백·비율이 바뀌면 원본을 다시 준비하고, 진행 중인 작업은 취소한다.
- * - 결과는 (원본, 시드, 프레임 모양 값)으로 캐시한다. 칸을 다시 섞어도 남긴 칸은 다시 만들지 않는다.
+ * - 결과는 (원본, 칠한 것, 시드, 프레임 모양 값)으로 캐시한다. 칸을 다시 섞어도 남긴 칸은 다시 만들지 않는다.
  */
 
 import { useEffect, useRef, useState } from 'react'
 import type { ImageFile, ProcessingParams } from '../types'
-import { frameKey } from '../constants/presets'
+import { frameKey, needsLineMap } from '../constants/presets'
 import { loadImage, rasterize } from '../engine/image'
-import { buildSpec } from '../engine/spec'
-import { canvasFill, canvasKey, previewPlacement, type CanvasParams } from '../engine/canvas'
+import { lineMapFor } from '../engine/lines'
+import { buildSpec, withMaps } from '../engine/spec'
+import { canvasFill, canvasKey, previewPlacement, type CanvasParams, type Placement } from '../engine/canvas'
 import { isAbortError, renderPreviewFrames } from '../engine/frame-client'
+import type { HoldMask } from '../state/hold-mask'
+import { useHoldVersion } from './useHoldVersion'
 
 /** 칸 하나의 긴 변. 칸이 4개면 하나하나가 크게 보인다 */
 export const VARIATION_PX = 240
@@ -43,11 +46,13 @@ export function useVariationFrames(
   items: VariationItem[],
   /** 긴 변 (일괄 처리 첫 파일 미리보기는 160px) */
   maxPx = VARIATION_PX,
+  /** 이 그림에 칠해 둔 떨지 않을 곳 */
+  hold: HoldMask | null = null,
 ): { frames: VariationFrames; rendering: boolean } {
   const [src, setSrc] = useState<{
     id: number
     data: ImageData
-    factor: number
+    place: Placement
     imageFile: ImageFile
     canvas: string
   } | null>(null)
@@ -83,7 +88,7 @@ export function useVariationFrames(
         setSrc({
           id: ++seq.current,
           data: rasterize(img, place, canvasFill(canvasParams)),
-          factor: place.factor,
+          place,
           imageFile,
           canvas,
         })
@@ -99,11 +104,14 @@ export function useVariationFrames(
   }, [imageFile, canvas, active, maxPx])
 
   // 2) 칸 프레임
+  const holdVersion = useHoldVersion(hold)
   const itemsKey = items.map((it) => `${it.key}=${shapeKey(it.params, it.seed)}`).join('|')
   useEffect(() => {
     // 원본을 새로 준비하는 동안 캐시에 남은 이전 그림을 꺼내지 않는다
     if (!src || !imageFile || src.imageFile !== imageFile || src.canvas !== canvas) return
-    const keyOf = (it: VariationItem) => `${src.id}|${shapeKey(it.params, it.seed)}`
+    // 만드는 동안 더 칠해도 섞이지 않게 사본을 쓴다
+    const held = hold?.image === imageFile ? hold.snapshot() : null
+    const keyOf = (it: VariationItem) => `${src.id}|${held ? holdVersion : 0}|${shapeKey(it.params, it.seed)}`
 
     const ready: VariationFrames = {}
     for (const it of items) {
@@ -130,7 +138,9 @@ export function useVariationFrames(
       for (const it of todo) {
         if (ctrl.signal.aborted) return
         try {
-          const spec = buildSpec(it.params, imageFile.width, imageFile.height, src.factor)
+          const lines = needsLineMap(it.params) ? await lineMapFor(imageFile, it.params.lineSensitivity) : null
+          if (ctrl.signal.aborted) return
+          const spec = withMaps(buildSpec(it.params, imageFile.width, imageFile.height, src.place.factor), src.place, { lines, hold: held })
           const res = await renderPreviewFrames(src.data, spec, it.seed, { signal: ctrl.signal })
           cache.current.set(keyOf(it), res)
           let total = 0
@@ -155,7 +165,7 @@ export function useVariationFrames(
     }
     // items는 itemsKey로 비교한다 (렌더마다 새 배열)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, imageFile, canvas, itemsKey])
+  }, [src, imageFile, canvas, itemsKey, hold, holdVersion])
 
   return { frames, rendering }
 }

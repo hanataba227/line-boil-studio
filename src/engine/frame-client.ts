@@ -6,6 +6,7 @@
  */
 
 import type { EncodeOptions, JobMessage, JobRequest } from './job'
+import type { LineContrast, LineMap } from './linemap'
 import type { RenderSpec } from './render'
 import workerUrl from './frames.worker.ts?worker&url'
 
@@ -43,7 +44,7 @@ function sandboxedWorker(): Worker {
   return new Worker(sandboxUrl, { type: 'module' })
 }
 
-type Done = Extract<JobMessage, { type: 'frames' | 'noise' | 'encoded' }>
+type Done = Extract<JobMessage, { type: 'frames' | 'noise' | 'lines' | 'encoded' }>
 
 function run(req: JobRequest, opts: JobOptions): Promise<Done> {
   const { signal, onProgress } = opts
@@ -90,7 +91,7 @@ function run(req: JobRequest, opts: JobOptions): Promise<Done> {
       let sent = false
       const send = () => {
         sent = true
-        w.postMessage(req, [req.buffer])
+        w.postMessage(req, 'buffer' in req ? [req.buffer] : 'source' in req.from ? [req.from.source] : [])
       }
       w.onmessage = (e: MessageEvent<JobMessage | 'ready'>) => (e.data === 'ready' ? send() : handle(e.data))
       w.onerror = (e) => {
@@ -140,6 +141,22 @@ export async function renderNoiseFields(
   const res = await run({ kind: 'noise', width: 0, height: 0, buffer: new ArrayBuffer(0), spec, seed }, opts)
   if (res.type !== 'noise') throw new Error('노이즈 결과가 없습니다.')
   return { fields: res.buffers.map((b) => new Float32Array(b)), w: res.w, h: res.h }
+}
+
+/**
+ * 선 지도. contrast를 보관해 두면 민감도를 바꿀 때 두 번째 단계만 다시 한다.
+ * @param from rasterizeForLines의 결과(버퍼를 넘겨주므로 다시 쓸 수 없다) 또는 전에 받은 contrast
+ */
+export async function buildLines(
+  from: { img: ImageData; side: number } | { contrast: LineContrast },
+  sensitivity: number,
+  opts: JobOptions = {},
+): Promise<{ contrast: LineContrast; map: LineMap }> {
+  const req =
+    'contrast' in from ? from : { source: from.img.data.buffer as ArrayBuffer, w: from.img.width, h: from.img.height, side: from.side }
+  const res = await run({ kind: 'lines', sensitivity, from: req }, opts)
+  if (res.type !== 'lines') throw new Error('선 지도 결과가 없습니다.')
+  return { contrast: res.contrast, map: res.map }
 }
 
 export async function encodeAnimation(

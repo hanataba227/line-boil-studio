@@ -1,19 +1,29 @@
-import type { ProcessingParams } from '../../types'
+import type { ReactNode } from 'react'
+import type { ImageFile, ProcessingParams } from '../../types'
 import { LINE_SENSITIVITY_LIMITS, PARAM_LIMITS } from '../../constants/presets'
+import { useLineMap } from '../../hooks/useLineMap'
 import { useT } from '../../i18n'
+import { Button } from '../ui/Button'
 import { Check } from '../ui/Check'
 import { Choice } from '../ui/Choice'
 import { Range } from '../ui/Range'
 
 interface Props {
   params: ProcessingParams
+  /** 화면에 보이는 그림 */
+  image: ImageFile
   onChange: (params: Partial<ProcessingParams>) => void
+  /** 떨지 않을 곳 */
+  children?: ReactNode
 }
 
 const percent = (v: number) => `${Math.round(v * 100)}%`
 
-export default function WobbleTab({ params: p, onChange }: Props) {
+export default function WobbleTab({ params: p, image, onChange, children }: Props) {
   const t = useT()
+  const { lines } = useLineMap(image, p)
+  const old = p.lineOnly && p.lineVer === 1
+  const noLines = p.lineOnly && !old && lines?.image === image && lines.map.empty
   return (
     <div className="grid gap-4 px-3 pb-5 pt-4 text-ui narrow:px-0">
       <Range
@@ -70,18 +80,34 @@ export default function WobbleTab({ params: p, onChange }: Props) {
       </div>
       <div>
         <Check label={t.params.lineOnly} checked={p.lineOnly} onChange={(lineOnly) => onChange({ lineOnly })} />
-        <p className="text-sm">{t.params.lineOnlyHint}</p>
+        <p className="text-sm">
+          {old ? t.params.lineOldHint : t.params.lineOnlyHint}
+          {p.lineOnly && (
+            <>
+              {' '}
+              <Button look="link" className="-my-3" onClick={() => onChange({ lineVer: old ? 2 : 1 })}>
+                {old ? t.params.lineToNew : t.params.lineToOld}
+              </Button>
+            </>
+          )}
+        </p>
       </div>
       {p.lineOnly && (
-        <Range
-          label={t.params.lineSensitivity}
-          value={p.lineSensitivity}
-          limits={LINE_SENSITIVITY_LIMITS}
-          text={percent(p.lineSensitivity)}
-          ends={t.params.lineSensitivityEnds}
-          onChange={(lineSensitivity) => onChange({ lineSensitivity })}
-        />
+        <div>
+          <Range
+            label={t.params.lineSensitivity}
+            value={p.lineSensitivity}
+            limits={LINE_SENSITIVITY_LIMITS}
+            text={percent(p.lineSensitivity)}
+            ends={t.params.lineSensitivityEnds}
+            onChange={(lineSensitivity) => onChange({ lineSensitivity })}
+          />
+          <p role="status" className="text-sm text-ink">
+            {noLines && (p.lineSensitivity < LINE_SENSITIVITY_LIMITS.max ? t.params.noLines : t.params.noLinesAtAll)}
+          </p>
+        </div>
       )}
+      {children}
     </div>
   )
 }

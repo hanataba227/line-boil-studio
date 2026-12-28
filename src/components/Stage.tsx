@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import type { ImageFile, ProcessingParams } from '../types'
 import { useLivePreview } from '../hooks/useLivePreview'
+import type { HoldMask } from '../state/hold-mask'
 import { SAMPLES, type SampleId } from '../samples'
 import { cx } from '../utils/cx'
 import { useT } from '../i18n'
@@ -17,6 +18,7 @@ interface Props {
   sample: SampleId | null
   params: ProcessingParams
   seed: number
+  hold: HoldMask
   playing: boolean
   /** 파일을 끌어오는 중 */
   dragging: boolean
@@ -86,6 +88,7 @@ export default function Stage(p: Props) {
   const error = useLivePreview(canvasRef, image, params, p.seed, {
     playing: p.playing && !comparing,
     zoomed: zoom,
+    hold: p.hold,
     onDraw: copy,
   })
   useEffect(() => onError(error), [error, onError])

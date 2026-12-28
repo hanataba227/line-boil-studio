@@ -100,7 +100,7 @@ describe('initialSettings', () => {
 
   it('예전 링크는 예전 계산. 저장하고 다시 열어도 그대로다', () => {
     const first = initialSettings(OLD_BOLD, 42)
-    expect(first.params).toEqual({ ...LINK_DEFAULTS, strength: 2, scale: 16, blurRatio: 0.1 })
+    expect(first.params).toEqual({ ...LINK_DEFAULTS, strength: 2, scale: 16, blurRatio: 0.1, lineVer: 2 })
     expect(first.params.calc).toBe(1)
     saveSettings(first)
     const again = initialSettings('', 42)
@@ -125,6 +125,51 @@ describe('initialSettings', () => {
 
     localStorage.setItem(SETTINGS_KEY, OLD_BOLD.slice(1).replace('st=2', 'st=3.3'))
     expect(initialSettings('', 42).params).toMatchObject({ calc: 1, strength: 3.3 })
+  })
+})
+
+describe('선을 찾는 방식 (lineVer)', () => {
+  beforeEach(() => localStorage.clear())
+  /** lv가 생기기 전 버전이 만든 글 */
+  const before = (p: Partial<ProcessingParams>) =>
+    encodeSettings({ params: { ...DEFAULT_PARAMS, ...p }, seed: 5 }).replace(/&lv=\d/, '')
+  const read = (text: string) => readLink('#' + text)!.settings!.params
+  const stored = (text: string) => {
+    localStorage.setItem(SETTINGS_KEY, text)
+    return storedSettings()!.params
+  }
+  const lineOnly = PRESETS.find((p) => p.id === 'line-only')!
+
+  it('늘 적고, lo 바로 앞에 있다', () => {
+    for (const lineVer of [1, 2] as const) {
+      const text = encodeSettings({ params: { ...custom, lineVer }, seed: 1 })
+      expect(text).toContain(`&lv=${lineVer}&lo=1`)
+      expect(read(text).lineVer).toBe(lineVer)
+    }
+  })
+
+  it('예전 링크는 예전 방식이다. 선만 떨기가 꺼져 있으면 결과가 같으므로 새 방식으로 둔다', () => {
+    expect(read(before({ lineOnly: true })).lineVer).toBe(1)
+    expect(read(before(lineOnly.params)).lineVer).toBe(1)
+    expect(read(before({ lineOnly: false })).lineVer).toBe(2)
+    expect(read('v=1&f=3&lo=1').lineVer).toBe(1)
+  })
+
+  it('저장된 설정: 기본 프리셋은 새 방식으로, 직접 조절한 것은 예전 방식 그대로', () => {
+    for (const id of ['line-only', 'text'])
+      for (const params of Object.values(PRESETS.find((p) => p.id === id)!.levels)) {
+        const now = stored(before(params))
+        expect(now).toMatchObject(params)
+        expect(findPreset(now)?.id).toBe(id)
+      }
+    const tuned = stored(before({ ...lineOnly.params, strength: 2.7 }))
+    expect(tuned).toMatchObject({ lineVer: 1, calc: 2, strength: 2.7 })
+    // 다시 저장하고 읽어도 그대로
+    saveSettings({ params: tuned, seed: 1 })
+    expect(storedSettings()!.params).toEqual(tuned)
+    // 일부러 예전 방식을 고른 기본 프리셋을 새 방식으로 되돌리지 않는다
+    saveSettings({ params: { ...DEFAULT_PARAMS, ...lineOnly.params, lineVer: 1 }, seed: 1 })
+    expect(storedSettings()!.params.lineVer).toBe(1)
   })
 })
 

@@ -32,7 +32,8 @@ Everything runs in your browser: your image is never uploaded to a server, and t
   - Patterns: 4, 6 or 9 cells with the same settings and different patterns. Ticked cells stay while the rest shuffle
   - Wobbles: the 7 built-in wobbles plus your most recent presets with the same pattern (up to 9 cells)
   - Click a cell to apply it; tick cells to get them all at once (a ZIP for more than one)
-- Motion **Jittery / Smooth** (seamless loop), **Lines only** (backgrounds and fills stay still) with a slider for including lighter lines
+- Motion **Jittery / Smooth** (seamless loop), **Lines only** (finds the lines and moves just those; backgrounds and fills stay still) with a slider for including fainter lines
+- **Keep still**: paint the parts that should not move, such as text or the background. They stay still in every drawing of the file you get
 - **Pick where you will use it**: Default · X · Instagram feed · Reels & Shorts · Video editor. One choice sets the format, ratio and size together
 - Formats **GIF / APNG / MP4**
   - APNG: original colors with smooth transparency, plus a "Smaller file (256 colors)" option
@@ -78,9 +79,9 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 | Subtle | Line art & sketches | 3 | 8 | 1.0 | 32 | 0.02 | Jittery |
 | Soft | Colored illustrations | 3 | 8 | 1.0 | 32 | 0.10 | Jittery |
 | Bold | Strong emphasis | 3 | 8 | 5.0 | 16 | 0.10 | Jittery |
-| Lines only | Only the lines move, fills stay still | 3 | 8 | 1.2 | 24 | 0.04 | Jittery · lines only (lighter lines 60%) |
+| Lines only | Only the lines move, fills stay still | 3 | 8 | 1.2 | 24 | 0.04 | Jittery · lines only (fainter lines 60%) |
 | Flow | Dreamy mood, longer loop | 8 | 12 | 3.4 | 32 | 0.08 | Smooth |
-| Text & logo | Titles, logos, speech bubbles | 3 | 6 | 0.6 | 12 | 0.05 | Jittery · lines only (lighter lines 50%) |
+| Text & logo | Titles, logos, speech bubbles | 3 | 6 | 0.6 | 12 | 0.05 | Jittery · lines only (fainter lines 50%) |
 | Rough | Doodles, crayon feel | 4 | 10 | 3.0 | 8 | 0.02 | Jittery |
 
 Every wobble has three strength levels: Low, Medium and High. The table shows the recommended level you start with (High for Bold and Flow, Medium for the rest).
@@ -88,6 +89,8 @@ Every wobble has three strength levels: Low, Medium and High. The table shows th
 > Picking a wobble keeps your format, size, background and padding.
 
 > Distance and Wave size are **relative to the image size**. The same settings look equally strong whether the original is 800px or 5000px, and shrinking the output keeps the look. (Settings links and custom presets made earlier still use the older calculation and reproduce the same result.)
+
+> **Lines only** treats thin areas that differ in brightness or color from their surroundings as lines. Light lines on a dark background move, and large dark fills stay still. For heavily textured art such as pencil or chalk, the old way may look better; you can switch to it in the settings.
 
 ---
 
@@ -105,10 +108,10 @@ line-boil-studio/
     ├── csp.ts                     # Content Security Policy
     ├── constants/                 # The 7 wobbles · places to use the result
     ├── i18n/                      # Korean and English dictionaries
-    ├── state/                     # Reducer · saved settings / share links · preset validation · compare state
+    ├── state/                     # Reducer · saved settings / share links · preset validation · compare state · painted areas
     ├── hooks/                     # Live preview (GPU / CPU) · export · image input · shortcuts · received settings links · presets · compare cells
-    ├── components/                # Stage · wobble list · get button · settings · compare · batch · guide
-    ├── engine/                    # Noise, rendering, WebGL2, Worker jobs, GIF/APNG/MP4/PNG encoders, sprite sheets, batch ZIP
+    ├── components/                # Stage · wobble list · get button · settings · painting screen · compare · batch · guide
+    ├── engine/                    # Noise, line detection, rendering, WebGL2, Worker jobs, GIF/APNG/MP4/PNG encoders, sprite sheets, batch ZIP
     └── utils/                     # Output size · file conversion · download
 ```
 

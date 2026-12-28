@@ -36,6 +36,9 @@ const spec: RenderSpec = {
   noiseH: 3,
   blurRatio: 0.05,
   lineOnly: false,
+  lineVer: 1,
+  side: 540,
+  edge: 0,
   lineThreshold: 0.4,
 }
 

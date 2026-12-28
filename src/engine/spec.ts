@@ -15,7 +15,8 @@ import type { CalcVersion, ProcessingParams } from '../types'
 import { noiseGridSize } from './displacement'
 import { createGaussianKernelBySigma } from './gaussian-blur'
 import type { RenderSpec } from './render'
-import { canvasLayout } from './canvas'
+import { canvasLayout, type Placement } from './canvas'
+import type { LineMap, Plane } from './linemap'
 
 /** calc 2에서 strength·scale의 기준이 되는 짧은 변(px) */
 const REF_SIDE = 540
@@ -23,12 +24,24 @@ const REF_SIDE = 540
 const MIN_SIDE = 360
 /** 아주 긴 그림에서 노이즈 텍스처가 기기 한계를 넘지 않게 */
 const MAX_GRID = 2048
+/** calc 2: 판의 끝에서 이 폭(짧은 변의 비율) 안에서는 끝에 수직인 이동을 0까지 줄인다 */
+const EDGE_WIDTH = 0.02
 
 type NoiseParams = Pick<ProcessingParams, 'calc' | 'scale' | 'blurRatio'>
 
+/** 떨림·선·번짐·가장자리의 길이를 재는 자: 원본의 짧은 변(px) */
+export function sizeSide(origW: number, origH: number): number {
+  return Math.max(MIN_SIDE, Math.min(origW, origH))
+}
+
 /** 그림 크기 배율: 기준 540px 대비 원본 */
 export function sizeRatio(origW: number, origH: number): number {
-  return Math.max(MIN_SIDE, Math.min(origW, origH)) / REF_SIDE
+  return sizeSide(origW, origH) / REF_SIDE
+}
+
+/** 가장자리에서 이동을 줄이는 폭(px). side와 같은 단위 */
+export function edgeWidth(calc: CalcVersion, side: number): number {
+  return calc === 2 ? EDGE_WIDTH * side : 0
 }
 
 /** calc 2의 블러 반경(격자 칸) — 그림 크기와 무관 */
@@ -77,7 +90,10 @@ export function buildSpec(
     strength: params.strength * strengthGain(params, origW, origH) * factor,
     blurRatio: params.blurRatio,
     lineOnly: params.lineOnly,
+    lineVer: params.lineVer,
     lineThreshold: 1 - params.lineSensitivity,
+    side: sizeSide(origW, origH) * factor,
+    edge: edgeWidth(params.calc, sizeSide(origW, origH) * factor),
   }
   if (params.calc !== 2) {
     const grid = noiseGridSize(boxW, boxH, params.scale)
@@ -87,4 +103,10 @@ export function buildSpec(
   // 1e-6: 소수 오차로 한 칸 늘면 난수 배열이 밀려 같은 시드인데 다른 모양이 된다
   const cells = (len: number) => Math.max(2, Math.ceil(len / cell - 1e-6))
   return { ...base, noiseW: cells(boxW), noiseH: cells(boxH), blurSigma: evenSigma(params) }
+}
+
+/** 그림에 딸린 지도(선 지도, 고정 마스크)를 배치와 함께 붙인다 */
+export function withMaps(spec: RenderSpec, place: Placement, maps: { lines?: LineMap | null; hold?: Plane | null }): RenderSpec {
+  const { x, y, w, h } = place
+  return { ...spec, place: { x, y, w, h }, lines: maps.lines ?? undefined, hold: maps.hold ?? undefined }
 }

@@ -8,6 +8,7 @@ vi.mock('../../hooks/useLivePreview', () => ({ useLivePreview: (...a: unknown[])
 const { default: Stage } = await import('../Stage')
 import { DEFAULT_PARAMS } from '../../constants/presets'
 import { SAMPLES } from '../../samples'
+import { HoldMask } from '../../state/hold-mask'
 
 function setup(extra: Partial<Parameters<typeof Stage>[0]> = {}) {
   const h = { onTogglePlay: vi.fn(), onReroll: vi.fn(), onSample: vi.fn(), onError: vi.fn() }
@@ -16,6 +17,7 @@ function setup(extra: Partial<Parameters<typeof Stage>[0]> = {}) {
     sample: SAMPLES[0].id,
     params: DEFAULT_PARAMS,
     seed: 1,
+    hold: new HoldMask(SAMPLES[0].image),
     playing: true,
     dragging: false,
     mini: false,
