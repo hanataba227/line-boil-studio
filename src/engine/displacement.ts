@@ -8,7 +8,7 @@
  * 미리보기·출력 해상도가 달라도 같은 시드면 같은 패턴이 된다.
  */
 
-import { applyGaussianBlur } from './gaussian-blur'
+import { applyGaussianBlur, blurInner, createGaussianKernelBySigma } from './gaussian-blur'
 
 export interface NoiseField {
   w: number
@@ -24,6 +24,7 @@ export function noiseGridSize(origW: number, origH: number, scale: number): { w:
   return { w: Math.max(1, Math.ceil(origW / scale)), h: Math.max(1, Math.ceil(origH / scale)) }
 }
 
+/** calc 1: 공개 초기 버전과 같은 결과를 내야 하므로 바꾸지 않는다 (난수 순서 포함) */
 export function generateNoiseField(
   w: number,
   h: number,
@@ -44,6 +45,22 @@ export function generateNoiseField(
     dx: blur ? applyGaussianBlur(rawDx, w, h, blurRatio) : rawDx,
     dy: blur ? applyGaussianBlur(rawDy, w, h, blurRatio) : rawDy,
   }
+}
+
+/**
+ * calc 2: 커널 반지름만큼 넓게 만들어 블러한 뒤 가운데만 쓴다.
+ * 가장자리만 더 크게 떨리지 않고, 격자가 아주 작아도 모든 칸의 세기가 같다.
+ */
+export function generateEvenNoiseField(w: number, h: number, sigma: number, rand: () => number): NoiseField {
+  const kernel = createGaussianKernelBySigma(sigma)
+  const n = (w + kernel.length - 1) * (h + kernel.length - 1)
+  const rawDx = new Float32Array(n)
+  const rawDy = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    rawDx[i] = rand()
+    rawDy[i] = rand()
+  }
+  return { w, h, dx: blurInner(rawDx, w, h, kernel), dy: blurInner(rawDy, w, h, kernel) }
 }
 
 /**

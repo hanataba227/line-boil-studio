@@ -11,6 +11,8 @@ interface Props {
   onReroll?: () => void
   /** 현재 설정 링크 복사 */
   onCopyLink?: () => void
+  /** 예전 세기 계산(calc 1)을 새 계산으로 바꾸기 */
+  onModernize?: () => void
 }
 
 interface SliderConfig {
@@ -46,7 +48,7 @@ function styles(t: Messages): { value: BoilStyle; label: string; hint: string }[
   ]
 }
 
-export default function ParameterSliders({ params, onChange, onReroll, onCopyLink }: Props) {
+export default function ParameterSliders({ params, onChange, onReroll, onCopyLink, onModernize }: Props) {
   const t = useT()
   const SLIDERS = sliders(t)
   const STYLES = styles(t)
@@ -84,6 +86,14 @@ export default function ParameterSliders({ params, onChange, onReroll, onCopyLin
         )}
         </div>
       </div>
+      {params.calc === 1 && onModernize && (
+        <p role="status" className="mb-3 text-xs text-ink-secondary">
+          {t.params.oldCalc}{' '}
+          <button type="button" onClick={onModernize} className="font-semibold text-brand underline cursor-pointer">
+            {t.params.oldCalcSwitch}
+          </button>
+        </p>
+      )}
       <div className="space-y-4">
         {SLIDERS.map((slider) => {
           const value = params[slider.key] as number

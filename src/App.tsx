@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useMemo, useReducer, useEffect, useRef, useState } from 'react'
-import type { ImageFile, ProcessingParams, PresetId } from './types'
+import type { ImageFile, ProcessingParams, PresetId, StrengthLevel } from './types'
 import { exportAnimation, revokeResult, sheetDims, SPRITE_TOO_BIG } from './engine/encoder'
 import { isAbortError } from './engine/frame-client'
 import { MP4_UNSUPPORTED, supportsMp4 } from './engine/mp4-dims'
@@ -105,9 +105,10 @@ export default function App() {
     dispatch({ type: 'SET_PARAMS', payload: params })
   }, [])
 
-  const handlePresetSelect = useCallback((preset: PresetId) => {
-    dispatch({ type: 'SET_PRESET', payload: preset })
+  const handlePresetSelect = useCallback((preset: PresetId, level?: StrengthLevel) => {
+    dispatch({ type: 'SET_PRESET', payload: preset, level })
   }, [])
+  const handleModernize = useCallback(() => dispatch({ type: 'MODERNIZE' }), [])
 
   const handleReroll = useCallback(() => dispatch({ type: 'REROLL' }), [])
   const handleReset = useCallback(() => dispatch({ type: 'RESET' }), [])
@@ -173,13 +174,15 @@ export default function App() {
   }, [])
   const batchSummary = useMemo(() => {
     const p = state.params
-    const preset = state.activePreset ? t.presets[state.activePreset].name : t.sidebar.custom
+    const preset = state.activePreset
+      ? t.presets[state.activePreset].name + (state.activeLevel ? ` (${t.sidebar.level} ${t.sidebar.levels[state.activeLevel]})` : '')
+      : t.sidebar.custom
     const scale =
       p.outputScale === 1 ? t.output.sizeOriginal : p.outputScale === 'print300' ? t.output.sizePrint : `${p.outputScale * 100}%`
     const size =
       p.canvasRatio === 'original' ? scale : `${p.canvasRatio} ${p.canvasSize === 'sns' ? t.output.canvasSizeSns : scale}`
     return t.batch.summary(preset, t.output.formatLabel(p.outputFormat), size)
-  }, [state.params, state.activePreset, t])
+  }, [state.params, state.activePreset, state.activeLevel, t])
 
   // ── 변형 보기 (V1–V8) ─────────────────────────────────────
   const [vars, varDispatch] = useReducer(variationReducer, initialVariations)
@@ -521,6 +524,7 @@ export default function App() {
                 onChange={handleParamsChange}
                 onReroll={handleReroll}
                 onCopyLink={handleCopyLink}
+                onModernize={handleModernize}
               />
 
               {/* D: 출력 설정 */}
@@ -546,6 +550,7 @@ export default function App() {
           <Sidebar
             params={state.params}
             activePreset={state.activePreset}
+            activeLevel={state.activeLevel}
             onPresetSelect={handlePresetSelect}
             onParamsChange={handleParamsChange}
             onReset={handleReset}

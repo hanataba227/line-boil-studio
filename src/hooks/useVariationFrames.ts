@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { ImageFile, ProcessingParams } from '../types'
+import { frameKey } from '../constants/presets'
 import { loadImage, rasterize } from '../engine/image'
 import { buildSpec } from '../engine/spec'
 import { canvasFill, canvasKey, previewPlacement, type CanvasParams } from '../engine/canvas'
@@ -30,9 +31,7 @@ export interface VariationItem {
 
 export type VariationFrames = Record<string, ImageData[]>
 
-/** 프레임 모양에 영향을 주는 값만 (fps는 재생 속도라 제외) */
-const shapeKey = (p: ProcessingParams, seed: number) =>
-  [seed, p.frameCount, p.strength, p.scale, p.blurRatio, p.style, p.lineOnly ? 1 : 0, p.lineOnly ? p.lineSensitivity : '-'].join(',')
+const shapeKey = (p: ProcessingParams, seed: number) => `${seed},${frameKey(p)}`
 
 export function useVariationFrames(
   imageFile: ImageFile | null,

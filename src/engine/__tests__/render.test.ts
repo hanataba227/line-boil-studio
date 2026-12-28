@@ -120,13 +120,15 @@ describe('프레임 생성', () => {
 
 describe('buildSpec', () => {
   it('노이즈 격자는 렌더 배율과 무관하다 (미리보기 = 출력 모양)', () => {
-    const p = { ...DEFAULT_PARAMS, scale: 32, padding: 16 }
+    for (const calc of [1, 2] as const) {
+    const p = { ...DEFAULT_PARAMS, calc, scale: 32, padding: 16 }
     const full = buildSpec(p, 1000, 700, 1)
     const preview = buildSpec(p, 1000, 700, 0.48)
     expect(preview.noiseW).toBe(full.noiseW)
     expect(preview.noiseH).toBe(full.noiseH)
-    expect(full.noiseW).toBe(Math.ceil(1032 / 32))
+    expect(full.noiseW).toBe(calc === 1 ? Math.ceil(1032 / 32) : Math.ceil(1032 / (32 * (700 / 540))))
     expect(preview.strength).toBeCloseTo(full.strength * 0.48)
+    }
   })
 })
 

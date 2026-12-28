@@ -7,8 +7,11 @@ import type { CanvasRatio, OutputFormat, ProcessingParams } from '../types'
 import {
   DEFAULT_PARAMS,
   LINE_SENSITIVITY_LIMITS,
+  LINK_DEFAULTS,
+  LINK_SEED,
   PADDING_LIMITS,
   PARAM_LIMITS,
+  modernPreset,
 } from '../constants/presets'
 import { CANVAS_RATIOS } from '../engine/canvas'
 
@@ -38,6 +41,8 @@ const FORMATS = ['GIF', 'APNG', 'MP4', 'PNG_SEQ', 'SPRITE'] as const satisfies r
 export function encodeSettings({ params: p, seed }: Settings): string {
   const q = new URLSearchParams({ v: '1' })
   for (const [k, key] of NUM_KEYS) q.set(k, String(p[key]))
+  // 1이어도 항상 적는다 — 생략하면 calc가 생기기 전에 저장한 설정과 구분할 수 없다
+  q.set('calc', String(p.calc))
   q.set('sty', p.style === 'smooth' ? 's' : 'j')
   q.set('lo', p.lineOnly ? '1' : '0')
   q.set('fmt', p.outputFormat)
@@ -63,6 +68,8 @@ export function decodeSettings(str: string): { params: Partial<ProcessingParams>
     const v = raw === null ? NaN : Number(raw)
     if (Number.isFinite(v)) params[key] = Math.min(max, Math.max(min, v))
   }
+  const calc = q.get('calc')
+  if (calc === '1' || calc === '2') params.calc = calc === '2' ? 2 : 1
   const sty = q.get('sty')
   if (sty === 's' || sty === 'j') params.style = sty === 's' ? 'smooth' : 'jitter'
   const lo = q.get('lo')
@@ -112,13 +119,24 @@ export function loadSettings(): ReturnType<typeof decodeSettings> {
   }
 }
 
-/** 기본값 ← 저장된 설정 ← 링크 설정 순으로 덮어쓴다 */
+/** calc가 생기기 전에 저장한 설정: 예전 기본 프리셋이면 지금 값으로, 직접 조절한 값이면 예전 계산 그대로 */
+function restoreStored(saved: Partial<ProcessingParams>): ProcessingParams {
+  if (saved.calc) return { ...DEFAULT_PARAMS, ...saved }
+  const old: ProcessingParams = { ...DEFAULT_PARAMS, ...saved, calc: 1 }
+  return { ...old, ...modernPreset(old) }
+}
+
+/**
+ * 링크가 있으면 링크만 쓴다. 빠진 값은 고정값으로 채워 받는 사람의 저장된 설정이 섞이지 않게 한다.
+ * 링크가 없으면 기본값 ← 저장된 설정.
+ */
 export function initialSettings(hash: string, fallbackSeed: number): Settings & { fromLink: boolean } {
-  const stored = loadSettings()
   const linked = decodeSettings(hash)
+  if (linked) return { params: { ...LINK_DEFAULTS, ...linked.params }, seed: linked.seed ?? LINK_SEED, fromLink: true }
+  const stored = loadSettings()
   return {
-    params: { ...DEFAULT_PARAMS, ...stored?.params, ...linked?.params },
-    seed: linked?.seed ?? stored?.seed ?? fallbackSeed,
-    fromLink: !!linked,
+    params: stored ? restoreStored(stored.params) : DEFAULT_PARAMS,
+    seed: stored?.seed ?? fallbackSeed,
+    fromLink: false,
   }
 }

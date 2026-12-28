@@ -145,6 +145,8 @@ export const ko = {
     lineOnlyHint: '어두운 선 주변만 움직이고 배경·면은 고정',
     lineSensitivity: '선 인식 민감도',
     lineSensitivityHint: '높일수록 연한 선까지 같이 움직여요',
+    oldCalc: '예전 방식으로 계산한 설정이에요. 그림이 크면 떨림이 약할 수 있어요.',
+    oldCalcSwitch: '새 방식으로 바꾸기',
   },
   output: {
     region: '출력 설정',
@@ -206,6 +208,9 @@ export const ko = {
   sidebar: {
     presets: '프리셋',
     switchTo: (label: string) => `${label} 프리셋으로 전환`,
+    level: '세기',
+    levels: { low: '약', mid: '중', high: '강' },
+    recommended: '추천',
     myPresets: '내 프리셋',
     rename: (name: string) => `${name} 이름 변경`,
     remove: (name: string) => `${name} 프리셋 삭제`,

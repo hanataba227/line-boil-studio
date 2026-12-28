@@ -44,4 +44,13 @@ describe('ParameterSliders', () => {
     fireEvent.change(screen.getByLabelText('선 인식 민감도'), { target: { value: '0.8' } })
     expect(onChange).toHaveBeenCalledWith({ lineSensitivity: 0.8 })
   })
+
+  it('예전 계산을 쓰는 중일 때만 안내와 바꾸기 버튼이 나온다', () => {
+    const onModernize = vi.fn()
+    const { rerender } = render(<ParameterSliders params={DEFAULT_PARAMS} onChange={vi.fn()} onModernize={onModernize} />)
+    expect(screen.queryByText('새 방식으로 바꾸기')).not.toBeInTheDocument()
+    rerender(<ParameterSliders params={{ ...DEFAULT_PARAMS, calc: 1 }} onChange={vi.fn()} onModernize={onModernize} />)
+    fireEvent.click(screen.getByText('새 방식으로 바꾸기'))
+    expect(onModernize).toHaveBeenCalledTimes(1)
+  })
 })

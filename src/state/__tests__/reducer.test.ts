@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { reducer, initialState, detectPreset } from '../reducer'
-import { DEFAULT_PARAMS } from '../../constants/presets'
+import { reducer, initialState, initState } from '../reducer'
+import { DEFAULT_PARAMS, PRESETS, STRENGTH_LEVELS, findPreset } from '../../constants/presets'
 import type { GIFResult } from '../../types'
 
 const result: GIFResult = {
@@ -21,10 +21,40 @@ describe('App reducer', () => {
     expect(s.activePreset).toBeNull()
   })
 
-  it('프리셋을 고르면 해당 프리셋을 활성화한다', () => {
+  it('프리셋을 고르면 추천 단계로 활성화한다', () => {
     const s = reducer(initialState, { type: 'SET_PRESET', payload: 'bold' })
-    expect(s.activePreset).toBe('bold')
-    expect(s.params.strength).toBe(2)
+    expect([s.activePreset, s.activeLevel]).toEqual(['bold', 'high'])
+    expect(s.params.strength).toBe(5)
+  })
+
+  it('모든 프리셋·단계를 고를 수 있고, 다시 읽어도 같은 프리셋·단계로 인식한다', () => {
+    const seen = new Set<string>()
+    for (const p of PRESETS)
+      for (const level of STRENGTH_LEVELS) {
+        const s = reducer(initialState, { type: 'SET_PRESET', payload: p.id, level })
+        expect([s.activePreset, s.activeLevel]).toEqual([p.id, level])
+        const back = initState({ params: s.params, seed: 1 })
+        expect([back.activePreset, back.activeLevel]).toEqual([p.id, level])
+        seen.add(JSON.stringify(p.levels[level]))
+      }
+    expect(seen.size).toBe(PRESETS.length * 3)
+  })
+
+  it('다른 프리셋을 고르면 단계는 그 프리셋의 추천으로 돌아간다', () => {
+    const low = reducer(initialState, { type: 'SET_PRESET', payload: 'bold', level: 'low' })
+    expect(reducer(low, { type: 'SET_PRESET', payload: 'soft' }).activeLevel).toBe('mid')
+  })
+
+  it('MODERNIZE: 예전 기본 프리셋은 지금 프리셋으로, 직접 조절한 값은 계산만 바꾼다', () => {
+    const old = { ...DEFAULT_PARAMS, calc: 1 as const }
+    const bold = initState({ params: { ...old, strength: 2, scale: 16, blurRatio: 0.1, outputFormat: 'MP4' }, seed: 1 })
+    expect(bold.activePreset).toBeNull()
+    const next = reducer(bold, { type: 'MODERNIZE' })
+    expect([next.activePreset, next.activeLevel]).toEqual(['bold', 'high'])
+    expect(next.params).toMatchObject({ calc: 2, strength: 5, outputFormat: 'MP4' })
+
+    const custom = reducer(initState({ params: { ...old, strength: 3.3 }, seed: 1 }), { type: 'MODERNIZE' })
+    expect(custom.params).toEqual({ ...DEFAULT_PARAMS, strength: 3.3 })
   })
 
   it('프리셋은 떨림 방식·선만 떨기도 바꾸고, 출력 설정은 그대로 둔다', () => {
@@ -37,11 +67,12 @@ describe('App reducer', () => {
     expect(flow.activePreset).toBe('flow')
   })
 
-  it('detectPreset: 떨림 방식이 다르면 다른 프리셋, 선만 떨기가 꺼져 있으면 민감도는 무시', () => {
-    expect(detectPreset(DEFAULT_PARAMS)).toBe('subtle')
-    expect(detectPreset({ ...DEFAULT_PARAMS, style: 'smooth' })).toBeNull()
-    expect(detectPreset({ ...DEFAULT_PARAMS, lineSensitivity: 0.2 })).toBe('subtle')
-    expect(detectPreset({ ...DEFAULT_PARAMS, strength: 0.1 + 0.2 + 0.7 })).toBe('subtle') // 부동소수 오차 허용
+  it('findPreset: 떨림 방식이 다르면 다른 프리셋, 선만 떨기가 꺼져 있으면 민감도는 무시', () => {
+    expect(findPreset(DEFAULT_PARAMS)).toEqual({ id: 'subtle', level: 'mid' })
+    expect(findPreset({ ...DEFAULT_PARAMS, calc: 1 })).toBeNull()
+    expect(findPreset({ ...DEFAULT_PARAMS, style: 'smooth' })).toBeNull()
+    expect(findPreset({ ...DEFAULT_PARAMS, lineSensitivity: 0.2 })?.id).toBe('subtle')
+    expect(findPreset({ ...DEFAULT_PARAMS, strength: 0.1 + 0.2 + 0.7 })?.id).toBe('subtle') // 부동소수 오차 허용
   })
 
   it('SET_SEED는 시드를 정하고 결과를 비운다 (같은 시드면 그대로)', () => {

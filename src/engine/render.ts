@@ -8,7 +8,7 @@
  */
 
 import type { BoilStyle } from '../types'
-import { blendCircular, generateNoiseField, type NoiseField } from './displacement'
+import { blendCircular, generateEvenNoiseField, generateNoiseField, type NoiseField } from './displacement'
 import { mulberry32 } from './rng'
 
 export interface RenderSpec {
@@ -19,7 +19,10 @@ export interface RenderSpec {
   /** 노이즈 격자 크기 (원본 이미지 공간 기준) */
   noiseW: number
   noiseH: number
+  /** calc 1의 블러 비율 (blurSigma가 있으면 쓰지 않는다) */
   blurRatio: number
+  /** calc 2의 블러 반경(격자 칸). 있으면 모든 칸의 세기가 고른 방식으로 만든다 */
+  blurSigma?: number
   lineOnly: boolean
   /** 0–1, 이 어두움 이상이면 선으로 본다 */
   lineThreshold: number
@@ -60,16 +63,18 @@ export function unpremultiply(img: ImageData): void {
 /** 프레임별 노이즈 필드를 순서대로 만든다 (시드 → 결정적) */
 export function* noiseFrames(spec: RenderSpec, seed: number): Generator<NoiseField> {
   const rand = mulberry32(seed)
-  const { noiseW: w, noiseH: h, blurRatio, frameCount } = spec
+  const { noiseW: w, noiseH: h, blurRatio, blurSigma, frameCount } = spec
+  const field = () =>
+    blurSigma === undefined ? generateNoiseField(w, h, blurRatio, rand) : generateEvenNoiseField(w, h, blurSigma, rand)
   if (spec.style === 'smooth') {
-    const a = generateNoiseField(w, h, blurRatio, rand)
-    const b = generateNoiseField(w, h, blurRatio, rand)
+    const a = field()
+    const b = field()
     const buf: NoiseField = { w, h, dx: new Float32Array(w * h), dy: new Float32Array(w * h) }
     for (let f = 0; f < frameCount; f++) {
       yield blendCircular(a, b, (2 * Math.PI * f) / frameCount, buf)
     }
   } else {
-    for (let f = 0; f < frameCount; f++) yield generateNoiseField(w, h, blurRatio, rand)
+    for (let f = 0; f < frameCount; f++) yield field()
   }
 }
 

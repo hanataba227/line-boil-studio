@@ -24,7 +24,9 @@ export function sanitizePresets(input: unknown): SavedPreset[] {
       typeof raw.lineSensitivity === 'number' && Number.isFinite(raw.lineSensitivity)
         ? clamp(raw.lineSensitivity, LINE_SENSITIVITY_LIMITS)
         : DEFAULT_PARAMS.lineSensitivity
-    const params: PresetParams = { ...effect, style, lineOnly, lineSensitivity }
+    // calc가 없으면 예전 프리셋 — 결과가 달라지지 않게 예전 계산을 쓴다
+    const calc = raw.calc === 2 ? 2 : 1
+    const params: PresetParams = { ...effect, style, lineOnly, lineSensitivity, calc }
     return [{ id: p.id, name: p.name.trim().slice(0, 40), params, createdAt: Number(p.createdAt) || Date.now() }]
   })
 }

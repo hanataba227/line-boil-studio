@@ -63,8 +63,8 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 | --- | --- | --- | --- | --- |
 | **Frames** | 2 – 12 | Number of still frames in the loop | Less motion, smaller file | Richer motion, larger file |
 | **FPS** | 1 – 24 | Frames shown per second (playback speed) | Slow, choppy | Fast, lively wobble |
-| **Strength** | 0.1 – 5.0 | Maximum pixel displacement in px | Subtle, close to the original | Strong, wavy distortion |
-| **Scale** | 4 – 64 | Spatial size of the displacement noise | Fine, grainy wobble | Broad, blobby warping |
+| **Strength** | 0.1 – 5.0 | How far lines move (1.0 = 1px on average in an image 1080px on its short side) | Subtle, close to the original | Strong, wavy distortion |
+| **Scale** | 4 – 64 | Size of each ripple, scaled with the image | Fine, grainy wobble | Broad, blobby warping |
 | **Blur** | 0.01 – 0.20 | Gaussian blur applied to the noise | Sharp, rough edges | Smoothly connected warping |
 
 ### Built-in presets
@@ -73,15 +73,17 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Subtle | Line art & sketches | 3 | 8 | 1.0 | 32 | 0.02 | Jittery |
 | Soft | Colored illustrations | 3 | 8 | 1.0 | 32 | 0.10 | Jittery |
-| Bold | Strong emphasis | 3 | 8 | 2.0 | 16 | 0.10 | Jittery |
+| Bold | Strong emphasis | 3 | 8 | 5.0 | 16 | 0.10 | Jittery |
 | Lines only | Only the lines move, fills stay still | 3 | 8 | 1.2 | 24 | 0.04 | Jittery · lines only (sensitivity 0.6) |
-| Flow | Dreamy mood, longer loop | 8 | 12 | 1.0 | 32 | 0.08 | Smooth |
+| Flow | Dreamy mood, longer loop | 8 | 12 | 3.4 | 32 | 0.08 | Smooth |
 | Text & logo | Titles, logos, speech bubbles | 3 | 6 | 0.6 | 12 | 0.05 | Jittery · lines only (sensitivity 0.5) |
 | Rough | Doodles, crayon feel | 4 | 10 | 3.0 | 8 | 0.02 | Jittery |
 
+Every preset has three strength levels: Low, Medium and High. The table shows the recommended level you start with (High for Bold and Flow, Medium for the rest).
+
 > Presets change the effect values and wobble style only; output format, size, background and padding stay as they are.
 
-> Strength and Scale are measured in **pixels of the original image**. When you shrink the output size they scale down with it, so the look stays the same.
+> Strength and Scale are **relative to the image size**. The same settings look equally strong whether the original is 800px or 5000px, and shrinking the output keeps the look. (Settings links and custom presets made earlier still use the older calculation and reproduce the same result.)
 
 ---
 

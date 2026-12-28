@@ -39,13 +39,13 @@ export const guideKo: GuideContent = {
   paramsRows: [
     ['프레임 수', '2–12', 'GIF를 구성하는 정지 프레임의 수', '변화가 적고 파일이 가벼움', '움직임이 풍부하고 파일이 커짐'],
     ['FPS', '1–24', '초당 표시되는 프레임 수 (재생 속도)', '느리고 끊기는 느낌', '빠르고 부드러운 떨림'],
-    ['변형 강도', '0.1–5.0', '픽셀이 최대 몇 px 이동하는지 결정', '미세한 떨림, 원본과 유사', '크게 흔들리는 왜곡 효과'],
-    ['변형 규모 (Scale)', '4–64', '변위 노이즈의 공간적 크기', '자글자글한 세밀한 노이즈', '넓고 부드러운 덩어리 변형'],
+    ['변형 강도', '0.1–5.0', '선이 움직이는 거리. 1.0이면 짧은 변 1080px 그림에서 평균 1px', '미세한 떨림, 원본과 유사', '크게 흔들리는 왜곡 효과'],
+    ['변형 규모 (Scale)', '4–64', '물결 하나의 크기. 그림 크기에 맞춰 함께 커짐', '자글자글한 세밀한 노이즈', '넓고 부드러운 덩어리 변형'],
     ['블러 강도 (Blur)', '0.01–0.20', '변위 노이즈에 적용하는 가우시안 블러 비율', '경계가 날카롭고 거친 변형', '변형 경계가 매끄럽게 이어짐'],
   ],
   presetsTitle: '프리셋 기본값',
   presetsHead: ['프리셋', '어울리는 그림', '프레임 수', 'FPS', '변형 강도', '변형 규모', '블러 강도', '떨림 방식'],
-  presetTip: '그림 종류에 맞는 프리셋을 고른 뒤 필요한 값만 조금씩 바꿔 보세요. 프리셋 썸네일에 마우스를 올리면(모바일은 길게 누르면) 움직임을 미리 볼 수 있어요.',
+  presetTip: '그림 종류에 맞는 프리셋을 고르고 세기를 약·중·강 중에서 골라 보세요. 표에는 추천 단계의 값이 나와 있어요. 프리셋 썸네일에 마우스를 올리면(모바일은 길게 누르면) 움직임을 미리 볼 수 있어요.',
   tipsTitle: '출력 설정 & 팁',
   tips: [
     ['실시간 미리보기', '이미지를 올리거나 값을 바꾸면 축소 해상도로 바로 재생돼요. 최종 결과와 같은 모양이에요.'],
@@ -107,13 +107,13 @@ export const guideEn: GuideContent = {
   paramsRows: [
     ['Frames', '2–12', 'Number of still frames in the loop', 'Less variation, smaller file', 'Richer motion, larger file'],
     ['FPS', '1–24', 'Frames shown per second (playback speed)', 'Slow, choppy', 'Fast, fluid wobble'],
-    ['Strength', '0.1–5.0', 'Maximum distance (px) a pixel can move', 'Subtle, close to the original', 'Strong, distorted wobble'],
-    ['Scale', '4–64', 'Spatial size of the displacement noise', 'Fine, crinkly noise', 'Broad, blobby distortion'],
+    ['Strength', '0.1–5.0', 'How far lines move. 1.0 is 1px on average in an image 1080px on its short side', 'Subtle, close to the original', 'Strong, distorted wobble'],
+    ['Scale', '4–64', 'Size of each ripple, scaled with the image', 'Fine, crinkly noise', 'Broad, blobby distortion'],
     ['Blur', '0.01–0.20', 'Gaussian blur ratio applied to the noise', 'Sharp, rough distortion', 'Smoothly blended distortion'],
   ],
   presetsTitle: 'Preset values',
   presetsHead: ['Preset', 'Best for', 'Frames', 'FPS', 'Strength', 'Scale', 'Blur', 'Wobble'],
-  presetTip: 'Pick the preset that fits your drawing, then fine-tune only what you need. Hover over a preset thumbnail (long-press on mobile) to preview its motion.',
+  presetTip: 'Pick the preset that fits your drawing, then choose a strength level: Low, Medium or High. The table shows the recommended level. Hover over a preset thumbnail (long-press on mobile) to preview its motion.',
   tipsTitle: 'Output & tips',
   tips: [
     ['Live preview', 'Upload an image or change a value and a downscaled preview plays instantly. It looks the same as the final result.'],

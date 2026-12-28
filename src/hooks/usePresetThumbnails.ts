@@ -1,7 +1,7 @@
 /**
  * 프리셋 썸네일 프레임
  *
- * - 업로드한 이미지(없으면 예시 이미지)에서 선이 많은 조각을 원본 해상도로 잘라
+ * - 업로드한 이미지(없으면 예시 이미지)에서 선이 많은 조각을 잘라 (화면에 띄운 크기에 맞춰 축소)
  * - 프리셋마다 같은 시드로 프레임을 만든다 (Worker 'frames' 작업, 차례대로)
  * - 실시간 미리보기를 늦추지 않도록 잠깐 기다렸다가 브라우저가 한가할 때 시작한다
  * - 결과는 (조각, 시드, 프리셋 값)으로 캐시하고, 이미지·시드가 바뀌면 진행 중인 작업을 취소한다
@@ -9,10 +9,10 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { ImageFile, PresetParams } from '../types'
-import { DEFAULT_PARAMS } from '../constants/presets'
+import { DEFAULT_PARAMS, frameKey } from '../constants/presets'
 import { loadImage } from '../engine/image'
-import { buildSpec } from '../engine/spec'
-import { thumbnailSource } from '../engine/thumb'
+import { buildCropSpec } from '../engine/spec'
+import { THUMB_PX, thumbnailSource, type ThumbSource } from '../engine/thumb'
 import { isAbortError, renderPreviewFrames } from '../engine/frame-client'
 
 export interface ThumbItem {
@@ -40,11 +40,8 @@ function idle(fn: () => void): () => void {
   return () => clearTimeout(id)
 }
 
-const paramsKey = (p: PresetParams) =>
-  [p.frameCount, p.fps, p.strength, p.scale, p.blurRatio, p.style, p.lineOnly ? 1 : 0, p.lineOnly ? p.lineSensitivity : '-'].join(',')
-
 export function usePresetThumbnails(imageFile: ImageFile | null, items: ThumbItem[], seed: number): ThumbFrames {
-  const [source, setSource] = useState<{ id: string; data: ImageData } | null>(null)
+  const [source, setSource] = useState<(ThumbSource & { id: string }) | null>(null)
   const [thumbs, setThumbs] = useState<ThumbFrames>({})
   const cache = useRef(new Map<string, ImageData[]>())
   const sourceSeq = useRef(0)
@@ -57,7 +54,7 @@ export function usePresetThumbnails(imageFile: ImageFile | null, items: ThumbIte
     loadImage(url)
       .then((img) => {
         if (cancelled) return
-        setSource({ id: String(++sourceSeq.current), data: thumbnailSource(img) })
+        setSource({ id: String(++sourceSeq.current), ...thumbnailSource(img) })
       })
       .catch(() => {
         // 썸네일은 보조 기능 — 실패하면 그냥 비워 둔다
@@ -68,11 +65,11 @@ export function usePresetThumbnails(imageFile: ImageFile | null, items: ThumbIte
   }, [url])
 
   // 2) 프리셋별 프레임 (없는 것만 차례로)
-  const itemsKey = items.map((it) => `${it.key}=${paramsKey(it.params)}`).join('|')
+  const itemsKey = items.map((it) => `${it.key}=${frameKey(it.params)}`).join('|')
   useEffect(() => {
     if (!source) return
     const ctrl = new AbortController()
-    const keyOf = (it: ThumbItem) => `${source.id}|${seed}|${paramsKey(it.params)}`
+    const keyOf = (it: ThumbItem) => `${source.id}|${seed}|${frameKey(it.params)}`
 
     // 캐시에 있는 것은 바로 보여 주고, 나머지는 새 프레임이 나올 때까지 이전 것을 유지한다
     const ready: ThumbFrames = {}
@@ -91,11 +88,11 @@ export function usePresetThumbnails(imageFile: ImageFile | null, items: ThumbIte
     let cancelIdle = () => {}
     const timer = setTimeout(() => {
       cancelIdle = idle(async () => {
-        const { width, height } = source.data
+        const { origW, origH, side } = source
         for (const it of todo) {
           if (ctrl.signal.aborted) return
           try {
-            const spec = buildSpec({ ...DEFAULT_PARAMS, ...it.params, padding: 0 }, width, height, 1)
+            const spec = buildCropSpec({ ...DEFAULT_PARAMS, ...it.params }, origW, origH, side, THUMB_PX)
             const frames = await renderPreviewFrames(source.data, spec, seed, { signal: ctrl.signal })
             const k = keyOf(it)
             cache.current.set(k, frames)

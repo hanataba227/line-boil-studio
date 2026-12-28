@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { decodeSettings, encodeSettings, initialSettings, saveSettings, SETTINGS_KEY } from '../persist'
-import { DEFAULT_PARAMS } from '../../constants/presets'
+import { DEFAULT_PARAMS, LINK_DEFAULTS, LINK_SEED, PRESETS } from '../../constants/presets'
 import type { ProcessingParams } from '../../types'
 
 const custom: ProcessingParams = {
@@ -53,6 +53,16 @@ describe('설정 직렬화', () => {
     expect(d?.params).toEqual({ background: 'color' })
   })
 
+  it('calc는 1이어도 항상 적고, 없으면 없는 그대로 돌려준다', () => {
+    for (const calc of [1, 2] as const) {
+      const str = encodeSettings({ params: { ...custom, calc }, seed: 1 })
+      expect(str).toContain(`calc=${calc}`)
+      expect(decodeSettings(str)?.params.calc).toBe(calc)
+    }
+    expect(decodeSettings('v=1&f=3')?.params).not.toHaveProperty('calc')
+    expect(decodeSettings('v=1&calc=9')?.params).not.toHaveProperty('calc')
+  })
+
   it('버전이 없으면 무시한다 (예전 #/guide 같은 해시)', () => {
     expect(decodeSettings('#/guide')).toBeNull()
   })
@@ -84,5 +94,37 @@ describe('initialSettings', () => {
     expect(s.params.lineOnly).toBe(false)
     expect(s.seed).toBe(99)
     expect(s.fromLink).toBe(true)
+  })
+
+  /** calc가 생기기 전에 공개한 버전이 만든 링크 */
+  const OLD_BOLD = '#v=1&f=3&fps=8&st=2&sc=16&bl=0.1&ls=0.6&pad=0&sty=j&lo=0&fmt=GIF&os=1&bg=w&ac=0&seed=2s'
+
+  it('예전 링크는 예전 계산. 저장하고 다시 열어도 그대로다', () => {
+    const first = initialSettings(OLD_BOLD, 42)
+    expect(first.params).toEqual({ ...LINK_DEFAULTS, strength: 2, scale: 16, blurRatio: 0.1 })
+    expect(first.params.calc).toBe(1)
+    saveSettings(first)
+    const again = initialSettings('', 42)
+    expect(again.params).toEqual(first.params)
+    expect(again.seed).toBe(first.seed)
+  })
+
+  it('링크에 빠진 값은 받는 사람의 저장된 설정과 상관없다 (시드 포함)', () => {
+    const cut = '#v=1&f=5&st=2'
+    const clean = initialSettings(cut, 42)
+    saveSettings({ params: custom, seed: 7 })
+    const mixed = initialSettings(cut, 99)
+    expect(mixed).toEqual(clean)
+    expect(mixed.seed).toBe(LINK_SEED)
+  })
+
+  it('calc가 없는 저장 설정: 예전 기본 프리셋이면 지금 값, 직접 조절한 값이면 예전 계산', () => {
+    localStorage.setItem(SETTINGS_KEY, OLD_BOLD.slice(1).replace('fmt=GIF', 'fmt=APNG'))
+    const bold = initialSettings('', 42)
+    expect(bold.params).toMatchObject({ ...PRESETS.find((p) => p.id === 'bold')!.params, outputFormat: 'APNG' })
+    expect(bold.seed).toBe(100)
+
+    localStorage.setItem(SETTINGS_KEY, OLD_BOLD.slice(1).replace('st=2', 'st=3.3'))
+    expect(initialSettings('', 42).params).toMatchObject({ calc: 1, strength: 3.3 })
   })
 })

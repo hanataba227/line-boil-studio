@@ -144,6 +144,8 @@ export const en: Messages = {
     lineOnlyHint: 'Only dark lines move; backgrounds and fills stay still',
     lineSensitivity: 'Line sensitivity',
     lineSensitivityHint: 'Higher values also move lighter lines',
+    oldCalc: 'These settings use the older strength calculation, so large images may barely move.',
+    oldCalcSwitch: 'Switch to the new one',
   },
   output: {
     region: 'Output settings',
@@ -204,6 +206,9 @@ export const en: Messages = {
   sidebar: {
     presets: 'Presets',
     switchTo: (label: string) => `Switch to ${label} preset`,
+    level: 'Strength level',
+    levels: { low: 'Low', mid: 'Medium', high: 'High' },
+    recommended: 'recommended',
     myPresets: 'My presets',
     rename: (name: string) => `Rename ${name}`,
     remove: (name: string) => `Delete preset ${name}`,

@@ -1,0 +1,223 @@
+[
+ {
+  "params": {
+   "frameCount": 3,
+   "fps": 8,
+   "strength": 1,
+   "scale": 32,
+   "blurRatio": 0.02,
+   "style": "jitter",
+   "lineOnly": false,
+   "lineSensitivity": 0.6,
+   "padding": 0
+  },
+  "w": 800,
+  "h": 1000,
+  "factor": 0.1,
+  "seed": 20260328,
+  "outW": 80,
+  "outH": 100,
+  "hashes": [
+   "a279949f",
+   "9d463690",
+   "78e14076"
+  ]
+ },
+ {
+  "params": {
+   "frameCount": 3,
+   "fps": 8,
+   "strength": 1,
+   "scale": 32,
+   "blurRatio": 0.1,
+   "style": "jitter",
+   "lineOnly": false,
+   "lineSensitivity": 0.6,
+   "padding": 0
+  },
+  "w": 600,
+  "h": 600,
+  "factor": 0.1,
+  "seed": 20260328,
+  "outW": 60,
+  "outH": 60,
+  "hashes": [
+   "4e0b24ff",
+   "2c40b0c5",
+   "7ccde61e"
+  ]
+ },
+ {
+  "params": {
+   "frameCount": 3,
+   "fps": 8,
+   "strength": 1,
+   "scale": 32,
+   "blurRatio": 0.1,
+   "style": "jitter",
+   "lineOnly": false,
+   "lineSensitivity": 0.6,
+   "padding": 0
+  },
+  "w": 2480,
+  "h": 3508,
+  "factor": 0.04,
+  "seed": 20260328,
+  "outW": 99,
+  "outH": 140,
+  "hashes": [
+   "fcc63327",
+   "be2becca",
+   "9f8b05e3"
+  ]
+ },
+ {
+  "params": {
+   "frameCount": 3,
+   "fps": 8,
+   "strength": 2,
+   "scale": 16,
+   "blurRatio": 0.1,
+   "style": "jitter",
+   "lineOnly": false,
+   "lineSensitivity": 0.6,
+   "padding": 0
+  },
+  "w": 1080,
+  "h": 1350,
+  "factor": 0.1,
+  "seed": 20260328,
+  "outW": 108,
+  "outH": 135,
+  "hashes": [
+   "772f8922",
+   "1d90033d",
+   "b19d30db"
+  ]
+ },
+ {
+  "params": {
+   "frameCount": 3,
+   "fps": 8,
+   "strength": 5,
+   "scale": 4,
+   "blurRatio": 0.2,
+   "style": "jitter",
+   "lineOnly": false,
+   "lineSensitivity": 0.6,
+   "padding": 0
+  },
+  "w": 400,
+  "h": 300,
+  "factor": 0.25,
+  "seed": 20260328,
+  "outW": 100,
+  "outH": 75,
+  "hashes": [
+   "99893f70",
+   "8b48d11d",
+   "b60fdd02"
+  ]
+ },
+ {
+  "params": {
+   "frameCount": 3,
+   "fps": 8,
+   "strength": 3,
+   "scale": 64,
+   "blurRatio": 0.15,
+   "style": "jitter",
+   "lineOnly": false,
+   "lineSensitivity": 0.6,
+   "padding": 0
+  },
+  "w": 150,
+  "h": 90,
+  "factor": 1,
+  "seed": 20260328,
+  "outW": 150,
+  "outH": 90,
+  "hashes": [
+   "31a6fdff",
+   "dcb87d95",
+   "cec2333c"
+  ]
+ },
+ {
+  "params": {
+   "frameCount": 8,
+   "fps": 8,
+   "strength": 1,
+   "scale": 32,
+   "blurRatio": 0.08,
+   "style": "smooth",
+   "lineOnly": false,
+   "lineSensitivity": 0.6,
+   "padding": 0
+  },
+  "w": 1000,
+  "h": 700,
+  "factor": 0.1,
+  "seed": 20260328,
+  "outW": 100,
+  "outH": 70,
+  "hashes": [
+   "d5713ddc",
+   "4768f0c4",
+   "431f0600",
+   "68db4cf5",
+   "b779a114",
+   "54b2ec97",
+   "8d15fad7",
+   "1398510"
+  ]
+ },
+ {
+  "params": {
+   "frameCount": 3,
+   "fps": 8,
+   "strength": 4,
+   "scale": 12,
+   "blurRatio": 0.05,
+   "style": "jitter",
+   "lineOnly": true,
+   "lineSensitivity": 0.45,
+   "padding": 0
+  },
+  "w": 500,
+  "h": 500,
+  "factor": 0.2,
+  "seed": 20260328,
+  "outW": 100,
+  "outH": 100,
+  "hashes": [
+   "7979eb4b",
+   "909ad8af",
+   "47a466f3"
+  ]
+ },
+ {
+  "params": {
+   "frameCount": 3,
+   "fps": 8,
+   "strength": 4,
+   "scale": 32,
+   "blurRatio": 0.12,
+   "style": "jitter",
+   "lineOnly": false,
+   "lineSensitivity": 0.6,
+   "padding": 64
+  },
+  "w": 700,
+  "h": 500,
+  "factor": 0.15,
+  "seed": 20260328,
+  "outW": 124,
+  "outH": 94,
+  "hashes": [
+   "65bb382a",
+   "6a47bd91",
+   "37d8d0b9"
+  ]
+ }
+]

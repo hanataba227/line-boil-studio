@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createGaussianKernel, createGaussianKernelBySigma, blurSigma, applyGaussianBlur } from '../gaussian-blur'
+import { createGaussianKernel, createGaussianKernelBySigma, applyGaussianBlur, blurInner } from '../gaussian-blur'
 
 describe('createGaussianKernel', () => {
   it('반환된 커널의 합이 1.0에 수렴한다 (±0.001)', () => {
@@ -120,43 +120,16 @@ describe('createGaussianKernelBySigma', () => {
   })
 })
 
-describe('blurSigma', () => {
-  it('비율이 커지면 격자가 작아도 sigma가 계속 커진다', () => {
-    for (const [w, h] of [[38, 20], [10, 10], [94, 94], [300, 160]]) {
-      let prev = 0
-      for (let r = 0.01; r <= 0.2001; r += 0.01) {
-        const s = blurSigma(w, h, r)
-        expect(s).toBeGreaterThan(prev)
-        prev = s
-      }
-    }
+describe('blurInner', () => {
+  it('넓은 입력에서 가운데만 돌려주고, 균일한 값은 그대로다', () => {
+    const k = createGaussianKernelBySigma(0.9)
+    const pad = k.length - 1
+    const out = blurInner(new Float32Array((5 + pad) * (3 + pad)).fill(0.7), 5, 3, k)
+    expect(out).toHaveLength(15)
+    out.forEach((v) => expect(v).toBeCloseTo(0.7, 5))
   })
 
-  it('기본값 0.02는 작은 격자에서 예전과 같은 세기(0.5)', () => {
-    expect(blurSigma(38, 20, 0.02)).toBeCloseTo(0.5, 6)
-  })
-
-  it('큰 격자에서는 짧은 변 × 비율 / 6', () => {
-    expect(blurSigma(600, 400, 0.1)).toBeCloseTo((400 * 0.1) / 6, 6)
-  })
-})
-
-describe('applyGaussianBlur: 작은 격자', () => {
-  it('38×20 격자에서 0.02와 0.1의 결과가 다르고, 0.1이 더 매끄럽다', () => {
-    const w = 38
-    const h = 20
-    let seed = 7
-    const data = new Float32Array(w * h).map(() => {
-      seed = (seed * 1664525 + 1013904223) >>> 0
-      return seed / 2 ** 32
-    })
-    const std = (a: Float32Array) => {
-      const m = a.reduce((x, y) => x + y, 0) / a.length
-      return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length)
-    }
-    const a = applyGaussianBlur(data, w, h, 0.02)
-    const b = applyGaussianBlur(data, w, h, 0.1)
-    expect(Array.from(a)).not.toEqual(Array.from(b))
-    expect(std(b)).toBeLessThan(std(a) * 0.8)
+  it('입력 크기가 맞지 않으면 에러', () => {
+    expect(() => blurInner(new Float32Array(10), 5, 3, createGaussianKernelBySigma(0.5))).toThrow()
   })
 })

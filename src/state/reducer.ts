@@ -1,5 +1,5 @@
-import type { AppState, ImageFile, ProcessingParams, GIFResult, PresetId } from '../types'
-import { DEFAULT_PARAMS, PRESETS, matchesPreset, pickPresetParams } from '../constants/presets'
+import type { AppState, ImageFile, ProcessingParams, GIFResult, PresetId, StrengthLevel } from '../types'
+import { DEFAULT_PARAMS, PRESETS, findPreset, modernize, pickPresetParams } from '../constants/presets'
 import { randomSeed } from '../engine/rng'
 
 // ─── State & Reducer ──────────────────────────────────────────────────────────
@@ -7,7 +7,10 @@ import { randomSeed } from '../engine/rng'
 export type Action =
   | { type: 'SET_IMAGE'; payload: ImageFile }
   | { type: 'SET_PARAMS'; payload: Partial<ProcessingParams> }
-  | { type: 'SET_PRESET'; payload: PresetId }
+  /** level을 빼면 추천 단계 */
+  | { type: 'SET_PRESET'; payload: PresetId; level?: StrengthLevel }
+  /** 예전 계산으로 만든 설정을 새 계산으로 */
+  | { type: 'MODERNIZE' }
   | { type: 'REROLL' }
   | { type: 'SET_SEED'; payload: number }
   | { type: 'RESET' }
@@ -21,20 +24,21 @@ export interface ExtendedAppState extends AppState {
   error: string | null
 }
 
+/** 현재 설정과 같은 기본 프리셋·단계 (없으면 null) */
+function active(params: ProcessingParams): Pick<AppState, 'activePreset' | 'activeLevel'> {
+  const found = findPreset(params)
+  return { activePreset: found?.id ?? null, activeLevel: found?.level ?? null }
+}
+
 export const initialState: ExtendedAppState = {
   imageFile: null,
   params: DEFAULT_PARAMS,
   seed: randomSeed(),
-  activePreset: 'subtle',
+  ...active(DEFAULT_PARAMS),
   gifResult: null,
   isProcessing: false,
   progress: null,
   error: null,
-}
-
-/** 현재 설정과 같은 기본 프리셋 (없으면 null) */
-export function detectPreset(params: ProcessingParams): PresetId | null {
-  return PRESETS.find((p) => matchesPreset(params, p.params))?.id ?? null
 }
 
 /** 설정이 바뀌면 이전 결과는 현재 설정과 다르므로 비운다 (다운로드 = 항상 현재 설정) */
@@ -44,7 +48,11 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
       return { ...state, imageFile: action.payload, gifResult: null, error: null }
     case 'SET_PARAMS': {
       const params = { ...state.params, ...action.payload }
-      return { ...state, params, activePreset: detectPreset(params), gifResult: null }
+      return { ...state, params, ...active(params), gifResult: null }
+    }
+    case 'MODERNIZE': {
+      const params = modernize(state.params)
+      return { ...state, params, ...active(params), gifResult: null }
     }
     case 'SET_PRESET': {
       const preset = PRESETS.find((p) => p.id === action.payload)
@@ -52,7 +60,8 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
       return {
         ...state,
         activePreset: preset.id,
-        params: { ...state.params, ...pickPresetParams(preset.params) },
+        activeLevel: action.level ?? preset.recommended,
+        params: { ...state.params, ...pickPresetParams(preset.levels[action.level ?? preset.recommended]) },
         gifResult: null,
       }
     }
@@ -60,7 +69,7 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
       return {
         ...state,
         params: DEFAULT_PARAMS,
-        activePreset: detectPreset(DEFAULT_PARAMS),
+        ...active(DEFAULT_PARAMS),
         seed: randomSeed(),
         gifResult: null,
       }
@@ -90,6 +99,6 @@ export function initState(settings: { params: ProcessingParams; seed: number }):
     ...initialState,
     params: settings.params,
     seed: settings.seed,
-    activePreset: detectPreset(settings.params),
+    ...active(settings.params),
   }
 }

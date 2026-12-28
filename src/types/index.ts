@@ -19,6 +19,8 @@ export interface EffectParams {
 /** 떨림 방식·적용 범위 (프리셋과 별개로 유지) */
 export type BoilStyle = 'jitter' | 'smooth'
 
+export type CalcVersion = 1 | 2
+
 export interface ModeParams {
   /** jitter: 프레임마다 새 패턴(끊어지는 손그림 느낌) / smooth: 순환하며 흐르는 움직임 */
   style: BoilStyle
@@ -26,6 +28,11 @@ export interface ModeParams {
   lineOnly: boolean
   /** 0.1–0.9, 높을수록 더 밝은 픽셀까지 선으로 판단 */
   lineSensitivity: number
+  /**
+   * 세기 계산 방식 (engine/spec.ts). 1: 예전 링크·프리셋 / 2: 그림 크기와 상관없이 같은 세기.
+   * 저장된 값에 없으면 1이다. 슬라이더 값이 아니므로 PARAM_LIMITS에 넣지 않는다.
+   */
+  calc: CalcVersion
 }
 
 /** 애니메이션(GIF·APNG·MP4) 또는 프레임 소재(PNG 프레임 ZIP·스프라이트 시트) */
@@ -84,10 +91,16 @@ export type PresetParams = EffectParams & ModeParams
 
 export type PresetId = 'subtle' | 'soft' | 'bold' | 'line-only' | 'flow' | 'text' | 'rough'
 
+/** 기본 프리셋의 세기 단계 */
+export type StrengthLevel = 'low' | 'mid' | 'high'
+
 /** 기본 프리셋 — 이름·설명은 i18n(t.presets[id]) */
 export interface Preset {
   id: PresetId
+  /** 프리셋을 고르면 적용되는 추천 단계의 값 */
   params: PresetParams
+  recommended: StrengthLevel
+  levels: Record<StrengthLevel, PresetParams>
 }
 
 export interface SavedPreset {
@@ -103,6 +116,8 @@ export interface AppState {
   seed: number
   /** 현재 설정과 같은 기본 프리셋 (없으면 null = 직접 조절 중) */
   activePreset: PresetId | null
+  /** activePreset의 세기 단계 */
+  activeLevel: StrengthLevel | null
   gifResult: GIFResult | null
   isProcessing: boolean
   /** 0–1, 생성 중이 아닐 때는 null */

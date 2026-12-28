@@ -16,42 +16,23 @@ export function createGaussianKernel(size: number): number[] {
   if (size % 2 === 0) {
     throw new Error(`createGaussianKernel: size(${size}) must be odd`)
   }
+
+  const half = Math.floor(size / 2)
   // sigma = size / 6 (표준 공식: 커널 크기의 약 1/6)
-  return kernelFromSigma(Math.floor(size / 2), size / 6.0)
-}
-
-/**
- * sigma로 1D 가우시안 커널 생성 (반지름 ceil(3σ), 최소 1, 정규화 포함)
- */
-export function createGaussianKernelBySigma(sigma: number): number[] {
-  if (!(sigma > 0)) {
-    throw new Error(`createGaussianKernelBySigma: sigma(${sigma}) must be positive`)
-  }
-  return kernelFromSigma(Math.max(1, Math.ceil(3 * sigma)), sigma)
-}
-
-function kernelFromSigma(half: number, sigma: number): number[] {
+  const sigma = size / 6.0
   const sigma2 = 2 * sigma * sigma
+
   const kernel: number[] = []
   let sum = 0
+
   for (let i = -half; i <= half; i++) {
     const val = Math.exp(-(i * i) / sigma2)
     kernel.push(val)
     sum += val
   }
+
   // 정규화
   return kernel.map((v) => v / sum)
-}
-
-/**
- * 블러 비율 → sigma (격자 칸 단위)
- *
- * 기본은 짧은 변 × 비율 / 6 이다. 격자가 작으면 이 값이 1칸보다 작아
- * 비율이 달라도 결과가 같아지므로, 비율에 비례하는 최솟값(0.4 + 5 × 비율)을 둔다.
- * 0.02일 때 0.5로, 예전 최소 커널(3칸)과 같은 세기다.
- */
-export function blurSigma(width: number, height: number, blurRatio: number): number {
-  return Math.max((Math.min(width, height) * blurRatio) / 6, 0.4 + 5 * blurRatio)
 }
 
 /**
@@ -60,7 +41,7 @@ export function blurSigma(width: number, height: number, blurRatio: number): num
  * @param data      입력 데이터 (width * height)
  * @param width     데이터 너비
  * @param height    데이터 높이
- * @param blurRatio 블러 비율 (0.01–0.20); sigma는 blurSigma 참고
+ * @param blurRatio 블러 비율 (0.01–0.20); kernelSize = max(3, round(min(w,h) * blurRatio))
  * @returns         블러 적용된 Float32Array (새 배열)
  */
 export function applyGaussianBlur(
@@ -76,8 +57,14 @@ export function applyGaussianBlur(
     throw new Error(`applyGaussianBlur: blurRatio(${blurRatio}) must be positive`)
   }
 
-  const kernel = createGaussianKernelBySigma(blurSigma(width, height, blurRatio))
-  const half = Math.floor(kernel.length / 2)
+  // kernelSize 계산 및 홀수 보정
+  let kernelSize = Math.max(3, Math.round(Math.min(width, height) * blurRatio))
+  if (kernelSize % 2 === 0) {
+    kernelSize += 1
+  }
+
+  const kernel = createGaussianKernel(kernelSize)
+  const half = Math.floor(kernelSize / 2)
 
   // Pass 1: 수평 방향 (행)
   const hBlurred = new Float32Array(width * height)
@@ -108,4 +95,46 @@ export function applyGaussianBlur(
   }
 
   return result
+}
+
+/**
+ * sigma로 1D 가우시안 커널 생성 (반지름 ceil(3σ), 최소 1, 정규화 포함)
+ */
+export function createGaussianKernelBySigma(sigma: number): number[] {
+  if (!(sigma > 0)) {
+    throw new Error(`createGaussianKernelBySigma: sigma(${sigma}) must be positive`)
+  }
+  const half = Math.max(1, Math.ceil(3 * sigma))
+  const kernel: number[] = []
+  for (let i = -half; i <= half; i++) kernel.push(Math.exp(-(i * i) / (2 * sigma * sigma)))
+  const sum = kernel.reduce((a, b) => a + b, 0)
+  return kernel.map((v) => v / sum)
+}
+
+/**
+ * 가장자리를 채우지 않는 블러 — 사방으로 커널 반지름만큼 넓은 입력을 받아 가운데 w×h만 돌려준다.
+ * 가장자리 값을 반복하는 방식과 달리 모든 칸이 같은 만큼 부드러워진다.
+ */
+export function blurInner(data: Float32Array, w: number, h: number, kernel: number[]): Float32Array {
+  const pad = kernel.length - 1
+  const W = w + pad
+  const H = h + pad
+  if (data.length !== W * H) throw new Error(`blurInner: 입력 길이(${data.length})가 ${W}×${H}와 다릅니다`)
+  const rows = new Float32Array(w * H)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < w; x++) {
+      let acc = 0
+      for (let k = 0; k < kernel.length; k++) acc += data[y * W + x + k] * kernel[k]
+      rows[y * w + x] = acc
+    }
+  }
+  const out = new Float32Array(w * h)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let acc = 0
+      for (let k = 0; k < kernel.length; k++) acc += rows[(y + k) * w + x] * kernel[k]
+      out[y * w + x] = acc
+    }
+  }
+  return out
 }

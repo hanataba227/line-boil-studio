@@ -2,10 +2,13 @@
  * 프리셋 썸네일용 원본 조각
  *
  * 이미지 전체를 썸네일 크기로 줄이면 변위(px)도 같이 줄어 떨림이 보이지 않는다.
- * 그래서 원본 해상도 그대로, 선이 가장 많은 정사각형 영역을 잘라 쓴다.
+ * 그래서 선이 가장 많은 정사각형 영역만 잘라 쓴다. 자르는 크기는 그림 크기에 비례해서
+ * (짧은 변 540px 그림에서 112px) 그림이 커도 조각에 담기는 모양과 떨림이 같다.
  */
 
-/** 썸네일 한 변(원본 px) — 카드에는 절반 크기(56 CSS px)로 표시해 고밀도 화면에서 1:1 */
+import { sizeRatio } from './spec'
+
+/** 썸네일 한 변(px) — 카드에는 절반 크기(56 CSS px)로 표시해 고밀도 화면에서 1:1 */
 export const THUMB_PX = 112
 
 /** 영역 분석용 축소 이미지의 긴 변 */
@@ -62,11 +65,25 @@ function context(w: number, h: number): CanvasRenderingContext2D {
   return ctx
 }
 
-/** 원본에서 선이 가장 많은 THUMB_PX 정사각형을 흰 바탕으로 잘라 반환 */
-export function thumbnailSource(image: HTMLImageElement, size = THUMB_PX): ImageData {
+export interface ThumbSource {
+  /** THUMB_PX 정사각형 */
+  data: ImageData
+  origW: number
+  origH: number
+  /** 잘라 낸 조각의 한 변(원본 px) */
+  side: number
+}
+
+/** 원본에서 잘라 낼 조각의 한 변(px) */
+export function thumbSide(origW: number, origH: number): number {
+  return Math.max(1, Math.min(Math.round(THUMB_PX * sizeRatio(origW, origH)), origW, origH))
+}
+
+/** 원본에서 선이 가장 많은 정사각형 조각을 흰 바탕의 THUMB_PX 크기로 만들어 반환 */
+export function thumbnailSource(image: HTMLImageElement): ThumbSource {
   const iw = image.naturalWidth
   const ih = image.naturalHeight
-  const side = Math.min(size, iw, ih)
+  const side = thumbSide(iw, ih)
 
   // 1) 축소본에서 위치 찾기
   const k = Math.min(1, ANALYSIS_PX / Math.max(iw, ih))
@@ -81,12 +98,13 @@ export function thumbnailSource(image: HTMLImageElement, size = THUMB_PX): Image
   for (let i = 0; i < gray.length; i++) gray[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]
   const pos = detailWindow(gray, aw, ah, Math.max(1, Math.round(side * k)))
 
-  // 2) 원본 해상도로 자르기
+  // 2) 조각 자르기 (큰 그림은 몇 배로 줄어들므로 고품질 축소)
   const sx = Math.min(iw - side, Math.round(pos.x / k))
   const sy = Math.min(ih - side, Math.round(pos.y / k))
-  const c = context(side, side)
+  const c = context(THUMB_PX, THUMB_PX)
   c.fillStyle = 'white'
-  c.fillRect(0, 0, side, side)
-  c.drawImage(image, sx, sy, side, side, 0, 0, side, side)
-  return c.getImageData(0, 0, side, side)
+  c.fillRect(0, 0, THUMB_PX, THUMB_PX)
+  c.imageSmoothingQuality = 'high'
+  c.drawImage(image, sx, sy, side, side, 0, 0, THUMB_PX, THUMB_PX)
+  return { data: c.getImageData(0, 0, THUMB_PX, THUMB_PX), origW: iw, origH: ih, side }
 }

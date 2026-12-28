@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import * as RadixSlider from '@radix-ui/react-slider'
-import type { EffectParams, ImageFile, PresetId, ProcessingParams, SavedPreset } from '../types'
+import type { EffectParams, ImageFile, PresetId, ProcessingParams, SavedPreset, StrengthLevel } from '../types'
 import { loadCustomPresets, sanitizePresets, saveCustomPresets } from '../state/presets'
-import { PARAM_LIMITS, PRESETS, matchesPreset } from '../constants/presets'
+import { PARAM_LIMITS, PRESETS, STRENGTH_LEVELS, matchesPreset } from '../constants/presets'
 import { useT, type Messages } from '../i18n'
 import { usePresetThumbnails } from '../hooks/usePresetThumbnails'
 import PresetCard from './PresetCard'
@@ -11,7 +11,10 @@ interface Props {
   params: ProcessingParams
   /** 현재 설정과 같은 기본 프리셋 (없으면 null) */
   activePreset: PresetId | null
-  onPresetSelect: (preset: PresetId) => void
+  /** activePreset의 세기 단계 */
+  activeLevel?: StrengthLevel | null
+  /** level을 빼면 추천 단계 */
+  onPresetSelect: (preset: PresetId, level?: StrengthLevel) => void
   /** 썸네일용 — 없으면 예시 이미지로 만든다 */
   imageFile?: ImageFile | null
   seed?: number
@@ -64,7 +67,7 @@ const DEFAULT_DRAFT: DraftParams = {
   blurRatio: 0.02,
 }
 
-export default function Sidebar({ params, activePreset, onPresetSelect, onParamsChange, onReset, imageFile = null, seed = 1 }: Props) {
+export default function Sidebar({ params, activePreset, activeLevel = null, onPresetSelect, onParamsChange, onReset, imageFile = null, seed = 1 }: Props) {
   const t = useT()
   const PARAM_SLIDERS = paramSliders(t)
   const [customPresets, setCustomPresets] = useState<SavedPreset[]>([])
@@ -80,13 +83,16 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
     setCustomPresets(loadCustomPresets())
   }, [])
 
-  // 썸네일: 기본 프리셋 + 내 프리셋
+  // 썸네일: 기본 프리셋(고른 카드는 지금 세기, 나머지는 추천 세기) + 내 프리셋
   const thumbItems = useMemo(
     () => [
-      ...PRESETS.map((p) => ({ key: p.id, params: p.params })),
+      ...PRESETS.map((p) => ({
+        key: p.id,
+        params: p.id === activePreset && activeLevel ? p.levels[activeLevel] : p.params,
+      })),
       ...customPresets.map((p) => ({ key: p.id, params: p.params })),
     ],
-    [customPresets],
+    [customPresets, activePreset, activeLevel],
   )
   const thumbs = usePresetThumbnails(imageFile, thumbItems, seed)
 
@@ -140,6 +146,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
         style: params.style,
         lineOnly: params.lineOnly,
         lineSensitivity: params.lineSensitivity,
+        calc: params.calc,
       },
       createdAt: Date.now(),
     }
@@ -149,7 +156,7 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
     saveCustomPresets(updated)
     setIsCreating(false)
     setNewPresetName('')
-  }, [newPresetName, draftParams, customPresets, params.style, params.lineOnly, params.lineSensitivity])
+  }, [newPresetName, draftParams, customPresets, params.style, params.lineOnly, params.lineSensitivity, params.calc])
 
   const handleDeletePreset = useCallback(
     (id: string) => {
@@ -243,13 +250,47 @@ export default function Sidebar({ params, activePreset, onPresetSelect, onParams
                 frames={thumbs[preset.id]}
                 fps={preset.params.fps}
                 active={activePreset === preset.id}
-                onSelect={() => onPresetSelect(preset.id)}
+                // 이미 고른 카드를 다시 눌러도 고른 세기는 그대로 둔다
+                onSelect={() =>
+                  activePreset === preset.id && activeLevel
+                    ? onPresetSelect(preset.id, activeLevel)
+                    : onPresetSelect(preset.id)
+                }
                 ariaLabel={t.sidebar.switchTo(name)}
                 className="w-52 shrink-0 md:w-full"
               />
             )
           })}
         </div>
+
+        {/* 고른 기본 프리셋의 세기 */}
+        {activePreset && (
+          <div className="mt-3 flex items-center gap-2">
+            <span className="text-xs font-medium text-ink-secondary shrink-0">{t.sidebar.level}</span>
+            <div className="flex flex-1 gap-1" role="radiogroup" aria-label={t.sidebar.level}>
+              {STRENGTH_LEVELS.map((level) => {
+                const active = level === activeLevel
+                const recommended = PRESETS.find((p) => p.id === activePreset)?.recommended === level
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onPresetSelect(activePreset, level)}
+                    className={[
+                      'flex-1 rounded-md border px-1 py-1.5 text-xs font-medium transition-colors duration-200 cursor-pointer',
+                      active ? 'border-brand bg-brand-subtle text-brand' : 'border-line text-ink-secondary hover:border-brand',
+                    ].join(' ')}
+                  >
+                    {t.sidebar.levels[level]}
+                    {recommended && <span className="block text-micro text-ink-muted">{t.sidebar.recommended}</span>}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         {/* 사용자 저장 프리셋 */}
         {customPresets.length > 0 && (

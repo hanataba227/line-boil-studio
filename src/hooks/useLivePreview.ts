@@ -3,6 +3,8 @@
  *
  * - GPU(WebGL2) 경로 (A6): Worker는 작은 노이즈 필드만 만들고, 변위는 셰이더가 매 프레임 계산.
  *   변형 강도·선만 떨기·민감도는 uniform이라 슬라이더를 움직이는 즉시 반영된다.
+ *   블러·규모에 따른 강도 보정은 노이즈 필드와, 그림 크기에 따른 배율은 원본과 짝이라
+ *   각각 새 필드·새 원본이 준비될 때 함께 바꾼다.
  * - CPU 경로 (폴백): Worker가 축소 해상도 프레임을 통째로 만들어 캔버스에 재생.
  *
  * 두 경로 모두 최종 출력과 같은 RenderSpec 규칙을 써서 같은 시드면 같은 모양이다.
@@ -10,11 +12,11 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import type { ImageFile, ProcessingParams } from '../types'
-import { PREVIEW_MAX_PX } from '../constants/presets'
+import type { CalcVersion, ImageFile, ProcessingParams } from '../types'
+import { PREVIEW_MAX_PX, frameKey, noiseKey } from '../constants/presets'
 import { loadImage, rasterize } from '../engine/image'
 import { isAbortError, renderNoiseFields, renderPreviewFrames } from '../engine/frame-client'
-import { buildSpec } from '../engine/spec'
+import { buildSpec, noiseGain, sizeGain } from '../engine/spec'
 import { canvasFill, canvasKey, previewPlacement } from '../engine/canvas'
 import { GlBoilRenderer } from '../engine/webgl'
 
@@ -38,7 +40,7 @@ export function useLivePreview(
   playing = true,
   maxPx = PREVIEW_MAX_PX,
 ): LivePreviewState {
-  const [src, setSrc] = useState<{ data: ImageData; factor: number } | null>(null)
+  const [src, setSrc] = useState<{ data: ImageData; factor: number; origW: number; origH: number } | null>(null)
   const [frames, setFrames] = useState<ImageData[]>([])
   const [isRendering, setIsRendering] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -71,7 +73,12 @@ export function useLivePreview(
       .then((img) => {
         if (cancelled) return
         const place = previewPlacement(imageFile.width, imageFile.height, params, limit)
-        setSrc({ data: rasterize(img, place, canvasFill(params)), factor: place.factor })
+        setSrc({
+          data: rasterize(img, place, canvasFill(params)),
+          factor: place.factor,
+          origW: imageFile.width,
+          origH: imageFile.height,
+        })
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err))
@@ -83,10 +90,14 @@ export function useLivePreview(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imageFile, canvas, limit])
 
-  const { frameCount, strength, scale, blurRatio, style, lineOnly, lineSensitivity, fps } = params
+  const { strength, lineOnly, lineSensitivity, fps } = params
+  const noise = noiseKey(params)
+  const frame = frameKey(params)
 
   // ── GPU 경로 ──────────────────────────────────────────────
   const [glVersion, setGlVersion] = useState(0)
+  /** 지금 올라가 있는 노이즈 필드의 계산 방식과 강도 보정 */
+  const field = useRef<{ calc: CalcVersion; gain: number }>({ calc: 1, gain: 1 })
 
   useEffect(() => {
     if (!gl || !src) return
@@ -99,12 +110,14 @@ export function useLivePreview(
     if (!gl || !imageFile) return
     const ctrl = new AbortController()
     const spec = buildSpec(params, imageFile.width, imageFile.height, 1)
+    const next = { calc: params.calc, gain: noiseGain(params) }
     const timer = setTimeout(() => {
       setIsRendering(true)
       setError(null)
       renderNoiseFields(spec, seed, { signal: ctrl.signal })
         .then(({ fields, w, h }) => {
           gl.setFields(fields, w, h)
+          field.current = next
           setGlVersion((v) => v + 1)
           setIsRendering(false)
         })
@@ -119,15 +132,19 @@ export function useLivePreview(
       ctrl.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, imageFile, frameCount, scale, blurRatio, style, canvas, seed])
+  }, [gl, imageFile, noise, canvas, seed])
 
   const frameIdx = useRef(0)
   useEffect(() => {
     if (!gl || !src || !gl.ready) return
-    const u = { strength: strength * src.factor, lineOnly, lineThreshold: 1 - lineSensitivity }
     const draw = (advance: boolean) => {
+      const { calc, gain } = field.current
       if (advance) frameIdx.current = (frameIdx.current + 1) % gl.frameCount
-      gl.draw(frameIdx.current % gl.frameCount, u)
+      gl.draw(frameIdx.current % gl.frameCount, {
+        strength: strength * gain * sizeGain(calc, src.origW, src.origH) * src.factor,
+        lineOnly,
+        lineThreshold: 1 - lineSensitivity,
+      })
     }
     draw(false)
     if (!playing) return
@@ -162,7 +179,7 @@ export function useLivePreview(
     }
     // params 전체가 아니라 프레임 모양에 영향을 주는 값만 의존
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cpu, src, imageFile, frameCount, strength, scale, blurRatio, style, lineOnly, lineSensitivity, canvas, seed])
+  }, [cpu, src, imageFile, frame, canvas, seed])
 
   useEffect(() => {
     const el = canvasRef.current
