@@ -94,6 +94,20 @@ describe('App reducer', () => {
     expect(reducer(failed, { type: 'RESET' })).toMatchObject({ error: null, activePreset: 'bold', activeLevel: 'high' })
   })
 
+  it('APPLY는 설정과 무늬를 한 번에 바꾸고 그림은 둔다', () => {
+    const image = { name: 'b', width: 1, height: 1, dpi: null, dataUrl: 'data:b', format: 'PNG' as const }
+    const before = { ...initialState, imageFile: image, file: result, error: '실패' }
+    const params = { ...initialState.params, strength: 1.23 }
+    expect(reducer(before, { type: 'APPLY', payload: { params, seed: 9 } })).toMatchObject({
+      params,
+      seed: 9,
+      activePreset: null,
+      imageFile: image,
+      file: null,
+      error: null,
+    })
+  })
+
   it('START → PROGRESS → DONE 흐름', () => {
     let s = reducer(initialState, { type: 'START' })
     expect(s.isProcessing).toBe(true)

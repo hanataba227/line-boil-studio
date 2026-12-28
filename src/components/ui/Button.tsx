@@ -3,7 +3,7 @@ import { cx } from '../../utils/cx'
 
 const STYLES = {
   /** 그림 아래 줄 */
-  plain: 'px-3 text-ui hover:text-ink aria-pressed:text-ink phone:px-2 phone:text-sm',
+  plain: 'px-3 text-ui hover:text-ink aria-pressed:text-ink phone:px-1.5 phone:text-sm',
   /** 문장 옆에 놓는 버튼 */
   link: 'text-sm underline decoration-line-strong underline-offset-4 hover:text-ink',
   outline: 'rounded border border-line-strong px-4 text-ui text-ink hover:bg-surface',

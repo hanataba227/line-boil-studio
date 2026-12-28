@@ -9,6 +9,7 @@
  *
  * 두 경로 모두 최종 출력과 같은 RenderSpec 규칙을 써서 같은 시드면 같은 모양이다.
  * 확대하면 같은 무늬를 더 높은 해상도로 본다.
+ * 무늬만 새로 뽑으면 선이 원본 자리로 돌아갔다가 새 무늬로 살아난다 (GPU 경로만).
  * 그림을 바꾸면 새 그림이 준비될 때까지 이전 그림을 그대로 보여 준다 (화면이 비거나 흔들리지 않게).
  */
 
@@ -20,9 +21,17 @@ import { isAbortError, renderNoiseFields, renderPreviewFrames } from '../engine/
 import { buildSpec, noiseGain, sizeGain } from '../engine/spec'
 import { canvasFill, canvasKey, previewPlacement } from '../engine/canvas'
 import { GlBoilRenderer } from '../engine/webgl'
+import { reducedMotion } from '../utils/motion'
 
 const DEBOUNCE_MS = 180
 const GPU_DEBOUNCE_MS = 40
+const REVIVE_MS = 400
+
+/** 새 무늬가 나온 뒤 지난 시간 → 세기에 곱하는 값. 고른 세기(1)를 넘지 않는다 */
+export function reviveScale(ms: number): number {
+  const t = Math.min(1, Math.max(0, ms / REVIVE_MS))
+  return t * t * (3 - 2 * t)
+}
 
 export interface LivePreviewOptions {
   playing?: boolean
@@ -41,7 +50,15 @@ export function useLivePreview(
 ): string | null {
   const drawn = useRef(onDraw)
   drawn.current = onDraw
-  const [src, setSrc] = useState<{ data: ImageData; factor: number; origW: number; origH: number } | null>(null)
+  const [src, setSrc] = useState<{
+    data: ImageData
+    factor: number
+    origW: number
+    origH: number
+    /** 어느 그림과 캔버스로 준비했는가 */
+    image: ImageFile
+    canvas: string
+  } | null>(null)
   const [frames, setFrames] = useState<ImageData[]>([])
   /** 그림을 여는 오류와 떨림을 계산하는 오류는 따로 생기고 따로 풀린다 */
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -79,6 +96,8 @@ export function useLivePreview(
           factor: place.factor,
           origW: imageFile.width,
           origH: imageFile.height,
+          image: imageFile,
+          canvas,
         })
         setLoadError(null)
       })
@@ -98,8 +117,23 @@ export function useLivePreview(
 
   // ── GPU 경로 ──────────────────────────────────────────────
   const [glVersion, setGlVersion] = useState(0)
-  /** 지금 올라가 있는 노이즈 필드의 계산 방식과 강도 보정 */
-  const field = useRef<{ calc: CalcVersion; gain: number }>({ calc: 1, gain: 1 })
+  /** 지금 올라가 있는 노이즈 필드의 계산 방식과 강도 보정, 어느 그림과 설정으로 만들었는가 */
+  const field = useRef<{ calc: CalcVersion; gain: number; image?: ImageFile; key?: string; seed?: number }>({ calc: 1, gain: 1 })
+
+  // ── 새 무늬가 살아나는 연출 ──
+  const fieldKey = `${noise}|${canvas}`
+  /** 무늬(시드)를 뺀, 화면에 보이는 모든 것 */
+  const look = [fieldKey, strength, lineOnly, lineSensitivity, fps].join('|')
+  const want = useRef({ image: imageFile, canvas, fieldKey, look, seed })
+  want.current = { image: imageFile, canvas, fieldKey, look, seed }
+  /** 그림과 필드가 모두 설정과 맞았을 때 마지막으로 보여 준 것 */
+  const shown = useRef<{ image: ImageFile; look: string; seed: number } | null>(null)
+  /** 연출을 시작한 시각. 연출 중이 아니면 null */
+  const revive = useRef<number | null>(null)
+  // 멈추거나 떨림, 세기, 그림을 바꾸면 바로 고른 세기로 그린다. 무늬만 또 바뀌면 이어 간다
+  useLayoutEffect(() => {
+    revive.current = null
+  }, [imageFile, look, playing])
 
   useEffect(() => {
     if (!gl || !src) return
@@ -112,7 +146,7 @@ export function useLivePreview(
     if (!gl) return
     const ctrl = new AbortController()
     const spec = buildSpec(params, imageFile.width, imageFile.height, 1)
-    const next = { calc: params.calc, gain: noiseGain(params) }
+    const next = { calc: params.calc, gain: noiseGain(params), image: imageFile, key: fieldKey, seed }
     const timer = setTimeout(() => {
       setError(null)
       renderNoiseFields(spec, seed, { signal: ctrl.signal })
@@ -136,11 +170,21 @@ export function useLivePreview(
   const frameIdx = useRef(0)
   useEffect(() => {
     if (!gl || !src || !gl.ready) return
+    const now = want.current
+    const f = field.current
+    if (src.image === now.image && src.canvas === now.canvas && f.image === now.image && f.key === now.fieldKey && f.seed === now.seed) {
+      const last = shown.current
+      const onlySeed = last?.image === now.image && last.look === now.look && last.seed !== now.seed
+      if (onlySeed && playing && revive.current === null && !reducedMotion()) revive.current = performance.now()
+      shown.current = { image: now.image, look: now.look, seed: now.seed }
+    }
+
     const draw = (advance: boolean) => {
       const { calc, gain } = field.current
+      const scale = revive.current === null ? 1 : reviveScale(performance.now() - revive.current)
       if (advance) frameIdx.current = (frameIdx.current + 1) % gl.frameCount
       gl.draw(frameIdx.current % gl.frameCount, {
-        strength: strength * gain * sizeGain(calc, src.origW, src.origH) * src.factor,
+        strength: strength * gain * sizeGain(calc, src.origW, src.origH) * src.factor * scale,
         lineOnly,
         lineThreshold: 1 - lineSensitivity,
       })
@@ -149,7 +193,18 @@ export function useLivePreview(
     draw(false)
     if (!playing) return
     const id = setInterval(() => draw(true), 1000 / fps)
-    return () => clearInterval(id)
+    // 연출하는 동안만 화면 주사율로 다시 그린다
+    let raf = 0
+    const step = () => {
+      if (revive.current !== null && performance.now() - revive.current >= REVIVE_MS) revive.current = null
+      draw(false)
+      if (revive.current !== null) raf = requestAnimationFrame(step)
+    }
+    if (revive.current !== null) raf = requestAnimationFrame(step)
+    return () => {
+      clearInterval(id)
+      cancelAnimationFrame(raf)
+    }
   }, [gl, src, glVersion, strength, lineOnly, lineSensitivity, fps, playing])
 
   // ── CPU 경로 (WebGL2 미지원) ──────────────────────────────

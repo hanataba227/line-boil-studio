@@ -3,17 +3,18 @@ import { flushSync } from 'react-dom'
 import type { ImageFile, ProcessingParams } from './types'
 import { matchesPreset } from './constants/presets'
 import { outputDims } from './engine/encoder'
-import { supportsMp4 } from './engine/mp4-dims'
 import { randomSeed } from './engine/rng'
 import { initState, reducer } from './state/reducer'
-import { initialSettings, saveSettings, shareUrl } from './state/persist'
-import { cellParams, initialVariations, variationReducer } from './state/variations'
+import { initialSettings, shareUrl, type Settings } from './state/persist'
+import { canMix, cellParams, initialVariations, variationReducer } from './state/variations'
 import { useCustomPresets } from './hooks/useCustomPresets'
 import { useExport } from './hooks/useExport'
 import { useImageInput } from './hooks/useImageInput'
+import { GUIDE_HASH, useReceivedLink } from './hooks/useReceivedLink'
 import { useShortcuts } from './hooks/useShortcuts'
 import { VARIATION_LARGE_PX, VARIATION_PX, useVariationFrames } from './hooks/useVariationFrames'
 import { SAMPLES, type SampleId } from './samples'
+import { inAppBrowser } from './utils/in-app'
 import { matches, reducedMotion, scrollToElement } from './utils/motion'
 import { track } from './analytics'
 import { useT } from './i18n'
@@ -26,6 +27,7 @@ import VariationGrid from './components/VariationGrid'
 import FileTab from './components/settings/FileTab'
 import ToolsTab from './components/settings/ToolsTab'
 import WobbleTab from './components/settings/WobbleTab'
+import { Button } from './components/ui/Button'
 import { Tabs } from './components/ui/Tabs'
 
 const BatchPanel = lazy(() => import('./components/BatchPanel'))
@@ -44,13 +46,14 @@ const freshSeeds = () => Array.from({ length: 9 }, randomSeed)
 
 export default function App() {
   const t = useT()
-  // 초기화 함수는 순수해야 한다 (StrictMode에서 두 번 호출됨) — 주소 정리는 effect에서
+  // 초기화 함수는 순수해야 한다 (StrictMode에서 두 번 호출됨)
   const [state, dispatch] = useReducer(reducer, undefined, () =>
     initState(initialSettings(window.location.hash, randomSeed())),
   )
   const { params, seed, imageFile } = state
   const [vars, varDispatch] = useReducer(variationReducer, initialVariations)
   const custom = useCustomPresets()
+  const [inApp] = useState(() => inAppBrowser())
 
   const [sample, setSample] = useState<SampleId>('window')
   /** 화면에 보이는 그림. 샘플은 state에 넣지 않는다 */
@@ -78,13 +81,14 @@ export default function App() {
 
   // 잠깐 보여 주는 안내. 같은 문장이 이어져도 시간을 다시 잰다
   const [notice, setNotice] = useState<{ text: string; ms: number } | null>(null)
+  const report = useCallback((text: string, ms = noticeMs(text)) => setNotice({ text, ms }), [])
   const notify = useCallback(
-    (text: string, ms = noticeMs(text)) => {
+    (text: string, ms?: number) => {
       // 오류가 먼저 보이므로, 남아 있던 오류를 지워야 새 안내가 보인다
       clearError()
-      setNotice({ text, ms })
+      report(text, ms)
     },
-    [clearError],
+    [clearError, report],
   )
   useEffect(() => {
     if (!notice) return
@@ -92,35 +96,6 @@ export default function App() {
     return () => clearTimeout(id)
   }, [notice])
   const fail = useCallback((message: string) => dispatch({ type: 'SET_ERROR', payload: message }), [])
-
-  // ── 설정 저장과 주소 ──────────────────────────────────────────
-  useEffect(() => {
-    // MP4를 만들 수 없는 브라우저에서 MP4 설정이 넘어오면 GIF로. 화면을 여는 중이라 오래 보여 준다
-    if (params.outputFormat !== 'MP4' || supportsMp4()) return
-    dispatch({ type: 'SET_PARAMS', payload: { outputFormat: 'GIF' } })
-    notify(t.app.mp4ToGif, 10_000)
-  }, [params.outputFormat, notify, t])
-
-  useEffect(() => saveSettings({ params, seed }), [params, seed])
-
-  const openGuide = useCallback(() => {
-    flushSync(() => setGuideOpen(true))
-    scrollToElement(document.getElementById('guide'))
-  }, [])
-  useEffect(() => {
-    const clean = () => history.replaceState(null, '', window.location.pathname + window.location.search)
-    // 설정 링크(#v=1&…)는 이미 적용했으므로 주소창만 정리한다
-    if (window.location.hash.startsWith('#v=')) clean()
-    const check = () => {
-      if (window.location.hash !== '#guide' && !window.location.hash.startsWith('#/guide')) return
-      clean()
-      setGuideOpen(true)
-      requestAnimationFrame(() => scrollToElement(document.getElementById('guide')))
-    }
-    check()
-    window.addEventListener('hashchange', check)
-    return () => window.removeEventListener('hashchange', check)
-  }, [])
 
   // ── 비교 화면 ────────────────────────────────────────────────
   /** 비교를 연 부품. 닫으면 여기로 돌아온다 */
@@ -142,6 +117,42 @@ export default function App() {
     target?.focus({ preventScroll: true })
   }, [])
 
+  // ── 설정 저장, 받은 링크, 주소 ─────────────────────────────────
+  const link = useReceivedLink({
+    settings: { params, seed },
+    paused: batchOpen,
+    inApp,
+    apply: (next: Settings) => {
+      if (vars.open) closeCompare()
+      dispatch({ type: 'APPLY', payload: next })
+    },
+    notify,
+    fail: (message) => dispatch({ type: 'SET_ERROR', payload: message, stays: true }),
+    t,
+  })
+  const goBack = () => {
+    link.goBack()
+    // 누른 버튼이 사라진다. 낮은 화면에서는 금색 버튼과 안내가 화면 밖에 있으므로 보이게 옮긴다
+    getRef.current?.focus()
+  }
+
+  const openGuide = useCallback(() => {
+    flushSync(() => setGuideOpen(true))
+    scrollToElement(document.getElementById('guide'))
+  }, [])
+  const { tidy } = link
+  useEffect(() => {
+    const check = () => {
+      if (!GUIDE_HASH.test(window.location.hash)) return
+      tidy()
+      setGuideOpen(true)
+      requestAnimationFrame(() => scrollToElement(document.getElementById('guide')))
+    }
+    check()
+    window.addEventListener('hashchange', check)
+    return () => window.removeEventListener('hashchange', check)
+  }, [tidy])
+
   const items = useMemo(
     () => (vars.open ? vars.cells.map((c) => ({ key: c.key, params: cellParams(c, params), seed: c.seed })) : []),
     [vars.open, vars.cells, params],
@@ -160,7 +171,7 @@ export default function App() {
   }
 
   // ── 받기와 그림 넣기 ──────────────────────────────────────────
-  const output = useExport({ state, dispatch, vars, notify, t })
+  const output = useExport({ state, dispatch, vars, received: link.received, inApp, notify, report, t })
 
   const input = useImageInput({
     messages: t.uploader,
@@ -184,6 +195,8 @@ export default function App() {
 
   const change = useCallback((next: Partial<ProcessingParams>) => dispatch({ type: 'SET_PARAMS', payload: next }), [])
   const reroll = useCallback(() => dispatch({ type: 'REROLL' }), [])
+  const reshuffle = () => varDispatch({ type: 'RESHUFFLE', seeds: freshSeeds() })
+  const newPattern = () => varDispatch({ type: 'NEW_PATTERN', seed: randomSeed() })
 
   useShortcuts({
     disabled: batchOpen,
@@ -191,6 +204,12 @@ export default function App() {
     cells: vars.open ? vars.cells.length : 0,
     togglePlay,
     reroll,
+    // 화면의 버튼과 같은 때에만
+    mix: () => {
+      if (state.isProcessing || !canMix(vars)) return
+      if (vars.mode === 'seed') reshuffle()
+      else newPattern()
+    },
     toggleCompare: () => (vars.open ? closeCompare() : openCompare()),
     applyCell,
     get,
@@ -312,7 +331,8 @@ export default function App() {
               {t.header.feedback}
             </a>
             <a
-              href={t.lang === 'en' ? '../' : './en/'}
+              // 받은 떨림을 구경하는 중이면 언어를 바꿔도 그대로 보인다
+              href={(t.lang === 'en' ? '../' : './en/') + link.hash}
               hrefLang={t.lang === 'en' ? 'ko' : 'en'}
               lang={t.lang === 'en' ? 'ko' : 'en'}
               title={t.header.otherLangTitle}
@@ -358,8 +378,8 @@ export default function App() {
                       varDispatch({ type: 'SET_MODE', mode, currentSeed: seed, seeds: freshSeeds(), custom: custom.presets })
                     }
                     onCount={(count) => varDispatch({ type: 'SET_COUNT', count, seeds: freshSeeds() })}
-                    onReshuffle={() => varDispatch({ type: 'RESHUFFLE', seeds: freshSeeds() })}
-                    onNewPattern={() => varDispatch({ type: 'NEW_PATTERN', seed: randomSeed() })}
+                    onReshuffle={reshuffle}
+                    onNewPattern={newPattern}
                     onTogglePlay={togglePlay}
                     onClose={closeCompare}
                   />
@@ -369,11 +389,19 @@ export default function App() {
           </div>
 
           <div className="wide:pt-[min(3vh,2.5rem)] narrow:contents">
-            <h1 className="mb-4 text-list text-ink narrow:-order-1 narrow:mb-0 narrow:text-base">
-              <span className="sr-only">{t.app.word}. </span>
+            {/* 돌아가기 버튼은 문장 다음에 읽히고 단어 옆 빈자리에 보인다. 글자가 크면 줄을 바꾼다 */}
+            <div className="mb-4 flex flex-wrap items-end justify-between narrow:-order-1 narrow:mb-0">
               <PointWord playing={playing} />
-              {t.app.tagline}
-            </h1>
+              <h1 className="order-2 w-full text-list text-ink narrow:text-base">
+                <span className="sr-only">{t.app.word}. </span>
+                {!link.received ? t.app.tagline : imageFile || inApp ? t.app.receivedShort : t.app.received}
+              </h1>
+              {link.canGoBack && (
+                <Button look="link" onClick={goBack} className="order-1 ml-auto">
+                  {t.app.back}
+                </Button>
+              )}
+            </div>
 
             <PresetList
               active={state.activePreset}
@@ -441,6 +469,7 @@ export default function App() {
             <GetBar
               buttonRef={getRef}
               hasImage={!!imageFile}
+              inApp={inApp}
               opening={input.opening}
               progress={state.isProcessing ? (state.progress ?? 0) : null}
               format={t.output.formatLabel(params.outputFormat)}
@@ -501,7 +530,17 @@ export default function App() {
 
       {batchOpen && (
         <Suspense fallback={null}>
-          <BatchPanel params={params} seed={seed} summary={batchSummary()} returnTo={batchOpener} onClose={() => setBatchOpen(false)} />
+          <BatchPanel
+            params={params}
+            seed={seed}
+            summary={batchSummary()}
+            inApp={inApp}
+            returnTo={batchOpener}
+            onClose={() => {
+              flushSync(() => setBatchOpen(false))
+              link.resume()
+            }}
+          />
         </Suspense>
       )}
     </>

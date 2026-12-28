@@ -1,6 +1,7 @@
 import type { AppState, ImageFile, ProcessingParams, SavedFile, PresetId, StrengthLevel } from '../types'
 import { PRESETS, START_PARAMS, findPreset, modernize, pickPresetParams } from '../constants/presets'
 import { randomSeed } from '../engine/rng'
+import type { Settings } from './persist'
 
 // ─── State & Reducer ──────────────────────────────────────────────────────────
 
@@ -13,15 +14,19 @@ export type Action =
   | { type: 'MODERNIZE' }
   | { type: 'REROLL' }
   | { type: 'SET_SEED'; payload: number }
+  /** 받은 링크나 저장해 둔 설정. 설정과 무늬를 한 번에 바꾼다 */
+  | { type: 'APPLY'; payload: Settings }
   | { type: 'RESET' }
   | { type: 'START' }
   | { type: 'PROGRESS'; payload: number }
   | { type: 'DONE'; payload: SavedFile }
   | { type: 'STOP' }
-  | { type: 'SET_ERROR'; payload: string | null }
+  /** stays: 만들기가 끝나도 남긴다. 화면이 왜 바뀌었는지 알리는 안내에 쓴다 */
+  | { type: 'SET_ERROR'; payload: string | null; stays?: boolean }
 
 export interface ExtendedAppState extends AppState {
   error: string | null
+  errorStays: boolean
 }
 
 /** 현재 설정과 같은 기본 프리셋·단계 (없으면 null) */
@@ -39,6 +44,7 @@ export const initialState: ExtendedAppState = {
   isProcessing: false,
   progress: null,
   error: null,
+  errorStays: false,
 }
 
 /** 그림·설정·무늬가 바뀌면 만들어 둔 파일은 화면과 다르므로 비운다. 지난 오류도 함께 지운다 */
@@ -66,6 +72,10 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
         error: null,
       }
     }
+    case 'APPLY': {
+      const { params, seed } = action.payload
+      return { ...state, params, ...active(params), seed, file: null, error: null }
+    }
     case 'RESET':
       return {
         ...state,
@@ -85,12 +95,12 @@ export function reducer(state: ExtendedAppState, action: Action): ExtendedAppSta
     case 'PROGRESS':
       return { ...state, progress: action.payload }
     case 'DONE':
-      return { ...state, isProcessing: false, progress: null, file: action.payload, error: null }
+      return { ...state, isProcessing: false, progress: null, file: action.payload, error: state.errorStays ? state.error : null }
     case 'STOP':
-      return { ...state, isProcessing: false, progress: null, error: null }
+      return { ...state, isProcessing: false, progress: null, error: state.errorStays ? state.error : null }
     case 'SET_ERROR':
       if (action.payload === state.error) return state
-      return { ...state, error: action.payload }
+      return { ...state, error: action.payload, errorStays: action.stays ?? false }
     default:
       return state
   }

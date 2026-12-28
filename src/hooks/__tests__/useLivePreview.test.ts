@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { DEFAULT_PARAMS } from '../../constants/presets'
 import { strengthGain } from '../../engine/spec'
-import type { ImageFile } from '../../types'
+import type { ImageFile, ProcessingParams } from '../../types'
 
 const draws: number[] = []
 let gate: Promise<void> | null = null
@@ -42,7 +42,7 @@ vi.mock('../../engine/webgl', () => ({
   },
 }))
 
-const { useLivePreview } = await import('../useLivePreview')
+const { reviveScale, useLivePreview } = await import('../useLivePreview')
 const image: ImageFile = { name: 'a', width: 2400, height: 3600, dpi: null, dataUrl: 'data:a', format: 'PNG' }
 /** 2400 × 3600 그림을 긴 변 1024px로 줄인 비율 */
 const FACTOR = 683 / 2400
@@ -96,5 +96,135 @@ describe('useLivePreview (GPU)', () => {
     await waitFor(() => expect(noise).toHaveBeenCalledTimes(2))
     expect(draws.length).toBeGreaterThan(0)
     for (const s of draws) expect(s).toBeCloseTo(strengthGain(DEFAULT_PARAMS, 400, 400))
+  })
+})
+
+describe('새 무늬가 살아나는 연출', () => {
+  const FULL = strengthGain(DEFAULT_PARAMS, image.width, image.height) * FACTOR
+  const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)))
+  /** 고른 세기에 대한 배율 */
+  const scales = (full = FULL) => draws.map((s) => s / full)
+  const animated = (full = FULL) => scales(full).some((s) => s < 0.99)
+
+  interface P {
+    seed?: number
+    playing?: boolean
+    p?: ProcessingParams
+    img?: ImageFile
+  }
+  async function start(first: P = {}) {
+    const canvas = { current: document.createElement('canvas') }
+    const utils = renderHook(
+      ({ seed = 1, playing = true, p = DEFAULT_PARAMS, img = image }: P) => useLivePreview(canvas, img, p, seed, { playing }),
+      { initialProps: first },
+    )
+    await waitFor(() => expect(draws.length).toBeGreaterThan(0))
+    await wait(60)
+    expect(animated(last())).toBe(false)
+    draws.length = 0
+    return utils
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('배율은 0에서 1까지 커지고 1을 넘지 않는다', () => {
+    expect(reviveScale(-5)).toBe(0)
+    expect(reviveScale(0)).toBe(0)
+    expect(reviveScale(200)).toBeCloseTo(0.5)
+    expect(reviveScale(400)).toBe(1)
+    expect(reviveScale(10_000)).toBe(1)
+    for (let ms = 0; ms < 420; ms += 10) expect(reviveScale(ms + 10)).toBeGreaterThanOrEqual(reviveScale(ms))
+  })
+
+  it('재생 중에 무늬만 바뀌면 반듯해졌다가 고른 세기까지 돌아온다', async () => {
+    const { rerender } = await start()
+    rerender({ seed: 2 })
+    await waitFor(() => expect(animated()).toBe(true))
+    await wait(600)
+    const from = scales().findIndex((s) => s < 0.99)
+    const curve = scales().slice(from)
+    expect(curve[0]).toBeLessThan(0.05)
+    expect(Math.max(...curve)).toBeLessThanOrEqual(1.0001)
+    for (let i = 1; i < curve.length; i++) expect(curve[i]).toBeGreaterThanOrEqual(curve[i - 1] - 1e-9)
+    expect(last()).toBeCloseTo(FULL)
+    // 끝난 뒤에는 평소 속도로만 그린다
+    draws.length = 0
+    await wait(300)
+    expect(draws.length).toBeLessThan(5)
+  })
+
+  it('멈춘 상태와 움직임 줄이기에서는 바로 바뀐다', async () => {
+    const a = await start({ playing: false })
+    a.rerender({ seed: 2, playing: false })
+    await waitFor(() => expect(draws.length).toBeGreaterThan(0))
+    await wait(200)
+    expect(animated()).toBe(false)
+    a.unmount()
+
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    draws.length = 0
+    const b = await start()
+    b.rerender({ seed: 2 })
+    await waitFor(() => expect(noise).toHaveBeenCalledTimes(4))
+    await wait(200)
+    expect(animated()).toBe(false)
+  })
+
+  it('무늬와 함께 떨림, 세기, 속도, 여백, 그림이 바뀌면 나오지 않는다', async () => {
+    const changes: P[] = [
+      { p: { ...DEFAULT_PARAMS, strength: 2 } },
+      { p: { ...DEFAULT_PARAMS, scale: 16 } },
+      { p: { ...DEFAULT_PARAMS, fps: 12 } },
+      { p: { ...DEFAULT_PARAMS, lineOnly: true } },
+      { p: { ...DEFAULT_PARAMS, padding: 40 } },
+      { img: { ...image, dataUrl: 'data:c' } },
+    ]
+    for (const change of changes) {
+      const { rerender, unmount } = await start()
+      noise.mockClear()
+      rerender({ ...change, seed: 2 })
+      await waitFor(() => expect(noise).toHaveBeenCalled())
+      await wait(200)
+      expect(Math.min(...draws) / Math.max(...draws), JSON.stringify(change)).toBeGreaterThan(0.3)
+      expect(last()).toBe(Math.max(...draws))
+      unmount()
+      draws.length = 0
+    }
+  })
+
+  it('연출 도중 세기를 바꾸거나 멈추면 바로 고른 세기다', async () => {
+    const strong = { ...DEFAULT_PARAMS, strength: 2 }
+    const a = await start()
+    a.rerender({ seed: 2 })
+    await waitFor(() => expect(animated()).toBe(true))
+    draws.length = 0
+    a.rerender({ seed: 2, p: strong })
+    await wait(100)
+    expect(draws.length).toBeGreaterThan(0)
+    for (const s of scales(FULL * 2)) expect(s).toBeCloseTo(1)
+    a.unmount()
+
+    draws.length = 0
+    const b = await start()
+    b.rerender({ seed: 2 })
+    await waitFor(() => expect(animated()).toBe(true))
+    draws.length = 0
+    b.rerender({ seed: 2, playing: false })
+    await wait(100)
+    expect(scales()).toHaveLength(1)
+    expect(last()).toBeCloseTo(FULL)
+  })
+
+  it('연달아 눌러도 진행 중인 연출을 이어 간다', async () => {
+    const { rerender } = await start()
+    for (let seed = 2; seed < 12; seed++) {
+      rerender({ seed })
+      await wait(90)
+    }
+    await wait(500)
+    const s = scales()
+    const starts = s.filter((v, i) => v < 0.05 && (i === 0 || s[i - 1] > 0.5)).length
+    expect(starts).toBeGreaterThanOrEqual(1)
+    expect(starts).toBeLessThanOrEqual(4)
+    expect(last()).toBeCloseTo(FULL)
   })
 })

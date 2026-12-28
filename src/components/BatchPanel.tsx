@@ -30,6 +30,8 @@ interface Props {
   seed: number
   /** 현재 설정 요약 (프리셋 · 포맷 · 크기) */
   summary: string
+  /** 다른 앱 안에서 열린 화면인가 */
+  inApp: boolean
   /** 닫은 뒤 포커스가 돌아갈 부품 */
   returnTo: RefObject<HTMLElement | null>
   onClose: () => void
@@ -80,7 +82,7 @@ const STATUS_STYLE: Record<QueueItem['status'], string> = {
   failed: 'font-semibold text-danger',
 }
 
-export default function BatchPanel({ params, seed, summary, returnTo, onClose }: Props) {
+export default function BatchPanel({ params, seed, summary, inApp, returnTo, onClose }: Props) {
   const t = useT()
   const q = useBatchQueue(params, seed, t.uploader)
   const { items, running } = q
@@ -431,6 +433,7 @@ export default function BatchPanel({ params, seed, summary, returnTo, onClose }:
               </>
             )}
           </div>
+          {inApp && counts.done > 0 && <p className="text-right text-sm">{t.get.inAppDone}</p>}
         </div>
       </div>
     </div>

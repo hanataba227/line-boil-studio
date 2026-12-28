@@ -152,9 +152,11 @@ describe('처음 화면과 샘플', () => {
   it('저장된 설정과 링크가 처음 떨림보다 먼저다', () => {
     window.location.hash = '#v=1&f=3&fps=8&st=2&sc=16&bl=0.1&ls=0.6&pad=0&sty=j&lo=0&fmt=GIF&os=1&bg=w&ac=0&seed=2s'
     render(<App />)
-    expect(settings()?.params).toMatchObject({ strength: 2, scale: 16, calc: 1 })
     expect(screen.getByText(/예전 방식으로 계산한 설정/)).toBeInTheDocument()
-    expect(window.location.hash).toBe('')
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    // 다시 뽑으면 받은 설정이 내 설정이 된다 (자세한 것은 received-link.test.tsx)
+    press('r')
+    expect(settings()?.params).toMatchObject({ strength: 2, scale: 16, calc: 1 })
   })
 })
 
@@ -391,7 +393,7 @@ describe('용도', () => {
   })
 
   it('MP4를 만들 수 없는 브라우저에서 MP4 설정을 열면 GIF로 바뀌었다고 알린다', () => {
-    window.location.hash = '#v=1&calc=2&fmt=MP4&cr=9:16&cs=s&cf=p&seed=2s'
+    localStorage.setItem(SETTINGS_KEY, 'v=1&calc=2&fmt=MP4&cr=9:16&cs=s&cf=p&seed=2s')
     render(<App />)
     expect(settings()?.params).toMatchObject({ outputFormat: 'GIF', canvasRatio: '9:16' })
     expect(screen.getByRole('status')).toHaveTextContent('이 브라우저에서는 MP4를 만들 수 없어 GIF로 바꿨어요.')
@@ -517,6 +519,28 @@ describe('단축키', () => {
     }
   })
 
+  it('비교 화면에서 R은 새로 섞기와 같고, 본 그림의 무늬는 그대로다', async () => {
+    await withImage()
+    const before = settings()
+    press('v')
+    const cells = () => screen.getAllByRole('checkbox').map((c) => c.closest('li'))
+    const first = cells()
+    fireEvent.click(screen.getAllByRole('checkbox')[1])
+    press('r')
+    const after = cells()
+    expect(after.map((li, i) => li === first[i])).toEqual([false, true, false, false])
+    // 만드는 중이거나 모두 체크했으면 화면의 버튼처럼 아무 일도 하지 않는다
+    fireEvent.click(gold())
+    await waitFor(() => expect(jobs).toHaveLength(1))
+    press('r')
+    expect(cells()).toEqual(after)
+    await finish()
+    for (const box of screen.getAllByRole('checkbox')) if (!(box as HTMLInputElement).checked) fireEvent.click(box)
+    press('r')
+    expect(cells()).toEqual(after)
+    expect(settings()).toEqual(before)
+  })
+
   it('V로 비교를 열고 숫자로 고른다', () => {
     render(<App />)
     const before = settings()?.seed
@@ -563,7 +587,7 @@ describe('세부 설정과 도구', () => {
     render(<App />)
     openSettings('떨림')
     fireEvent.change(screen.getByRole('slider', { name: '움직이는 거리' }), { target: { value: '3.3' } })
-    expect(screen.getByText('직접 조절한 떨림이에요.')).toBeInTheDocument()
+    expect(screen.getByText('목록에 없는 떨림이에요.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: '도구' }))
     fireEvent.click(button('처음 설정으로'))
     expect(screen.getByRole('radio', { name: /^강하게/ })).toBeChecked()
@@ -639,7 +663,7 @@ describe('세부 설정과 도구', () => {
     openSettings('도구')
     await act(async () => void fireEvent.click(button(/^설정 링크 복사/)))
     expect(writeText.mock.calls[0][0]).toContain('#v=1&')
-    expect(screen.getByRole('status')).toHaveTextContent('설정 링크를 복사했어요')
+    expect(screen.getByRole('status')).toHaveTextContent('설정 링크를 복사했어요. 그림은 링크에 들어가지 않아요.')
   })
 
   it('사용법 링크와 #guide는 자세한 사용법을 펼친다', async () => {

@@ -150,6 +150,11 @@ export function isCurrentCell(cell: VariationCell, params: ProcessingParams, see
   return matchesPreset(params, presetParamsOf(cell.preset))
 }
 
+/** 무늬 비교에서 모든 칸을 체크했으면 새로 섞을 칸이 없다 */
+export function canMix(state: VariationState): boolean {
+  return state.mode !== 'seed' || state.cells.some((c) => !c.selected)
+}
+
 /** 받을 파일 이름의 구분자: 패턴 비교는 s{시드36진수}, 프리셋 비교는 프리셋 id */
 export function cellTag(cell: VariationCell): string {
   if (!cell.preset) return `s${cell.seed.toString(36)}`

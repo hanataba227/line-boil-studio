@@ -1,6 +1,7 @@
 /**
  * 단축키 — Space 멈추기/움직이기, R 다시 뽑기, V 비교, 1~9 칸 고르기, Ctrl(⌘)+Enter 받기, Esc 취소
  *
+ * 비교 화면에서 R은 화면의 "새로 섞기"와 같은 일을 한다. 누르고 있어도 한 번만 한다.
  * 떨림 목록과 슬라이더가 진짜 input이라, 글자를 입력하는 칸에서만 막는다 (utils/focus).
  */
 
@@ -15,6 +16,8 @@ export interface ShortcutActions {
   cells: number
   togglePlay: () => void
   reroll: () => void
+  /** 비교 화면의 새로 섞기 */
+  mix: () => void
   toggleCompare: () => void
   applyCell: (index: number) => void
   get: () => void
@@ -43,8 +46,12 @@ export function useShortcuts(actions: ShortcutActions): void {
         if (ownsSpace(e.target)) return
         e.preventDefault()
         if (!e.repeat) k.togglePlay()
-      } else if (key === 'r') k.reroll()
-      else if (key === 'v') k.toggleCompare()
+      } else if (key === 'r' || key === 'v') {
+        if (e.repeat) return
+        if (key === 'v') k.toggleCompare()
+        else if (k.cells > 0) k.mix()
+        else k.reroll()
+      }
       else if (/^[1-9]$/.test(key) && Number(key) <= k.cells) k.applyCell(Number(key) - 1)
     }
     window.addEventListener('keydown', onKey)

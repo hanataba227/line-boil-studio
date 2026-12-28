@@ -29,9 +29,9 @@ vi.mock('../../engine/batch', async () => {
 const { default: BatchPanel } = await import('../BatchPanel')
 
 const files = (...names: string[]) => names.map((n) => new File([n], n, { type: 'image/png' }))
-function setup(params: Partial<ProcessingParams> = {}) {
+function setup(params: Partial<ProcessingParams> = {}, inApp = false) {
   const onClose = vi.fn()
-  render(<BatchPanel returnTo={{ current: null }} params={{ ...DEFAULT_PARAMS, ...params }} seed={1} summary="현재 설정: 섬세하게 · GIF · 원본 (100%)" onClose={onClose} />)
+  render(<BatchPanel inApp={inApp} returnTo={{ current: null }} params={{ ...DEFAULT_PARAMS, ...params }} seed={1} summary="현재 설정: 섬세하게 · GIF · 원본 (100%)" onClose={onClose} />)
   const add = (list: File[]) => fireEvent.change(screen.getByLabelText('한꺼번에 만들 그림 파일'), { target: { files: list } })
   const rows = () => within(screen.getByRole('list', { name: '대기열' })).getAllByRole('listitem')
   return { onClose, add, rows }
@@ -42,6 +42,14 @@ beforeEach(() => {
 })
 
 describe('BatchPanel', () => {
+  it('앱 안에서는 받을 것이 생기면 저장되지 않았을 때 할 일을 알린다', async () => {
+    const { add } = setup({}, true)
+    add(files('a.png'))
+    expect(screen.queryByText('저장되지 않았다면 다른 브라우저로 열어 주세요.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '1장 만들기' }))
+    expect(await screen.findByText('저장되지 않았다면 다른 브라우저로 열어 주세요.')).toBeInTheDocument()
+  })
+
   it('비어 있으면 안내와 파일 고르기, 현재 설정 요약', () => {
     setup()
     expect(screen.getByRole('dialog', { name: '여러 장 한꺼번에' })).toBeInTheDocument()

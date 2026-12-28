@@ -106,7 +106,7 @@ line-boil-studio/
     ├── constants/                 # The 7 wobbles · places to use the result
     ├── i18n/                      # Korean and English dictionaries
     ├── state/                     # Reducer · saved settings / share links · preset validation · compare state
-    ├── hooks/                     # Live preview (GPU / CPU) · export · image input · shortcuts · presets · compare cells
+    ├── hooks/                     # Live preview (GPU / CPU) · export · image input · shortcuts · received settings links · presets · compare cells
     ├── components/                # Stage · wobble list · get button · settings · compare · batch · guide
     ├── engine/                    # Noise, rendering, WebGL2, Worker jobs, GIF/APNG/MP4/PNG encoders, sprite sheets, batch ZIP
     └── utils/                     # Output size · file conversion · download

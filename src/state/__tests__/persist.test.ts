@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { decodeSettings, encodeSettings, initialSettings, saveSettings, SETTINGS_KEY } from '../persist'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { decodeSettings, encodeSettings, initialSettings, readLink, saveSettings, shareUrl, storedSettings, SETTINGS_KEY } from '../persist'
 import { DEFAULT_PARAMS, LINK_DEFAULTS, LINK_SEED, PRESETS, START_PARAMS, findPreset } from '../../constants/presets'
 import type { ProcessingParams } from '../../types'
 
@@ -76,7 +76,6 @@ describe('initialSettings', () => {
     expect(s.params).toEqual(START_PARAMS)
     expect(findPreset(s.params)).toEqual({ id: 'bold', level: 'high' })
     expect(s.seed).toBe(42)
-    expect(s.fromLink).toBe(false)
   })
 
   it('저장된 설정을 불러온다', () => {
@@ -94,7 +93,6 @@ describe('initialSettings', () => {
     expect(s.params.frameCount).toBe(4)
     expect(s.params.lineOnly).toBe(false)
     expect(s.seed).toBe(99)
-    expect(s.fromLink).toBe(true)
   })
 
   /** calc가 생기기 전에 공개한 버전이 만든 링크 */
@@ -111,7 +109,7 @@ describe('initialSettings', () => {
   })
 
   it('링크에 빠진 값은 받는 사람의 저장된 설정과 상관없다 (시드 포함)', () => {
-    const cut = '#v=1&f=5&st=2'
+    const cut = '#v=1&f=5&st=2&lo=0'
     const clean = initialSettings(cut, 42)
     saveSettings({ params: custom, seed: 7 })
     const mixed = initialSettings(cut, 99)
@@ -127,5 +125,79 @@ describe('initialSettings', () => {
 
     localStorage.setItem(SETTINGS_KEY, OLD_BOLD.slice(1).replace('st=2', 'st=3.3'))
     expect(initialSettings('', 42).params).toMatchObject({ calc: 1, strength: 3.3 })
+  })
+})
+
+describe('readLink', () => {
+  const link = (p: ProcessingParams = custom, seed = 123456789) => '#' + encodeSettings({ params: p, seed })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('무늬 값은 여덟 자리로 맨 끝에 적고, 예전 버전으로 읽어도 같은 값이다', () => {
+    for (const seed of [0, 1, 35, 123456789, 0xffffffff]) {
+      const text = encodeSettings({ params: custom, seed })
+      const tail = /&seed=(0[0-9a-z]{7})$/.exec(text)
+      expect(tail).not.toBeNull()
+      expect(parseInt(tail![1], 36) >>> 0).toBe(seed)
+      expect(readLink('#' + text)).toMatchObject({ settings: { params: custom, seed }, problem: null })
+    }
+    expect(shareUrl({ params: custom, seed: 1 })).toMatch(/&seed=00000001$/)
+  })
+
+  it('설정 링크가 아니면 null', () => {
+    for (const hash of ['', '#', '#guide', '#/guide', '#version=1']) expect(readLink(hash)).toBeNull()
+  })
+
+  it('#v= 뒤 어디서 잘라도 알아챈다. 끝에 다른 글자가 붙어도 같다', () => {
+    for (const params of [custom, DEFAULT_PARAMS, START_PARAMS]) {
+      const full = link(params)
+      const afterLo = full.indexOf('&lo=') + 5
+      for (let end = 3; end < full.length; end++) {
+        for (const extra of ['', '.', '…', '...', ')', '"', '&']) {
+          const got = readLink(full.slice(0, end) + extra)
+          expect(got?.problem, `${end}${extra}`).toBeTruthy()
+          if (end >= afterLo && ['', '&'].includes(extra)) expect(got).toMatchObject({ problem: 'tail', settings: { params: { strength: params.strength } } })
+          if (end < afterLo) expect(got?.settings).toBeNull()
+        }
+      }
+    }
+  })
+
+  it('온전한 링크 뒤에 글자가 붙어도 읽는다', () => {
+    for (const extra of ['.', '…', '...', ')', '으로', 'abc', '&utm_source=x'])
+      expect(readLink(link() + extra), extra).toMatchObject({ settings: { params: custom, seed: 123456789 }, problem: null })
+  })
+
+  it('예전 링크는 잘린 것이 아니다', () => {
+    const old = link().replace(/seed=0*/, 'seed=')
+    expect(readLink(old)).toMatchObject({ settings: { params: custom, seed: 123456789 }, problem: null })
+    expect(readLink(old + '.')).toMatchObject({ settings: { seed: 123456789 }, problem: null })
+    const noCalc = '#v=1&f=3&fps=8&st=2&sc=16&bl=0.1&ls=0.6&pad=0&sty=j&lo=0&fmt=GIF&os=1&bg=w&ac=0&seed=2s'
+    expect(readLink(noCalc)).toMatchObject({ settings: { params: { calc: 1, strength: 2 }, seed: 100 }, problem: null })
+  })
+
+  it('떨림 값이 빠졌거나 읽을 수 없으면 적용할 설정이 없다', () => {
+    expect(readLink(link().replace(/&/g, '&amp;'))).toMatchObject({ settings: null, problem: 'broken' })
+    expect(readLink('#v=1')).toMatchObject({ settings: null, problem: 'broken' })
+    for (const hash of ['#v=', '#v=2&f=3&lo=0&seed=00000001', '#v%3D1%26lo%3D0', '#v%3d1', '#V=1&lo=0'])
+      expect(readLink(hash), hash).toMatchObject({ settings: null, problem: 'unreadable' })
+  })
+
+  it('MP4를 만들 수 없는 브라우저에서는 GIF로 읽는다', () => {
+    const mp4 = { ...custom, outputFormat: 'MP4' as const }
+    saveSettings({ params: mp4, seed: 1 })
+    expect(readLink(link(mp4))).toMatchObject({ settings: { params: { outputFormat: 'GIF' } }, mp4ToGif: true })
+    expect(storedSettings()).toMatchObject({ params: { outputFormat: 'GIF' }, mp4ToGif: true })
+    vi.stubGlobal('VideoEncoder', class {})
+    vi.stubGlobal('VideoFrame', class {})
+    expect(readLink(link(mp4))).toMatchObject({ settings: { params: mp4 }, mp4ToGif: false })
+    expect(storedSettings()).toMatchObject({ params: mp4, mp4ToGif: false })
+    localStorage.clear()
+  })
+
+  it('잘림 검사는 링크에만 한다. 저장된 설정은 예전 그대로 읽는다', () => {
+    localStorage.setItem(SETTINGS_KEY, encodeSettings({ params: custom, seed: 100 }).replace(/seed=0*/, 'seed=0'))
+    expect(storedSettings()?.seed).toBe(100)
+    localStorage.clear()
+    expect(storedSettings()).toBeNull()
   })
 })

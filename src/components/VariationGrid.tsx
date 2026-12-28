@@ -11,6 +11,7 @@ import type { ImageFile, ProcessingParams } from '../types'
 import type { VariationFrames } from '../hooks/useVariationFrames'
 import {
   VARIATION_COUNTS,
+  canMix,
   cellParams,
   isCurrentCell,
   type VariationCell,
@@ -24,6 +25,7 @@ import { cx } from '../utils/cx'
 import { Button } from './ui/Button'
 import { Choice } from './ui/Choice'
 import { Original } from './Original'
+import { PlayLabel } from './PlayLabel'
 
 const HOLD_MS = 350
 
@@ -123,8 +125,6 @@ export default function VariationGrid(p: Props) {
     setComparing(null)
   }
   useEffect(() => () => clearTimeout(hold.current.timer), [])
-
-  const allPicked = mode === 'seed' && cells.every((c) => c.selected)
 
   return (
     <div className="grid w-full max-w-[37.5rem] grid-cols-[minmax(0,1fr)] gap-3">
@@ -246,12 +246,12 @@ export default function VariationGrid(p: Props) {
 
       <div className="flex flex-wrap items-center justify-center gap-x-2">
         <Button look="plain" onClick={p.onTogglePlay}>
-          {playing ? t.stage.pause : t.stage.play}
+          <PlayLabel playing={playing} />
         </Button>
         <Button
           look="plain"
           onClick={mode === 'seed' ? p.onReshuffle : p.onNewPattern}
-          blocked={p.busy || allPicked}
+          blocked={p.busy || !canMix(state)}
           title={mode === 'seed' ? t.compare.reshuffleTitle : t.compare.newPattern}
         >
           {t.compare.reshuffle}

@@ -35,16 +35,16 @@ describe('Strength', () => {
     expect(h.onLevel).toHaveBeenCalledWith('low')
   })
 
-  it('고른 떨림이 없으면 직접 조절 또는 내 프리셋 이름', () => {
+  it('고른 떨림이 없으면 목록에 없다고 알린다', () => {
     strength({ active: null, level: null })
-    expect(screen.getByText('직접 조절한 떨림이에요.')).toBeInTheDocument()
+    expect(screen.getByText('목록에 없는 떨림이에요.')).toBeInTheDocument()
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
   })
 
   it('내 프리셋과 같으면 그 이름', () => {
     strength({ active: null, level: null, mine: '인스타용' })
     expect(screen.getByText('내 프리셋 · 인스타용')).toBeInTheDocument()
-    expect(screen.queryByText('직접 조절한 떨림이에요.')).not.toBeInTheDocument()
+    expect(screen.queryByText('목록에 없는 떨림이에요.')).not.toBeInTheDocument()
   })
 
   it('예전 계산이면 안내와 바꾸기 버튼, 내 프리셋 이름도 함께', () => {

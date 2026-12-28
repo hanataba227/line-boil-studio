@@ -6,6 +6,7 @@ import { cx } from '../utils/cx'
 import { useT } from '../i18n'
 import { Button } from './ui/Button'
 import { Original } from './Original'
+import { PlayLabel } from './PlayLabel'
 
 /** 손가락으로 화면을 미는 것과 누르고 있는 것을 구분하는 시간 */
 const TOUCH_HOLD_MS = 150
@@ -215,7 +216,7 @@ export default function Stage(p: Props) {
         )}
       >
         <Button look="plain" onClick={p.onTogglePlay}>
-          {p.playing ? t.stage.pause : t.stage.play}
+          <PlayLabel playing={p.playing} />
         </Button>
         <Button
           look="plain"

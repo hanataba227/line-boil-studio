@@ -25,8 +25,13 @@ interface Options {
   state: ExtendedAppState
   dispatch: Dispatch<Action>
   vars: VariationState
+  /** 지금 떨림이 받은 링크 그대로인가 */
+  received: boolean
+  inApp: boolean
   /** 잠깐 보여 주는 안내 */
   notify: (message: string) => void
+  /** 만들기가 끝났다는 안내. 보고 있던 링크 안내는 지우지 않는다 */
+  report: (message: string) => void
   t: Messages
 }
 
@@ -42,7 +47,7 @@ function errorText(err: unknown, img: ImageFile, params: ProcessingParams, t: Me
   return t.app.failed(raw)
 }
 
-export function useExport({ state, dispatch, vars, notify, t }: Options) {
+export function useExport({ state, dispatch, vars, received, inApp, notify, report, t }: Options) {
   const { imageFile, params, seed, file } = state
   const abort = useRef<AbortController | null>(null)
   /** 비교 화면에서 체크한 칸 */
@@ -55,6 +60,7 @@ export function useExport({ state, dispatch, vars, notify, t }: Options) {
       forX: purpose === 'x',
       fewer: (picks.length === 1 ? cellParams(picks[0], params) : params).frameCount > PARAM_LIMITS.frameCount.min,
       mp4: supportsMp4(),
+      inApp,
     })
 
   const latest = useRef({ params, seed, pickKey })
@@ -80,6 +86,7 @@ export function useExport({ state, dispatch, vars, notify, t }: Options) {
   const cancel = useCallback(() => {
     abort.current?.abort()
     dispatch({ type: 'STOP' })
+    dispatch({ type: 'SET_ERROR', payload: null })
   }, [dispatch])
 
   const make = async (img: ImageFile) => {
@@ -113,15 +120,16 @@ export function useExport({ state, dispatch, vars, notify, t }: Options) {
       saveUrl(objectUrl, filename)
       track(picks.length > 0 ? 'variation-download' : `generate-${params.outputFormat}`)
       if (purpose) track(`purpose-${purpose}`)
+      if (received && picks.length === 0) track('link-make')
       if (encodeSettings(latest.current) !== encodeSettings({ params, seed })) {
         revokeLater(objectUrl)
         dispatch({ type: 'STOP' })
-        notify(failed ? `${t.compare.saved(done ?? 0, failed)} ${t.get.stale}` : t.get.stale)
+        report([failed && t.compare.saved(done ?? 0, failed), t.get.stale, inApp && t.get.inAppDone].filter(Boolean).join(' '))
         return
       }
       dispatch({ type: 'DONE', payload: { blob, objectUrl, filename, picked: pickKey, done, failed, sizes } })
       // 만드는 동안 비교를 닫거나 체크를 바꿨으면 "다시 받기"가 나오지 않으므로 결과를 따로 알린다
-      if (latest.current.pickKey !== pickKey) notify(describe(made))
+      if (latest.current.pickKey !== pickKey) report(describe(made))
     } catch (err) {
       if (isAbortError(err) || ctrl.signal.aborted) return
       dispatch({ type: 'STOP' })

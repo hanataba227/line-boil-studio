@@ -3,7 +3,7 @@ import { ko } from '../../i18n/ko'
 import { doneText } from '../done-text'
 
 const file = (size: number, more = {}) => ({ blob: { size } as Blob, ...more })
-const x = { forX: true, fewer: true, mp4: true }
+const x = { forX: true, fewer: true, mp4: true, inApp: false }
 
 describe('다 만든 뒤의 문장', () => {
   it('X용이 아니면 커도 용량만 알린다', () => {
@@ -20,7 +20,7 @@ describe('다 만든 뒤의 문장', () => {
   })
 
   it('할 수 없는 방법은 권하지 않는다', () => {
-    const text = doneText(file(6_000_000), ko, { forX: true, fewer: false, mp4: false })
+    const text = doneText(file(6_000_000), ko, { ...x, fewer: false, mp4: false })
     expect(text).toContain('크기를 줄여 보세요.')
     expect(text).not.toMatch(/장수|MP4/)
   })
@@ -32,5 +32,13 @@ describe('다 만든 뒤의 문장', () => {
       '3개를 만들었어요. 1개는 만들지 못했어요. 이 중 2개는 X 앱에 올리기에 클 수 있어요.',
     )
     expect(doneText(file(6_000_000, { done: 1, failed: 0, sizes: [6_000_000] }), ko, x)).toContain('X 앱에는 올라가지')
+  })
+
+  it('앱 안에서는 용량 대신 저장되지 않았을 때 할 일을 알린다', () => {
+    const inApp = { ...x, inApp: true }
+    expect(doneText(file(20_000_000), ko, inApp)).toBe('다 만들었어요 · 19.1MB. 저장되지 않았다면 다른 브라우저로 열어 주세요.')
+    expect(doneText(file(9_000_000, { done: 3, failed: 1 }), ko, inApp)).toBe(
+      '3개를 만들었어요. 1개는 만들지 못했어요. 저장되지 않았다면 다른 브라우저로 열어 주세요.',
+    )
   })
 })

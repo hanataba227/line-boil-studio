@@ -7,6 +7,8 @@ interface Props {
   buttonRef: RefObject<HTMLButtonElement>
   /** 사용자의 그림이 있는가 (샘플이면 false) */
   hasImage: boolean
+  /** 다른 앱 안에서 열린 화면인가 */
+  inApp: boolean
   opening: boolean
   /** 만드는 중이면 0–1 */
   progress: number | null
@@ -84,7 +86,9 @@ export default function GetBar(p: Props) {
           ? p.done
           : p.hasImage
             ? p.size
-            : t.get.privacy))
+            : p.inApp
+              ? t.get.inApp
+              : t.get.privacy))
 
   return (
     <div
@@ -102,7 +106,7 @@ export default function GetBar(p: Props) {
         ref={p.buttonRef}
         type="button"
         aria-disabled={stopped || undefined}
-        aria-describedby="get-alert"
+        aria-describedby={p.inApp && !p.hasImage ? 'get-status get-alert' : 'get-alert'}
         onClick={() => {
           if (stopped) return
           if (p.hasImage) p.onGet()
@@ -131,7 +135,9 @@ export default function GetBar(p: Props) {
       <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-2.5 text-center text-sm">
         {/* 비어 있어도 화면에 둔다 — 나중에 나타난 칸은 읽어 주지 않는 프로그램이 있다 */}
         <div className={cx(!making && p.onShare && 'tiny:w-full')}>
-          <p role="status">{status}</p>
+          <p role="status" id="get-status">
+            {status}
+          </p>
           <p role="alert" id="get-alert" className="text-danger">
             {alert}
           </p>

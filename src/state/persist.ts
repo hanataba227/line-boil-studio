@@ -15,6 +15,7 @@ import {
   modernPreset,
 } from '../constants/presets'
 import { CANVAS_RATIOS } from '../engine/canvas'
+import { supportsMp4 } from '../engine/mp4-dims'
 import { parseScale } from '../utils/dpi'
 
 export const SETTINGS_KEY = 'line-boil-studio-settings'
@@ -55,7 +56,8 @@ export function encodeSettings({ params: p, seed }: Settings): string {
   q.set('cs', p.canvasSize === 'image' ? 'i' : 's')
   q.set('ac', p.apngCompact ? '1' : '0')
   q.set('sl', p.spriteLayout === 'row' ? 'r' : 'g')
-  q.set('seed', (seed >>> 0).toString(36))
+  // 늘 맨 끝에, 여덟 자리로 적는다. 값은 일곱 자리까지라 0으로 시작하고, 짧으면 링크가 잘린 것이다 (readLink)
+  q.set('seed', (seed >>> 0).toString(36).padStart(8, '0'))
   return q.toString()
 }
 
@@ -127,17 +129,57 @@ function restoreStored(saved: Partial<ProcessingParams>): ProcessingParams {
   return { ...old, ...modernPreset(old) }
 }
 
+/** 이 브라우저에서 쓸 수 있는 설정. MP4를 만들 수 없으면 GIF로 바꾼다 */
+interface Usable extends Settings {
+  mp4ToGif: boolean
+}
+function usable(params: ProcessingParams, seed: number): Usable {
+  const mp4ToGif = params.outputFormat === 'MP4' && !supportsMp4()
+  return { params: mp4ToGif ? { ...params, outputFormat: 'GIF' } : params, seed, mp4ToGif }
+}
+
+export function storedSettings(fallbackSeed = LINK_SEED): Usable | null {
+  const saved = loadSettings()
+  return saved && usable(restoreStored(saved.params), saved.seed ?? fallbackSeed)
+}
+
+/** tail: 떨림 값 뒤가 잘림, broken: 떨림 값이 빠짐, unreadable: 설정 링크이지만 읽을 수 없음 */
+export type LinkProblem = 'tail' | 'broken' | 'unreadable'
+export interface SettingsLink {
+  /** 주소에 있던 그대로 (#v=…) */
+  raw: string
+  /** 적용할 설정. broken과 unreadable이면 없다 */
+  settings: Settings | null
+  problem: LinkProblem | null
+  mp4ToGif: boolean
+}
+
+/** 링크의 무늬 값. 끝이 잘렸으면 null. 여덟 자리로 적기 전의 링크는 0으로 시작하지 않는다 */
+function linkSeed(raw: string | null): number | null {
+  const digits = /^[0-9a-z]*/i.exec(raw ?? '')![0]
+  if (!digits || (digits[0] === '0' && digits.length < 8)) return null
+  return parseInt(digits[0] === '0' ? digits.slice(0, 8) : digits, 36) >>> 0
+}
+
 /**
- * 링크가 있으면 링크만 쓴다. 빠진 값은 고정값으로 채워 받는 사람의 저장된 설정이 섞이지 않게 한다.
- * 링크가 없으면 저장된 설정, 그것도 없으면 처음 설정(START_PARAMS).
+ * 주소의 설정 링크를 읽는다. 설정 링크가 아니면 null.
+ * 빠진 값은 고정값으로 채워 받는 사람의 저장된 설정이 섞이지 않게 한다.
+ * 떨림 값은 lo까지 차례로 적혀 있으므로 lo를 읽을 수 있으면 그 앞은 온전하다.
  */
-export function initialSettings(hash: string, fallbackSeed: number): Settings & { fromLink: boolean } {
-  const linked = decodeSettings(hash)
-  if (linked) return { params: { ...LINK_DEFAULTS, ...linked.params }, seed: linked.seed ?? LINK_SEED, fromLink: true }
-  const stored = loadSettings()
-  return {
-    params: stored ? restoreStored(stored.params) : START_PARAMS,
-    seed: stored?.seed ?? fallbackSeed,
-    fromLink: false,
+export function readLink(hash: string): SettingsLink | null {
+  if (!/^#v(=|%3d)/i.test(hash)) return null
+  const read = decodeSettings(hash)
+  if (read?.params.lineOnly === undefined) {
+    return { raw: hash, settings: null, problem: read ? 'broken' : 'unreadable', mp4ToGif: false }
   }
+  const seed = linkSeed(new URLSearchParams(hash.slice(1)).get('seed'))
+  const { mp4ToGif, ...settings } = usable({ ...LINK_DEFAULTS, ...read.params }, seed ?? LINK_SEED)
+  return { raw: hash, settings, problem: seed === null ? 'tail' : null, mp4ToGif }
+}
+
+/** 읽을 수 있는 링크 > 저장된 설정 > 처음 설정(START_PARAMS) */
+export function initialSettings(hash: string, fallbackSeed: number): Settings {
+  const { params, seed } = readLink(hash)?.settings ??
+    storedSettings(fallbackSeed) ?? { params: START_PARAMS, seed: fallbackSeed }
+  return { params, seed }
 }
