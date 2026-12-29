@@ -1,6 +1,9 @@
 /// <reference types="node" />
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
+import { ko } from '../i18n/ko'
+import { en } from '../i18n/en'
+import { siteLinks } from '../links'
 
 /** 검색 결과·공유 링크·설치 이름과 저장소 문서 */
 
@@ -9,12 +12,16 @@ const page = (path: string) => new DOMParser().parseFromString(read(path), 'text
 const meta = (doc: Document, key: string) =>
   doc.querySelector(`meta[name="${key}"], meta[property="${key}"]`)?.getAttribute('content') ?? ''
 
+const SITE = 'https://hanataba227.github.io/line-boil-studio/'
+const NAME = 'Line Boil Studio'
 const PAGES = [
-  { lang: 'ko', html: 'index.html', manifest: 'public/manifest.webmanifest', name: '라인 보일 스튜디오', short: '라인 보일' },
-  { lang: 'en', html: 'en/index.html', manifest: 'public/en/manifest.webmanifest', name: 'Line Boil Studio', short: 'Line Boil' },
+  { lang: 'ko', html: 'index.html', manifest: 'public/manifest.webmanifest' },
+  { lang: 'en', html: 'en/index.html', manifest: 'public/en/manifest.webmanifest' },
 ]
 
-describe.each(PAGES)('$lang 페이지의 이름과 문구', ({ lang, html, manifest, name, short }) => {
+describe.each(PAGES)('$lang 페이지의 이름과 문구', ({ lang, html, manifest }) => {
+  const name = NAME
+  const short = 'Line Boil'
   const doc = page(html)
   const data = JSON.parse(doc.querySelector('script[type="application/ld+json"]')!.textContent!)
   const app = JSON.parse(read(manifest))
@@ -34,7 +41,7 @@ describe.each(PAGES)('$lang 페이지의 이름과 문구', ({ lang, html, manif
   })
 
   it('공유 이미지가 실제로 있고 크기가 맞는다', () => {
-    const file = `og-${lang}.png`
+    const file = `og-${lang}-2.png`
     for (const key of ['og:image', 'twitter:image']) expect(meta(doc, key).endsWith(`/line-boil-studio/${file}`)).toBe(true)
     const png = readFileSync(`public/${file}`)
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630])
@@ -54,9 +61,76 @@ describe('라이선스', () => {
       const { version } = JSON.parse(read(`node_modules/${name}/package.json`))
       expect(notices, name).toContain(`\n${name} ${version} (`)
     }
-    for (const text of ['Jean-loup Gailly', 'Mozilla Public License', 'github.com/Vanilagy/mediabunny', 'IBM Corp.', 'YoonDesign'])
+    for (const text of ['Jean-loup Gailly', 'Mozilla Public License', 'github.com/Vanilagy/mediabunny', 'IBM Corp.'])
       expect(notices).toContain(text)
     expect(notices.replace(/\r/g, '')).toContain(read('LICENSE').replace(/\r/g, '').trim())
+  })
+
+  it('라이선스 페이지의 표가 전문과 같은 버전을 쓴다', () => {
+    const list: { name: string; version: string; license: string }[] = JSON.parse(read('src/assets/licenses.json'))
+    expect(list.length).toBeGreaterThan(5)
+    for (const { name, version, license } of list) {
+      expect(notices, name).toContain(`\n${name} ${version} (`)
+      expect(license).not.toMatch(/[()]/)
+    }
+  })
+})
+
+describe('한국어 이름은 검색에서만 쓴다', () => {
+  const doc = page('index.html')
+  const data = JSON.parse(doc.querySelector('script[type="application/ld+json"]')!.textContent!)
+
+  it('제목, 설명, 구조화 데이터에 한국어 이름과 검색어가 있다', () => {
+    expect(doc.title).toContain('(라인 보일 스튜디오)')
+    expect(data.alternateName).toContain('라인 보일 스튜디오')
+    expect(meta(doc, 'description')).toContain('라인 보일')
+  })
+
+  it('화면에 보이는 이름은 영어다', () => {
+    expect(ko.header.name).toBe(NAME)
+    expect(en.header.name).toBe(NAME)
+  })
+})
+
+describe('안내 페이지', () => {
+  const INFO = ['privacy', 'licenses', 'sitemap']
+  const files = INFO.flatMap((id) => [
+    { id, lang: 'ko', html: `${id}/index.html`, url: `${SITE}${id}/` },
+    { id, lang: 'en', html: `en/${id}/index.html`, url: `${SITE}en/${id}/` },
+  ])
+
+  it.each(files)('$html: 언어, 종류, 주소, 이름이 맞다', ({ id, lang, html, url }) => {
+    const doc = page(html)
+    expect(doc.documentElement.lang).toBe(lang)
+    expect(doc.documentElement.dataset.page).toBe(id)
+    expect(doc.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(url)
+    expect(doc.querySelector(`link[hreflang="${lang}"]`)?.getAttribute('href')).toBe(url)
+    expect(doc.title.endsWith(`| ${NAME}`)).toBe(true)
+    expect(meta(doc, 'description')).not.toBe('')
+    expect(doc.querySelector('script[src="/src/page.tsx"]')).not.toBeNull()
+  })
+
+  it('없는 주소의 페이지는 검색에 나오지 않는다', () => {
+    const doc = page('404.html')
+    expect(doc.documentElement.dataset.page).toBe('not-found')
+    expect(meta(doc, 'robots')).toBe('noindex')
+  })
+
+  it('sitemap.xml과 빌드 설정에 모든 페이지가 있다', () => {
+    const xml = read('public/sitemap.xml')
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
+    expect(locs).toEqual([SITE, `${SITE}en/`, ...files.map((f) => f.url)])
+    const config = read('vite.config.ts')
+    for (const id of INFO) expect(config).toContain(`'${id}'`)
+    expect(config).toContain('./404.html')
+  })
+
+  it('화면의 링크가 실제 페이지를 가리킨다', () => {
+    for (const lang of ['ko', 'en'] as const) {
+      const to = siteLinks(lang, '/')
+      for (const id of INFO) expect(existsSync(`.${to[id as 'privacy']}index.html`), to[id as 'privacy']).toBe(true)
+      expect(existsSync(`public${to.licensesTxt}`)).toBe(true)
+    }
   })
 })
 

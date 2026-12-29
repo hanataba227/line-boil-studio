@@ -9,29 +9,27 @@ export const ko = {
     original: '원본',
     white: '흰색',
     transparent: '투명',
-    /** 이름과 내용 사이 */
-    dot: ' · ',
+    /** 나란히 적는 것 사이 */
+    sep: ', ',
     size: (w: number, h: number) => `${w} × ${h}`,
   },
   header: {
-    name: '라인 보일 스튜디오',
+    name: 'Line Boil Studio',
     menu: '메뉴',
-    feedback: '건의함',
-    feedbackTitle: '건의사항 및 오류 제보',
     guide: '사용법',
+    faq: '자주 묻는 질문',
     otherLang: 'English',
     otherLangTitle: 'View in English',
   },
   footer: {
-    notice: '2026년 3월 공개 · 이름이 같은 다른 사이트와는 관련이 없어요.',
-    source: '소스 보기',
+    menu: '사이트 정보',
+    github: '깃허브',
     licenses: '라이선스',
+    privacy: '개인정보 처리방침',
+    sitemap: '사이트맵',
   },
   app: {
-    /** 붓글씨로 크게 보여 주는 단어 (assets/words.ts의 윤곽선과 같은 글자) */
-    word: '떨림',
-    tagline: '그림 한 장을 넣으면 선이 살아 움직여요.',
-    /** 설정 링크로 받은 떨림을 보고 있을 때 tagline 대신 */
+    /** 설정 링크로 받은 떨림을 보고 있을 때 이름 아래에 */
     received: '받은 떨림이에요. 내 그림도 이렇게 움직여요.',
     receivedShort: '받은 떨림이에요.',
     /** 열려 있는 화면에 링크를 붙여 넣었을 때 */
@@ -73,14 +71,14 @@ export const ko = {
     making: '만드는 중',
     progress: '만드는 진행률',
     again: '다시 받기',
-    privacy: '그림은 이 브라우저 밖으로 나가지 않아요.',
+    privacy: '그림은 이 브라우저 안에서만 처리해요.',
     /** 카카오톡, 인스타그램처럼 다른 앱 안에서 열었을 때 */
     inApp: '이 앱 안에서는 저장되지 않을 수 있어요. 메뉴에서 다른 브라우저로 열어 주세요.',
     inAppDone: '저장되지 않았다면 다른 브라우저로 열어 주세요.',
-    done: (size: string) => `다 만들었어요 · ${size}`,
+    done: (size: string) => `다 만들었어요 (${size})`,
     stale: '바꾸기 전 설정으로 만든 파일이에요.',
     share: '공유하기',
-    formatSize: '형식·크기',
+    formatSize: '형식과 크기',
     other: '다른 그림',
     fileInput: '그림 파일',
   },
@@ -88,12 +86,10 @@ export const ko = {
     region: '미리보기',
     canvasLabel: '떨리는 그림 미리보기',
     compareAlt: '원본 그림',
-    pause: '멈추기',
-    play: '움직이기',
-    hold: '누르면 원본',
-    holdLabel: '누르고 있는 동안 원본 보기',
-    reroll: '다시 뽑기',
-    rerollTitle: '설정은 그대로 두고 떨림 무늬만 새로 뽑기 (R)',
+    pause: '일시정지',
+    play: '재생',
+    reroll: '다시 제작하기',
+    rerollTitle: '설정은 그대로 두고 떨림 무늬만 새로 만들기 (R)',
     zoomIn: '확대',
     zoomOut: '맞추기',
     zoomTitle: '크게 보기. 끌어서 옮길 수 있어요.',
@@ -109,13 +105,14 @@ export const ko = {
     recommended: (level: string) => `추천 ${level}`,
     levelRecommended: (level: string) => `${level} (추천)`,
     custom: '목록에 없는 떨림이에요.',
-    mine: (name: string) => `내 프리셋 · ${name}`,
+    mine: (name: string) => `내 프리셋: ${name}`,
     customShort: '목록에 없는 떨림',
     oldCalc: '떨림 세기를 예전 방식으로 계산한 설정이에요. 그림이 크면 떨림이 약할 수 있어요.',
     oldCalcSwitch: '새 방식으로 바꾸기',
   },
   settings: {
     title: '세부 설정',
+    close: '세부 설정 닫기',
     tabs: { wobble: '떨림', file: '파일', tools: '도구' },
   },
   params: {
@@ -155,7 +152,7 @@ export const ko = {
     full: '전부 칠해서 움직이는 곳이 없어요.',
     clear: '모두 지우기',
     undo: '되돌리기',
-    title: '떨지 않을 곳을 칠하세요',
+    title: '떨지 않을 곳 칠하기',
     area: '칠하는 그림. 화살표 키로 자리를 옮기고, Enter나 Shift + 화살표로 칠해요.',
     tool: '도구',
     paint: '칠하기',
@@ -168,12 +165,12 @@ export const ko = {
   },
   /** 어디에 쓸지 고르기 (id는 constants/purposes.ts) */
   purpose: {
-    title: '어디에 쓸까요?',
+    title: '용도',
     names: {
       default: '기본',
       x: 'X',
       instagram: '인스타그램 피드',
-      reels: '릴스·쇼츠',
+      reels: '릴스와 쇼츠',
       editor: '편집 프로그램',
     } satisfies Record<PurposeId, string>,
     hints: {
@@ -215,7 +212,7 @@ export const ko = {
     spriteLayout: '시트 배치',
     spriteGrid: '격자',
     spriteRow: '가로 한 줄',
-    sheetInfo: (cols: number, rows: number, w: number, h: number) => `시트 ${cols}열 × ${rows}행 · ${w} × ${h}`,
+    sheetInfo: (cols: number, rows: number, w: number, h: number) => `시트 ${cols}열 × ${rows}행, ${w} × ${h}`,
     spriteTooBig: (w: number, h: number) =>
       `스프라이트 시트가 너무 커요 (${w} × ${h}). 크기를 줄이거나 격자로 바꿔 주세요.`,
     ratio: '비율',
@@ -232,7 +229,7 @@ export const ko = {
       s === 1 ? '원본 (100%)' : s === 'long1080' ? '긴 변 1080px까지' : s === 'print300' ? '300 DPI 환산' : `${s * 100}%`,
     noDpi: ' (DPI 정보 없음)',
     /** 파일 이름, 원본 크기, DPI */
-    source: (name: string, size: string, dpi: number | null) => `${name} · ${size}${dpi ? ` · ${dpi} DPI` : ''}`,
+    source: (name: string, size: string, dpi: number | null) => `${name}, ${size}${dpi ? `, ${dpi} DPI` : ''}`,
     result: (size: string) => `받는 크기 ${size}`,
     enlargedWarn: (f: number) => `그림을 ${f.toFixed(1)}배로 키워서 흐려 보일 수 있어요. 선명하게 하려면 "그림 해상도"를 고르세요.`,
     memWarn: (mb: number) => `메모리를 약 ${mb}MB 써서 휴대폰에서는 멈출 수 있어요. 50% 이하로 줄여 보세요.`,
@@ -251,7 +248,7 @@ export const ko = {
     batch: '여러 장 한꺼번에',
     batchHint: (max: number) => `최대 ${max}장`,
     copyLink: '설정 링크 복사',
-    copyLinkHint: '받은 사람도 같은 떨림',
+    copyLinkHint: '받는 사람도 같은 떨림을 봐요',
     reset: '처음 설정으로',
     presets: '내 프리셋',
     presetsHint: '지금 떨림에 이름을 붙여 저장해 두고 다시 쓸 수 있어요.',
@@ -260,7 +257,7 @@ export const ko = {
     use: (name: string) => `${name} 쓰기`,
     rename: (name: string) => `${name} 이름 바꾸기`,
     remove: (name: string) => `${name} 지우기`,
-    saved: (name: string) => `저장했어요 · ${name}`,
+    saved: (name: string) => `저장했어요 (${name})`,
     saveFailed: '이 브라우저에 저장하지 못했어요. 저장 공간을 확인해 주세요.',
     export: '파일로 내보내기',
     import: '파일에서 가져오기',
@@ -291,7 +288,7 @@ export const ko = {
   batch: {
     title: '여러 장 한꺼번에',
     close: '닫기',
-    summary: (preset: string, fmt: string, size: string) => `지금 설정: ${preset} · ${fmt} · ${size}`,
+    summary: (preset: string, fmt: string, size: string) => `지금 설정: ${preset}, ${fmt}, ${size}`,
     sameSettings: '모든 그림을 같은 설정, 같은 떨림 무늬로 만들어요.',
     paintedSkipped: '칠한 곳은 지금 그림에만 쓰고, 여기에는 들어가지 않아요.',
     previewOf: (name: string) => `미리보기: ${name}`,
@@ -324,13 +321,13 @@ export const ko = {
   },
   /** 기본 떨림 이름·설명 (id는 constants/presets.ts) */
   presets: {
-    subtle: { name: '섬세하게', desc: '선화·스케치' },
+    subtle: { name: '섬세하게', desc: '선화, 스케치' },
     soft: { name: '부드럽게', desc: '채색 일러스트' },
     bold: { name: '강하게', desc: '강조 효과' },
     'line-only': { name: '선만 떨기', desc: '면은 두고 선만' },
     flow: { name: '흐르듯이', desc: '천천히 일렁이게' },
-    text: { name: '글자·로고', desc: '타이틀·말풍선' },
-    rough: { name: '거친 손맛', desc: '낙서·크레용' },
+    text: { name: '글자와 로고', desc: '타이틀, 말풍선' },
+    rough: { name: '거친 손맛', desc: '낙서, 크레용' },
   } satisfies Record<PresetId, { name: string; desc: string }>,
 }
 

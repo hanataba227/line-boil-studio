@@ -3,7 +3,7 @@ const token = (name) => `rgb(var(--${name}) / <alpha-value>)`
 
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './en/index.html', './src/**/*.{ts,tsx}'],
+  content: ['./index.html', './en/index.html', './404.html', './src/**/*.{ts,tsx}'],
   theme: {
     // 기본 팔레트를 쓰지 않도록 통째로 바꾼다
     colors: {
@@ -27,6 +27,8 @@ export default {
       list: '1.0625rem',
       cta: '1.125rem',
       title: '1.5rem',
+      /** 첫 화면의 이름 */
+      hero: ['2.5rem', { lineHeight: '1.15' }],
     },
     // 뒤에 있는 조건이 앞의 조건을 이긴다.
     // 브라우저의 글자 크기를 키우면 좁은 화면 배치로 넘어가게 em으로 둔다 (1em = 16px)
@@ -34,10 +36,12 @@ export default {
       wide: { raw: '(min-width: 58.8125em)' },
       /** 흔한 노트북 창: 떨림 이름만 두 열 */
       short: { raw: '(min-width: 58.8125em) and (max-height: 48.75em)' },
+      /** 세부 설정을 오른쪽에 따로 펼칠 자리가 있는 화면 */
+      roomy: { raw: '(min-width: 70em)' },
       // wide와 사이에 빈틈이 없게 한다 (글자 크기에 따라 창 폭이 그 사이에 걸릴 수 있다)
       narrow: { raw: '(max-width: 58.8124em)' },
-      /** 작은 미리보기를 위에 붙여도 되는 휴대폰 */
-      mini: { raw: '(max-width: 58.8124em) and (min-height: 37.5em)' },
+      /** 세부 설정이 아래로 펼쳐지는 화면 (roomy의 반대). 작은 미리보기를 위에 붙인다 */
+      mini: { raw: '(max-width: 69.9999em) and (min-height: 37.5em)' },
       phone: { raw: '(max-width: 30em)' },
       tiny: { raw: '(max-width: 23.75em)' },
       /** 화면을 크게 확대했거나 휴대폰을 가로로 들었을 때 */

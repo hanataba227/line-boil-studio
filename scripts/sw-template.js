@@ -1,7 +1,7 @@
 /* Line Boil Studio 서비스 워커 (C9) — 빌드 때 vite.config.ts가 목록·버전을 채워 dist/sw.js로 만든다.
  *
  * - 설치: 앱 셸(HTML·JS·CSS·Worker·아이콘)을 미리 캐시 → 오프라인에서도 동작
- * - 페이지 이동: 네트워크 우선(새 버전 반영), 실패하면 저장해 둔 그 주소(licenses.txt)나 앱 화면
+ * - 페이지 이동: 네트워크 우선(새 버전 반영), 실패하면 저장해 둔 그 주소(licenses.txt, 안내 페이지)나 앱 화면
  * - 해시가 붙은 정적 파일: 캐시 우선
  * - 새 버전은 열린 탭이 모두 닫힌 뒤 활성화 (예전 탭이 지워진 파일을 찾지 않도록)
  */
@@ -28,6 +28,11 @@ function pageFor(url) {
   return BASE + (url.pathname.startsWith(BASE + 'en/') ? 'en/index.html' : 'index.html')
 }
 
+/** 폴더 주소(privacy/)로 들어오면 저장해 둔 그 폴더의 index.html */
+function indexOf(url) {
+  return url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET') return
@@ -36,7 +41,13 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(async () => (await caches.match(req)) || (await caches.match(pageFor(url))) || Response.error()),
+      fetch(req).catch(
+        async () =>
+          (await caches.match(req)) ||
+          (await caches.match(indexOf(url))) ||
+          (await caches.match(pageFor(url))) ||
+          Response.error(),
+      ),
     )
     return
   }

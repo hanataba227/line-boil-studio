@@ -4,7 +4,8 @@ import { LangContext } from '../i18n'
 import { ko } from '../i18n/ko'
 import { en } from '../i18n/en'
 import { guideEn, guideKo } from '../i18n/guide'
-import GuideSection from '../components/GuideSection'
+import { pagesEn, pagesKo } from '../i18n/pages'
+import { Faq, Guide } from '../components/GuideSection'
 import { PresetList } from '../components/PresetList'
 import WobbleTab from '../components/settings/WobbleTab'
 import { SAMPLES } from '../samples'
@@ -22,6 +23,7 @@ describe('i18n', () => {
   it('영어 사전은 한국어 사전과 같은 구조다', () => {
     expect(shape(en)).toEqual(shape(ko))
     expect(shape(guideEn)).toEqual(shape(guideKo))
+    expect(shape(pagesEn)).toEqual(shape(pagesKo))
   })
 
   it('LangContext=en이면 영어로 렌더링된다', () => {
@@ -29,12 +31,14 @@ describe('i18n', () => {
       <LangContext.Provider value="en">
         <PresetList active="text" playing={false} onSelect={() => {}} />
         <WobbleTab params={DEFAULT_PARAMS} image={SAMPLES[0].image} onChange={() => {}} />
-        <GuideSection open onOpen={() => {}} />
+        <Guide />
+        <Faq />
       </LangContext.Provider>,
     )
     expect(screen.getByRole('radio', { name: new RegExp(`^${en.presets.text.name}`) })).toBeChecked()
     expect(screen.getByRole('slider', { name: 'Speed' })).toBeInTheDocument()
-    expect(screen.getByText(guideEn.quick[0][0])).toBeInTheDocument()
+    expect(screen.getByText(guideEn.faq[0][0])).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: guideEn.tabs.keys })).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/[가-힣]/)
   })
 

@@ -1,0 +1,47 @@
+[
+  {
+    "name": "react",
+    "version": "18.3.1",
+    "license": "MIT"
+  },
+  {
+    "name": "react-dom",
+    "version": "18.3.1",
+    "license": "MIT"
+  },
+  {
+    "name": "scheduler",
+    "version": "0.23.2",
+    "license": "MIT"
+  },
+  {
+    "name": "gifenc",
+    "version": "1.0.3",
+    "license": "MIT"
+  },
+  {
+    "name": "fflate",
+    "version": "0.8.4",
+    "license": "MIT"
+  },
+  {
+    "name": "pako",
+    "version": "3.0.3",
+    "license": "MIT, Zlib"
+  },
+  {
+    "name": "mediabunny",
+    "version": "1.66.8",
+    "license": "MPL-2.0"
+  },
+  {
+    "name": "tailwindcss",
+    "version": "3.4.19",
+    "license": "MIT"
+  },
+  {
+    "name": "vite",
+    "version": "6.4.1",
+    "license": "MIT"
+  }
+]

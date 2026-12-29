@@ -1,6 +1,6 @@
 # 🎨 Line Boil Studio
 
-[한국어](README.md) · **English**
+[한국어](README.md) | **English**
 
 <table>
   <tr>
@@ -21,36 +21,37 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 ## ✨ Features
 
 - Sample drawings are already moving when you arrive, so you can try every wobble and strength before adding your own
-- Add PNG / JPG / WebP (file picker · drop anywhere on the page · **Ctrl+V paste**)
-- 7 wobbles by drawing type, each with **Low · Medium · High** strength
+- Add PNG / JPG / WebP (file picker, drop anywhere on the page, **Ctrl+V paste**)
+- 7 wobbles by drawing type, each with **Low, Medium, High** strength
 - **One button to get your file**: it saves as soon as it is made, and pressing again saves the same file while nothing has changed
 - **Live preview**: instant updates with WebGL2 (GPU), with an automatic Web Worker (CPU) fallback on unsupported devices
-  - Hold to see the original, pause, zoom in and drag to pan
-  - On phones, a small preview stays on top while you adjust the settings
-- **Reroll**: keep the settings and draw a new wobble pattern (seeded and reproducible)
+  - Press and hold the drawing to see the original, pause, zoom in and drag to pan
+  - On wide screens, more settings open in a panel on the right and the first screen stays as it is. On narrow screens they open below, with a small preview kept on top
+- **Remake**: keep the settings and make a new wobble pattern (seeded and reproducible)
 - **Compare wobbles**: play several results side by side and pick one
   - Patterns: 4, 6 or 9 cells with the same settings and different patterns. Ticked cells stay while the rest shuffle
   - Wobbles: the 7 built-in wobbles plus your most recent presets with the same pattern (up to 9 cells)
   - Click a cell to apply it; tick cells to get them all at once (a ZIP for more than one)
 - Motion **Jittery / Smooth** (seamless loop), **Lines only** (finds the lines and moves just those; backgrounds and fills stay still) with a slider for including fainter lines
 - **Keep still**: paint the parts that should not move, such as text or the background. They stay still in every drawing of the file you get
-- **Pick where you will use it**: Default · X · Instagram feed · Reels & Shorts · Video editor. One choice sets the format, ratio and size together
+- **Pick a purpose**: Default, X, Instagram feed, Reels & Shorts, Video editor. One choice sets the format, ratio and size together
 - Formats **GIF / APNG / MP4**
   - APNG: original colors with smooth transparency, plus a "Smaller file (256 colors)" option
   - MP4: for social media, looped to at least 3 seconds (browsers with WebCodecs)
 - Formats for editing: **PNG frames / Sprite sheet**
   - PNG frames: one PNG per drawing in a ZIP, with `frames.json` (fps, frame count, size). Import as an image sequence in tools like CapCut, Premiere or Clip Studio
   - Sprite sheet: every drawing on one PNG, as a grid or a single row. For game engines and Aseprite
-- Ratio **original · 1:1 · 4:5 · 3:4 · 9:16 · 16:9**: add padding or crop to fill, at social media size or image resolution
-- **White / transparent / custom color** background, edge padding, size **100% · long side up to 1080px · 75% · 50% · 25% · 300 DPI**, memory warning
+- Ratio **original, 1:1, 4:5, 3:4, 9:16, 16:9**: add padding or crop to fill, at social media size or image resolution
+- **White / transparent / custom color** background, edge padding, size **100%, long side up to 1080px, 75%, 50%, 25%, 300 DPI**, memory warning
 - **Many images at once**: up to 30 images with the current settings and the same pattern
   - Review the queue before starting: remove or add files, and check the settings on an animated preview of the first file
   - Per-file status and progress, failure reasons, retry failed files only; cancelling keeps finished results
   - Get files one by one or all as a ZIP (PNG frames go into one folder per image)
 - **Copy settings link**: share your settings and wobble pattern in the URL; settings are saved automatically
 - Your own presets: save, rename, export / import as a file
-- **Share** on mobile (Web Share), keyboard shortcuts (Space · R · V · 1–9 · Ctrl+Enter · Esc), everything reachable by keyboard
+- **Share** on mobile (Web Share), keyboard shortcuts (Space, R, V, 1–9, Ctrl+Enter, Esc), everything reachable by keyboard
 - **Korean / English** pages, **PWA** (install to home screen, works offline)
+- Guide and shortcuts, FAQ, privacy policy, licenses and sitemap pages
 - **Security policy**: the browser stops the page from sending data to other servers. In browsers that support it, the same policy covers the worker that processes your image
 - All heavy work streams through a Web Worker, with progress and cancel
 
@@ -58,7 +59,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 
 ## 🌐 Try it
 
-**[hanataba227.github.io/line-boil-studio/en/](https://hanataba227.github.io/line-boil-studio/en/)** · [한국어](https://hanataba227.github.io/line-boil-studio/)
+**[hanataba227.github.io/line-boil-studio/en/](https://hanataba227.github.io/line-boil-studio/en/)** | [한국어](https://hanataba227.github.io/line-boil-studio/)
 
 ---
 
@@ -79,9 +80,9 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 | Subtle | Line art & sketches | 3 | 8 | 1.0 | 32 | 0.02 | Jittery |
 | Soft | Colored illustrations | 3 | 8 | 1.0 | 32 | 0.10 | Jittery |
 | Bold | Strong emphasis | 3 | 8 | 5.0 | 16 | 0.10 | Jittery |
-| Lines only | Only the lines move, fills stay still | 3 | 8 | 1.2 | 24 | 0.04 | Jittery · lines only (fainter lines 60%) |
+| Lines only | Only the lines move, fills stay still | 3 | 8 | 1.2 | 24 | 0.04 | Jittery, lines only (fainter lines 60%) |
 | Flow | Dreamy mood, longer loop | 8 | 12 | 3.4 | 32 | 0.08 | Smooth |
-| Text & logo | Titles, logos, speech bubbles | 3 | 6 | 0.6 | 12 | 0.05 | Jittery · lines only (fainter lines 50%) |
+| Text & logo | Titles, logos, speech bubbles | 3 | 6 | 0.6 | 12 | 0.05 | Jittery, lines only (fainter lines 50%) |
 | Rough | Doodles, crayon feel | 4 | 10 | 3.0 | 8 | 0.02 | Jittery |
 
 Every wobble has three strength levels: Low, Medium and High. The table shows the recommended level you start with (High for Bold and Flow, Medium for the rest).
@@ -98,21 +99,24 @@ Every wobble has three strength levels: Low, Medium and High. The table shows th
 
 ```
 line-boil-studio/
-├── index.html · en/index.html     # Korean / English entries (Vite multi-page)
+├── index.html, en/index.html      # Korean / English entries (Vite multi-page)
+├── privacy/, licenses/, sitemap/  # Info pages (English under en/); 404.html for unknown addresses
 ├── vite.config.ts                 # Build + service worker, security policy and license check plugins
-├── scripts/                       # Service worker template · UI font subsetting · share images · license notices
-├── public/                        # Icons · manifests · share images · license notices · robots.txt · sitemap.xml
+├── scripts/                       # Service worker template, UI font subsetting, share images, license notices
+├── public/                        # Icons, manifests, share images, license notices, robots.txt, sitemap.xml
 └── src/
     ├── App.tsx                    # Ties the state together and lays out the screen
-    ├── samples.ts · assets/       # Sample drawings · UI font · brush word
+    ├── samples.ts, assets/        # Sample drawings, UI font, license list
+    ├── page.tsx, pages/           # Entry and screen of the info pages
+    ├── links.ts                   # Addresses inside and outside the site
     ├── csp.ts                     # Content Security Policy
-    ├── constants/                 # The 7 wobbles · places to use the result
-    ├── i18n/                      # Korean and English dictionaries
-    ├── state/                     # Reducer · saved settings / share links · preset validation · compare state · painted areas
-    ├── hooks/                     # Live preview (GPU / CPU) · export · image input · shortcuts · received settings links · presets · compare cells
-    ├── components/                # Stage · wobble list · get button · settings · painting screen · compare · batch · guide
+    ├── constants/                 # The 7 wobbles, places to use the result
+    ├── i18n/                      # Korean and English dictionaries, guide and info page text
+    ├── state/                     # Reducer, saved settings / share links, preset validation, compare state, painted areas
+    ├── hooks/                     # Live preview (GPU / CPU), export, image input, shortcuts, received settings links, presets, compare cells
+    ├── components/                # Stage, wobble list, get button, settings, painting screen, compare, batch, guide
     ├── engine/                    # Noise, line detection, rendering, WebGL2, Worker jobs, GIF/APNG/MP4/PNG encoders, sprite sheets, batch ZIP
-    └── utils/                     # Output size · file conversion · download
+    └── utils/                     # Output size, file conversion, download
 ```
 
 ---
@@ -121,13 +125,13 @@ line-boil-studio/
 
 | Library | Used for |
 | --- | --- |
-| [React 18](https://react.dev) · [Vite](https://vite.dev) · [TypeScript](https://www.typescriptlang.org) | UI · build |
+| [React 18](https://react.dev), [Vite](https://vite.dev), [TypeScript](https://www.typescriptlang.org) | UI, build |
 | [Tailwind CSS](https://tailwindcss.com) | Styling |
 | [gifenc](https://github.com/mattdesl/gifenc) | GIF encoding |
 | [pako](https://github.com/nodeca/pako) | APNG compression (the encoder itself is custom) |
 | [mediabunny](https://mediabunny.dev) | MP4 (WebCodecs) |
 | [fflate](https://github.com/101arrowz/fflate) | ZIP |
-| [Vitest](https://vitest.dev) · Testing Library | Tests |
+| [Vitest](https://vitest.dev), Testing Library | Tests |
 | [GitHub Pages](https://pages.github.com) | Static hosting |
 
 ---
@@ -139,7 +143,7 @@ npm ci
 npm run dev        # Dev server
 npm run check      # Lint + typecheck + tests
 npm run build      # Production build (dist/)
-npm run licenses   # Rebuild public/licenses.txt after changing dependencies
+npm run licenses   # Rebuild public/licenses.txt and the licenses page list after changing dependencies
 ```
 
 Pushing to `main` runs checks in GitHub Actions and deploys to GitHub Pages. Pull requests are checked but not deployed.
@@ -156,6 +160,6 @@ Analytics (optional): set the repository variable `VITE_GOATCOUNTER_CODE` to a [
 
 ## 📄 License
 
-[MIT](LICENSE). Licenses of the bundled libraries and fonts are collected in [public/licenses.txt](public/licenses.txt).
+[MIT](LICENSE). Licenses of the bundled libraries and fonts are collected in [public/licenses.txt](public/licenses.txt) and shown on the site's [licenses page](https://hanataba227.github.io/line-boil-studio/en/licenses/).
 
-The UI font `Line Boil Sans` is a subset of [IBM Plex Sans KR](https://github.com/IBM/plex), and the brush word uses outlines from [East Sea Dokdo](https://fonts.google.com/specimen/East+Sea+Dokdo). Both are under the [SIL Open Font License 1.1](public/fonts/OFL.txt).
+The UI font `Line Boil Sans` is a subset of [IBM Plex Sans KR](https://github.com/IBM/plex) and is licensed under the [SIL Open Font License 1.1](public/fonts/OFL.txt).

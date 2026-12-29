@@ -1,5 +1,6 @@
 /**
- * 사이트와 함께 배포하는 코드·글꼴의 라이선스를 public/licenses.txt로 모은다.
+ * 사이트와 함께 배포하는 코드와 글꼴의 라이선스를 public/licenses.txt로 모은다.
+ * 라이선스 페이지에 보여 줄 이름, 버전, 라이선스 목록(src/assets/licenses.json)도 함께 만든다.
  *
  *   npm run licenses
  *
@@ -50,6 +51,9 @@ Used without modification.`,
   vite: { cut: '# Licenses of bundled dependencies' },
 }
 
+/** 라이선스 페이지의 표 */
+const list = []
+
 const sections = Object.entries(PACKAGES).map(([name, { before, after, cut }]) => {
   const dir = `node_modules/${name}/`
   const { version, license } = JSON.parse(read(dir + 'package.json'))
@@ -60,6 +64,8 @@ const sections = Object.entries(PACKAGES).map(([name, { before, after, cut }]) =
     if (!text.includes(cut)) throw new Error(`${name}: 라이선스 파일의 구성이 바뀌었습니다.`)
     text = text.slice(0, text.indexOf(cut)).trim()
   }
+  // SPDX 식의 괄호와 AND는 읽기 쉽게 푼다: (MIT AND Zlib) → MIT, Zlib
+  list.push({ name, version, license: license.replace(/[()]/g, '').replace(/ AND /g, ', ') })
   return [`${name} ${version} (${license})`, before?.(version), text, after].filter(Boolean).join('\n\n')
 })
 
@@ -72,10 +78,11 @@ ${read('LICENSE')}`,
   ...sections,
   `Fonts
 
-"Line Boil Sans" is a subset of IBM Plex Sans KR. The brush-lettered words use outlines from East Sea Dokdo.
+"Line Boil Sans" is a subset of IBM Plex Sans KR.
 
 ${read('public/fonts/OFL.txt')}`,
 ].join(`\n\n${'='.repeat(72)}\n\n`)
 
 writeFileSync(new URL('public/licenses.txt', root), out + '\n')
+writeFileSync(new URL('src/assets/licenses.json', root), JSON.stringify(list, null, 2) + '\n')
 console.log(`public/licenses.txt ${Math.round(out.length / 1024)}KB, ${sections.length}개`)

@@ -183,7 +183,7 @@ describe('칠하는 창', () => {
 
   it('전부 칠하면 제목이 알려 준다', () => {
     setup()
-    expect(screen.getByRole('dialog', { name: '떨지 않을 곳을 칠하세요' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '떨지 않을 곳 칠하기' })).toBeInTheDocument()
     fireEvent.click(button('반대로'))
     expect(screen.getByRole('dialog', { name: '전부 칠해서 움직이는 곳이 없어요.' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('전부 칠해서')

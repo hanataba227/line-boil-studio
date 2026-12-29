@@ -86,13 +86,8 @@ const paste = (file: File, target: Element = document.body) => {
 const drop = (file: File, target: Element = document.body) =>
   fireEvent.drop(target, { dataTransfer: { types: ['Files'], files: [file] } })
 const openSettings = (tab?: string) => {
-  const details = screen.getByText('세부 설정').closest('details')!
-  if (!details.open) {
-    act(() => {
-      details.open = true
-      details.dispatchEvent(new Event('toggle'))
-    })
-  }
+  const toggle = screen.getByRole('button', { name: '세부 설정' })
+  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle)
   if (tab) fireEvent.click(screen.getByRole('tab', { name: tab }))
 }
 async function withImage() {
@@ -121,13 +116,21 @@ afterEach(() => {
 })
 
 describe('처음 화면과 샘플', () => {
-  it('강하게·강으로 시작하고, 샘플에는 받기 대신 그림 넣기가 있다', () => {
+  it('이름은 Line Boil Studio이고, 건의함과 붓글씨 단어는 없다', () => {
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Line Boil Studio$/)
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Line Boil Studio' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '건의함' })).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('선이 살아 움직여요')
+  })
+
+  it('강하게, 강으로 시작하고, 샘플에는 받기 대신 그림 넣기가 있다', () => {
     render(<App />)
     expect(screen.getByRole('radio', { name: /^강하게/ })).toBeChecked()
     expect(screen.getByRole('radio', { name: '강 (추천)' })).toBeChecked()
     expect(gold()).toHaveTextContent('내 그림 넣기')
-    expect(screen.getByRole('status')).toHaveTextContent('그림은 이 브라우저 밖으로 나가지 않아요.')
-    expect(screen.queryByRole('button', { name: '형식·크기' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('그림은 이 브라우저 안에서만 처리해요.')
+    expect(screen.queryByRole('button', { name: '형식과 크기' })).not.toBeInTheDocument()
   })
 
   it('그림 없이 Ctrl+Enter를 누르면 이유를 알려 주고 아무것도 만들지 않는다', () => {
@@ -172,7 +175,7 @@ describe('받기', () => {
     await finish()
     expect(saved).toHaveLength(1)
     expect(gold()).toHaveTextContent('다시 받기')
-    expect(screen.getByRole('status')).toHaveTextContent('다 만들었어요 · 1KB')
+    expect(screen.getByRole('status')).toHaveTextContent('다 만들었어요 (1KB)')
     fireEvent.click(gold())
     expect(saved).toEqual([saved[0], saved[0]])
     expect(jobs).toHaveLength(1)
@@ -291,13 +294,6 @@ describe('받기', () => {
     for (const b of screen.getAllByRole('checkbox')) expect(b).not.toBeChecked()
   })
 
-  it('"누르면 원본"에 포커스가 있어도 Ctrl+Enter로 받는다', async () => {
-    await withImage()
-    press('Enter', { ctrlKey: true }, button('누르고 있는 동안 원본 보기'))
-    expect(jobs).toHaveLength(1)
-    expect(screen.queryByAltText('원본 그림')).not.toBeInTheDocument()
-  })
-
   it('비교에서 받기를 취소하면 뒤늦게 저장하지 않는다', async () => {
     await withImage()
     press('v')
@@ -362,7 +358,7 @@ describe('용도', () => {
     render(<App />)
     openSettings('파일')
     pick('투명')
-    for (const name of ['X', '인스타그램 피드', '릴스·쇼츠', '편집 프로그램']) pick(name)
+    for (const name of ['X', '인스타그램 피드', '릴스와 쇼츠', '편집 프로그램']) pick(name)
     expect(settings()?.params).toMatchObject({ outputFormat: 'PNG_SEQ', background: 'transparent', canvasRatio: 'original' })
   })
 
@@ -373,12 +369,12 @@ describe('용도', () => {
     made.size = 6_000_000
     fireEvent.click(gold())
     await finish()
-    expect(screen.getByRole('status')).toHaveTextContent('다 만들었어요 · 5.7MB. X 앱에는 올라가지 않을 수 있어요.')
+    expect(screen.getByRole('status')).toHaveTextContent('다 만들었어요 (5.7MB). X 앱에는 올라가지 않을 수 있어요.')
     expect(screen.getByRole('status')).toHaveTextContent('크기를 줄여 보세요.')
     pick('기본')
     fireEvent.click(gold())
     await finish()
-    expect(screen.getByRole('status').textContent).toBe('다 만들었어요 · 5.7MB')
+    expect(screen.getByRole('status').textContent).toBe('다 만들었어요 (5.7MB)')
   })
 
   it('인스타그램용 MP4를 만들지 못하면 GIF를 권하지 않는다', async () => {
@@ -411,9 +407,13 @@ describe('용도', () => {
     expect(screen.getByText(/파일 이름의 fps 숫자에 맞추고/)).toBeInTheDocument()
   })
 
-  it('꼬리말에서 라이선스를 연다', () => {
+  it('꼬리말에서 깃허브, 라이선스, 개인정보 처리방침, 사이트맵으로 간다', () => {
     render(<App />)
-    expect(screen.getByRole('link', { name: '라이선스' })).toHaveAttribute('href', expect.stringMatching(/licenses\.txt$/))
+    const footer = within(screen.getByRole('navigation', { name: '사이트 정보' }))
+    expect(footer.getByRole('link', { name: '깃허브' })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/github\.com\//))
+    for (const [name, path] of [['라이선스', 'licenses'], ['개인정보 처리방침', 'privacy'], ['사이트맵', 'sitemap']])
+      expect(footer.getByRole('link', { name })).toHaveAttribute('href', `${import.meta.env.BASE_URL}${path}/`)
+    expect(footer.getAllByRole('link')).toHaveLength(4)
   })
 })
 
@@ -465,7 +465,7 @@ describe('그림 넣기', () => {
     openSettings('도구')
     fireEvent.click(button(/^여러 장 한꺼번에/))
     const dialog = await screen.findByRole('dialog', { name: '여러 장 한꺼번에' })
-    expect(within(dialog).getByText('지금 설정: 강하게 (세기 강) · GIF · 원본 (100%)')).toBeInTheDocument()
+    expect(within(dialog).getByText('지금 설정: 강하게 (세기 강), GIF, 원본 (100%)')).toBeInTheDocument()
     drop(png('in-batch.png'), dialog)
     expect(await within(dialog).findByText('in-batch.png')).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
@@ -501,9 +501,9 @@ describe('단축키', () => {
     expect(jobs[0].image.name).toBe('cat')
   })
 
-  it('Space는 멈추기. 버튼, 접는 줄, 고르지 않은 라디오에서는 그 부품의 동작이다', () => {
+  it('Space는 일시정지. 버튼, 고르지 않은 라디오에서는 그 부품의 동작이다', () => {
     render(<App />)
-    const playing = () => screen.queryByRole('button', { name: '멈추기' }) !== null
+    const playing = () => screen.queryByRole('button', { name: '일시정지' }) !== null
     expect(playing()).toBe(true)
     press(' ')
     expect(playing()).toBe(false)
@@ -511,7 +511,7 @@ describe('단축키', () => {
     expect(playing()).toBe(true)
     for (const el of [
       gold(),
-      screen.getByText('세부 설정').closest('summary')!,
+      button('세부 설정'),
       screen.getByRole('radio', { name: /^섬세하게/ }),
     ]) {
       press(' ', {}, el)
@@ -555,13 +555,13 @@ describe('단축키', () => {
 })
 
 describe('포커스', () => {
-  it('형식·크기는 파일 묶음을 펴고 고른 용도로, 직접 고른 설정이면 형식으로 간다', async () => {
+  it('형식과 크기는 파일 묶음을 펴고 고른 용도로, 직접 고른 설정이면 형식으로 간다', async () => {
     await withImage()
-    fireEvent.click(button('형식·크기'))
+    fireEvent.click(button('형식과 크기'))
     expect(screen.getByRole('tab', { name: '파일' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('radio', { name: '기본' })).toHaveFocus()
     fireEvent.click(screen.getByRole('radio', { name: 'APNG' }))
-    fireEvent.click(button('형식·크기'))
+    fireEvent.click(button('형식과 크기'))
     expect(screen.getByRole('radio', { name: 'APNG' })).toHaveFocus()
   })
 
@@ -577,10 +577,12 @@ describe('포커스', () => {
 describe('세부 설정과 도구', () => {
   it('처음 펼치면 떨림 묶음이고 한 번에 하나만 보인다', () => {
     render(<App />)
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: '떨림' })).not.toBeInTheDocument()
     openSettings()
-    expect(screen.getByRole('tab', { name: '떨림' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
+    const panel = within(screen.getByRole('region', { name: '세부 설정' }))
+    expect(panel.getByRole('tab', { name: '떨림' })).toHaveAttribute('aria-selected', 'true')
+    expect(panel.getAllByRole('tab')).toHaveLength(3)
+    expect(panel.getAllByRole('tabpanel')).toHaveLength(1)
   })
 
   it('값을 직접 바꾸면 목록 선택이 풀리고, 처음 설정으로 돌아갈 수 있다', () => {
@@ -617,7 +619,7 @@ describe('세부 설정과 도구', () => {
     expect(name).toHaveValue('')
     const stored = JSON.parse(localStorage.getItem('line-boil-studio-custom-presets')!)
     expect(stored[0]).toMatchObject({ name: '거친 선', params: { strength: 3.3, lineOnly: true, calc: 2 } })
-    expect(screen.getByText('내 프리셋 · 거친 선')).toBeInTheDocument()
+    expect(screen.getByText('내 프리셋: 거친 선')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('radio', { name: /^섬세하게/ }))
     fireEvent.click(button('거친 선 쓰기'))
@@ -666,10 +668,35 @@ describe('세부 설정과 도구', () => {
     expect(screen.getByRole('status')).toHaveTextContent('설정 링크를 복사했어요. 그림은 링크에 들어가지 않아요.')
   })
 
-  it('사용법 링크와 #guide는 자세한 사용법을 펼친다', async () => {
-    window.location.hash = '#/guide'
+  it('사용법과 자주 묻는 질문 링크, #guide와 #faq 주소는 그 구역으로 옮긴다', async () => {
+    const seen: string[] = []
+    // jsdom에는 scrollIntoView가 없다
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this.id)
+    }
+    try {
+      window.location.hash = '#/guide'
+      render(<App />)
+      await waitFor(() => expect(seen).toEqual(['guide']))
+      expect(window.location.hash).toBe('')
+      fireEvent.click(screen.getByRole('link', { name: '자주 묻는 질문' }))
+      expect(seen).toEqual(['guide', 'faq'])
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it('세부 설정은 버튼으로 펼치고, 닫으면 포커스가 버튼으로 돌아온다', () => {
     render(<App />)
-    const more = screen.getByText('자세한 사용법과 단축키').closest('details')
-    await waitFor(() => expect(more).toHaveAttribute('open'))
+    const toggle = button('세부 설정')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('region', { name: '세부 설정' })).not.toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('region', { name: '세부 설정' })).toHaveAttribute('id', toggle.getAttribute('aria-controls'))
+    fireEvent.click(button('세부 설정 닫기'))
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveFocus()
+    expect(screen.queryByRole('tab', { name: '떨림' })).not.toBeInTheDocument()
   })
 })

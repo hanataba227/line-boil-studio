@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import type { ImageFile, ProcessingParams } from '../types'
 import { useLivePreview } from '../hooks/useLivePreview'
 import type { HoldMask } from '../state/hold-mask'
@@ -22,7 +22,7 @@ interface Props {
   playing: boolean
   /** 파일을 끌어오는 중 */
   dragging: boolean
-  /** 그림이 화면 위로 벗어나면 작은 미리보기를 붙인다 (세부 설정이 열려 있을 때) */
+  /** 그림이 화면 위로 벗어나면 작은 미리보기를 붙인다 (세부 설정이 아래로 펼쳐져 있을 때) */
   mini: boolean
   /** 비교 화면. 있으면 그림 자리에 대신 보여 준다 */
   compare: ReactNode
@@ -145,12 +145,6 @@ export default function Stage(p: Props) {
   const onArtUp = (e: PointerEvent) => {
     if (!drag.current || drag.current.id === e.pointerId) release()
   }
-  const onHoldKey = (e: KeyboardEvent) => {
-    if ((e.key !== ' ' && e.key !== 'Enter') || e.ctrlKey || e.metaKey) return
-    e.preventDefault()
-    setOriginal(true)
-  }
-
   const clear = params.background === 'transparent'
 
   return (
@@ -158,10 +152,10 @@ export default function Stage(p: Props) {
       aria-label={t.stage.region}
       className={cx(
         'isolate grid min-w-0 grid-cols-[minmax(0,1fr)] content-center justify-items-center',
-        // 높이를 고정하지 않는다 — 내용이 더 크면 위로 넘쳐 잘린다
-        'wide:sticky wide:top-0 wide:min-h-[min(calc(100vh-4.5rem),900px)]',
+        // 스크롤해도 따라오지 않고 첫 화면의 제자리에 있다. 높이를 고정하지 않는다 — 내용이 더 크면 위로 넘쳐 잘린다
+        'wide:min-h-[min(calc(100vh-4.5rem),900px)]',
         comparing ? 'wide:pb-4' : 'wide:pb-10',
-        'low:static low:min-h-0 low:pb-0',
+        'low:min-h-0 low:pb-0',
         // 작은 미리보기가 아래쪽 칩들보다 위에 오게 한다
         mini && 'relative z-20',
       )}
@@ -220,25 +214,6 @@ export default function Stage(p: Props) {
       >
         <Button look="plain" onClick={p.onTogglePlay}>
           <PlayLabel playing={p.playing} />
-        </Button>
-        <Button
-          look="plain"
-          aria-label={t.stage.holdLabel}
-          className="touch-none select-none"
-          onPointerDown={(e) => {
-            if (e.button) return
-            e.currentTarget.setPointerCapture?.(e.pointerId)
-            setOriginal(true)
-          }}
-          onPointerUp={release}
-          onPointerCancel={release}
-          onLostPointerCapture={release}
-          onContextMenu={(e) => e.preventDefault()}
-          onKeyDown={onHoldKey}
-          onKeyUp={release}
-          onBlur={release}
-        >
-          {t.stage.hold}
         </Button>
         <Button look="plain" onClick={p.onReroll} title={t.stage.rerollTitle}>
           {t.stage.reroll}

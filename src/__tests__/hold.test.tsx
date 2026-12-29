@@ -37,12 +37,8 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const dialog = () => screen.queryByRole('dialog')
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 30)))
 const openTab = (tab: string) => {
-  const details = screen.getByText('세부 설정').closest('details')!
-  if (!details.open)
-    act(() => {
-      details.open = true
-      details.dispatchEvent(new Event('toggle'))
-    })
+  const toggle = screen.getByRole('button', { name: '세부 설정' })
+  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle)
   fireEvent.click(screen.getByRole('tab', { name: tab }))
 }
 async function openScreen() {
@@ -86,7 +82,7 @@ describe('창', () => {
     await withImage()
     expect(screen.queryByText('떨지 않을 곳')).not.toBeInTheDocument()
     await openScreen()
-    expect((gold().closest('header, main')!.parentElement as HTMLElement).inert).toBe(true)
+    expect((screen.getByRole('contentinfo').parentElement as HTMLElement).inert).toBe(true)
     fireEvent.keyDown(window, { key: 'v' })
     expect(screen.queryByText('떨림 무늬')).not.toBeInTheDocument()
     fireEvent.keyDown(screen.getByRole('application'), { key: 'Enter', code: 'Enter' })
@@ -143,7 +139,7 @@ describe('창', () => {
       window.location.hash = '#' + encodeSettings({ params: { ...DEFAULT_PARAMS, strength: 3.3 }, seed: 9 })
     })
     await waitFor(() => expect(dialog()).toBeNull())
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('받은 떨림'))
+    await waitFor(() => expect(screen.getByText(/^받은 떨림이에요/)).toBeInTheDocument())
     expect(screen.getByText(/그림의 \d+%를 칠했어요/)).toBeInTheDocument()
   })
 })

@@ -49,7 +49,8 @@ const stored = () => {
   const s = decodeSettings(localStorage.getItem(SETTINGS_KEY) ?? '')
   return s && { params: s.params, seed: s.seed }
 }
-const heading = () => screen.getByRole('heading', { level: 1 })
+/** 이름 아래에 나오는 받은 떨림 안내. 없으면 빈 글자 */
+const notice = () => screen.getByRole('heading', { level: 1 }).parentElement!.querySelector('p')?.textContent ?? ''
 const gold = () => within(screen.getByRole('group', { name: '받기' })).getAllByRole('button')[0]
 const back = () => screen.queryByRole('button', { name: '내 설정으로 돌아가기' })
 const radio = (name: RegExp) => screen.getByRole('radio', { name })
@@ -57,12 +58,8 @@ const pick = (name: RegExp) => fireEvent.click(radio(name))
 const english = () => screen.getByRole('link', { name: 'English' }).getAttribute('href')
 const press = (key: string) => fireEvent.keyDown(window, { key })
 const settingsTab = (tab: string) => {
-  const details = screen.getByText('세부 설정').closest('details')!
-  if (!details.open)
-    act(() => {
-      details.open = true
-      details.dispatchEvent(new Event('toggle'))
-    })
+  const toggle = screen.getByRole('button', { name: '세부 설정' })
+  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle)
   fireEvent.click(screen.getByRole('tab', { name: tab }))
 }
 const open = (hash = hashOf(LINK)) => {
@@ -81,7 +78,6 @@ const putImage = async () => {
   await waitFor(() => expect(gold()).toHaveTextContent(/받기$/))
 }
 const RECEIVED = '받은 떨림이에요. 내 그림도 이렇게 움직여요.'
-const USUAL = '그림 한 장을 넣으면 선이 살아 움직여요.'
 
 beforeEach(() => {
   localStorage.clear()
@@ -100,7 +96,7 @@ describe('구경하는 동안', () => {
   it('받은 떨림이라고 알리고, 저장하지 않고, 주소와 언어 링크에 링크를 남긴다', async () => {
     saveSettings(MINE)
     open()
-    expect(heading()).toHaveTextContent(RECEIVED)
+    expect(notice()).toContain(RECEIVED)
     expect(radio(/^흐르듯이/)).toBeChecked()
     expect(stored()).toEqual(MINE)
     expect(window.location.hash).toBe(hashOf(LINK))
@@ -108,7 +104,7 @@ describe('구경하는 동안', () => {
 
     // 그림을 넣고 받아도 손댄 것이 아니다
     await putImage()
-    expect(heading().textContent).toMatch(/받은 떨림이에요\.$/)
+    expect(notice()).toBe('받은 떨림이에요.')
     await act(async () => void fireEvent.click(gold()))
     expect(gold()).toHaveTextContent('다시 받기')
     expect(events).toEqual(['generate-GIF', 'purpose-default', 'link-make'])
@@ -119,7 +115,7 @@ describe('구경하는 동안', () => {
 
   it('처음 온 사람과 구경만 했던 사람에게는 돌아가기가 없다', () => {
     const first = open()
-    expect(heading()).toHaveTextContent(RECEIVED)
+    expect(notice()).toContain(RECEIVED)
     expect(back()).not.toBeInTheDocument()
     expect(stored()).toBeNull()
     first.unmount()
@@ -131,7 +127,7 @@ describe('구경하는 동안', () => {
   it('내가 만든 링크를 내가 열면 알리지 않는다', () => {
     saveSettings(LINK)
     open()
-    expect(heading()).toHaveTextContent(USUAL)
+    expect(notice()).toBe('')
     expect(back()).not.toBeInTheDocument()
   })
 
@@ -141,7 +137,7 @@ describe('구경하는 동안', () => {
     press('v')
     press('1')
     expect(stored()).toEqual(MINE)
-    expect(heading()).toHaveTextContent(RECEIVED)
+    expect(notice()).toContain(RECEIVED)
   })
 })
 
@@ -150,7 +146,7 @@ describe('손댄 뒤', () => {
     saveSettings(MINE)
     open()
     press('r')
-    expect(heading()).toHaveTextContent(USUAL)
+    expect(notice()).toBe('')
     expect(back()).not.toBeInTheDocument()
     expect(stored()?.params).toEqual(LINK.params)
     expect(stored()?.seed).not.toBe(LINK.seed)
@@ -162,9 +158,9 @@ describe('손댄 뒤', () => {
     saveSettings(MINE)
     open()
     pick(/^강하게/)
-    expect(heading()).toHaveTextContent(USUAL)
+    expect(notice()).toBe('')
     pick(/^흐르듯이/)
-    expect(heading()).toHaveTextContent(RECEIVED)
+    expect(notice()).toContain(RECEIVED)
     expect(stored()).toEqual(LINK)
     expect(window.location.hash).toBe('')
     expect(english()).toBe('./en/')
@@ -178,7 +174,7 @@ describe('손댄 뒤', () => {
     open()
     settingsTab('파일')
     fireEvent.click(screen.getByRole('radio', { name: 'APNG' }))
-    expect(heading()).toHaveTextContent(RECEIVED)
+    expect(notice()).toContain(RECEIVED)
     expect(stored()).toEqual({ ...LINK, params: { ...LINK.params, outputFormat: 'APNG' } })
     expect(window.location.hash).toBe('')
     expect(back()).toBeInTheDocument()
@@ -197,11 +193,11 @@ describe('내 설정으로 돌아가기', () => {
     expect(screen.getByRole('status')).toHaveTextContent('내 설정으로 돌아왔어요.')
     expect(stored()).toEqual(MINE)
     expect(window.location.hash).toBe('')
-    expect(heading()).toHaveTextContent(USUAL)
+    expect(notice()).toBe('')
     expect(back()).not.toBeInTheDocument()
     // 받은 떨림과 같은 떨림을 골라도 받은 것으로 보지 않는다
     pick(/^흐르듯이/)
-    expect(heading()).toHaveTextContent(USUAL)
+    expect(notice()).toBe('')
     expect(stored()?.params).toEqual({ ...LINK.params, outputFormat: 'APNG' })
   })
 
@@ -262,7 +258,7 @@ describe('열려 있는 화면에 붙여 넣은 링크', () => {
     expect(screen.queryByRole('button', { name: '무늬 1 고르기' })).not.toBeInTheDocument()
     expect(stored()).toEqual(MINE)
     expect(window.location.hash).toBe(hashOf(LINK))
-    expect(heading()).toHaveTextContent(RECEIVED)
+    expect(notice()).toContain(RECEIVED)
     press('v')
     await go('')
     expect(stored()).toEqual(MINE)
@@ -300,7 +296,7 @@ describe('열려 있는 화면에 붙여 넣은 링크', () => {
     open('')
     await go(hashOf(MINE))
     expect(screen.getByRole('status')).not.toHaveTextContent('받은 떨림')
-    expect(heading()).toHaveTextContent(USUAL)
+    expect(notice()).toBe('')
   })
 
   it('여러 장 한꺼번에 창이 열려 있으면 닫을 때 적용한다', async () => {
@@ -336,8 +332,8 @@ describe('열려 있는 화면에 붙여 넣은 링크', () => {
     open()
     await go('#guide')
     expect(window.location.hash).toBe(hashOf(LINK))
-    expect(heading()).toHaveTextContent(RECEIVED)
-    expect(screen.getByText('자세한 사용법과 단축키').closest('details')).toHaveAttribute('open')
+    expect(notice()).toContain(RECEIVED)
+    expect(screen.getByRole('heading', { name: '자세한 사용법과 단축키' })).toBeInTheDocument()
   })
 })
 
@@ -352,7 +348,7 @@ describe('잘리거나 읽을 수 없는 링크', () => {
     open(raw)
     expect(screen.getByRole('alert')).toHaveTextContent(TAIL)
     expect(radio(/^흐르듯이/)).toBeChecked()
-    expect(heading()).toHaveTextContent(USUAL)
+    expect(notice()).toBe('')
     expect(stored()).toEqual(MINE)
     // 온전한 것처럼 바꾸지 않고 받은 그대로 붙인다
     expect(english()).toBe('./en/' + raw)
@@ -384,7 +380,7 @@ describe('잘리거나 읽을 수 없는 링크', () => {
     await go('#v=1&f=3')
     expect(screen.getByRole('alert')).toHaveTextContent(BROKEN)
     expect(window.location.hash).toBe(hashOf(LINK))
-    expect(heading()).toHaveTextContent(RECEIVED)
+    expect(notice()).toContain(RECEIVED)
     // 같은 링크를 다시 붙여 넣어도 알아챈다
     await go('#v=1&f=3')
     expect(screen.getByRole('alert')).toHaveTextContent(BROKEN)
@@ -412,7 +408,7 @@ describe('잘리거나 읽을 수 없는 링크', () => {
     const mp4 = hashOf({ ...LINK, params: { ...LINK.params, outputFormat: 'MP4' } })
     const { unmount } = open(mp4)
     expect(screen.getByRole('status')).toHaveTextContent('이 브라우저에서는 MP4를 만들 수 없어 GIF로 바꿨어요.')
-    expect(heading()).toHaveTextContent(RECEIVED)
+    expect(notice()).toContain(RECEIVED)
     expect(stored()).toEqual(MINE)
     expect(english()).toBe('./en/' + mp4)
     unmount()
@@ -441,13 +437,13 @@ describe('앱 안의 브라우저', () => {
     await putImage()
     expect(gold()).toHaveAccessibleDescription('')
     await act(async () => void fireEvent.click(gold()))
-    expect(screen.getByRole('status').textContent).toBe('다 만들었어요 · 1KB. 저장되지 않았다면 다른 브라우저로 열어 주세요.')
+    expect(screen.getByRole('status').textContent).toBe('다 만들었어요 (1KB). 저장되지 않았다면 다른 브라우저로 열어 주세요.')
   })
 
   it('받은 떨림 문장은 짧고, 손댄 뒤에도 주소가 남으며, 돌아가면 정리한다', () => {
     saveSettings(MINE)
     const first = open()
-    expect(heading().textContent).toMatch(/받은 떨림이에요\.$/)
+    expect(notice()).toBe('받은 떨림이에요.')
     pick(/^선만 떨기/)
     const changed = stored()
     expect(changed).not.toEqual(MINE)

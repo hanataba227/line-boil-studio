@@ -15,8 +15,8 @@ import { randomSeed } from '../engine/rng'
 import { onLayer } from './useLayer'
 import { encodeSettings, readLink, saveSettings, storedSettings, type Settings, type SettingsLink } from '../state/persist'
 
-/** 자세한 사용법을 여는 주소 */
-export const GUIDE_HASH = /^#(guide$|\/guide)/
+/** 자세한 사용법과 자주 묻는 질문으로 가는 주소. 고른 구역의 id가 첫 묶음에 잡힌다 */
+export const SECTION_HASH = /^#\/?(guide|faq)$/
 
 const same = (a: Settings, b: Settings) => encodeSettings(a) === encodeSettings(b)
 
@@ -101,7 +101,7 @@ export function useReceivedLink(options: Options) {
   const readAddress = useCallback(() => {
     const { link, mine, untouched, paused, settings, apply, notify, fail, t } = latest.current
     const hash = window.location.hash
-    if (GUIDE_HASH.test(hash)) return
+    if (SECTION_HASH.test(hash)) return
     // 칠하는 창의 기록을 지나는 중에도 미룬다. 원래 기록에 닿으면 resume이 읽는다
     if (paused || onLayer()) {
       waiting.current = true

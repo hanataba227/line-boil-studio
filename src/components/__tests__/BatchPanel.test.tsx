@@ -31,7 +31,7 @@ const { default: BatchPanel } = await import('../BatchPanel')
 const files = (...names: string[]) => names.map((n) => new File([n], n, { type: 'image/png' }))
 function setup(params: Partial<ProcessingParams> = {}, inApp = false, painted = false) {
   const onClose = vi.fn()
-  render(<BatchPanel inApp={inApp} painted={painted} returnTo={{ current: null }} params={{ ...DEFAULT_PARAMS, ...params }} seed={1} summary="현재 설정: 섬세하게 · GIF · 원본 (100%)" onClose={onClose} />)
+  render(<BatchPanel inApp={inApp} painted={painted} returnTo={{ current: null }} params={{ ...DEFAULT_PARAMS, ...params }} seed={1} summary="현재 설정: 섬세하게, GIF, 원본 (100%)" onClose={onClose} />)
   const add = (list: File[]) => fireEvent.change(screen.getByLabelText('한꺼번에 만들 그림 파일'), { target: { files: list } })
   const rows = () => within(screen.getByRole('list', { name: '대기열' })).getAllByRole('listitem')
   return { onClose, add, rows }
@@ -60,7 +60,7 @@ describe('BatchPanel', () => {
     expect(screen.getByRole('dialog', { name: '여러 장 한꺼번에' })).toBeInTheDocument()
     expect(screen.getByText(/끌어다 놓거나/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '파일 고르기' })).toBeInTheDocument()
-    expect(screen.getByText('현재 설정: 섬세하게 · GIF · 원본 (100%)')).toBeInTheDocument()
+    expect(screen.getByText('현재 설정: 섬세하게, GIF, 원본 (100%)')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /만들기$/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/칠한 곳/)).not.toBeInTheDocument()
   })
@@ -91,7 +91,7 @@ describe('BatchPanel', () => {
     expect(rows()[0]).not.toHaveTextContent('받는 파일')
     fireEvent.click(screen.getByRole('button', { name: '2장 만들기' }))
     await waitFor(() => expect(screen.getAllByText('완료')).toHaveLength(2))
-    expect(rows()[0]).toHaveTextContent('받는 파일 5.7MB · X 앱에는 클 수 있어요')
+    expect(rows()[0]).toHaveTextContent('받는 파일 5.7MB, X 앱에는 클 수 있어요')
     expect(rows()[1]).toHaveTextContent('받는 파일 3B')
     expect(rows()[1]).not.toHaveTextContent('X 앱')
   })
@@ -121,7 +121,7 @@ describe('BatchPanel', () => {
     expect(screen.getByRole('dialog')).toHaveFocus()
     await screen.findByRole('button', { name: '전체 ZIP 받기 (1장)' })
     expect(screen.getByRole('dialog')).toHaveFocus()
-    expect(screen.getByText('2 / 2장 끝났어요 · 실패 1')).toHaveAttribute('role', 'status')
+    expect(screen.getByText('2 / 2장 끝났어요, 실패 1')).toHaveAttribute('role', 'status')
   })
 
   it('빼기와 다시 만들기를 누르면 포커스가 다음 줄의 같은 버튼으로 간다', async () => {

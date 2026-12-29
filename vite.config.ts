@@ -100,8 +100,19 @@ export default defineConfig(({ mode }) => ({
   worker: { format: 'es', plugins: () => [licenseCheck()] },
   build: {
     rollupOptions: {
-      // 한국어(/)와 영어(/en/) 두 페이지 — 같은 앱, <html lang>으로 언어 결정
-      input: { main: entry('./index.html'), en: entry('./en/index.html') },
+      // 한국어(/)와 영어(/en/)에 같은 페이지가 하나씩 있다. 언어는 <html lang>, 안내 페이지의 종류는 <html data-page>로 정한다
+      input: {
+        main: entry('./index.html'),
+        en: entry('./en/index.html'),
+        ...Object.fromEntries(
+          ['privacy', 'licenses', 'sitemap'].flatMap((page) => [
+            [page, entry(`./${page}/index.html`)],
+            [`en-${page}`, entry(`./en/${page}/index.html`)],
+          ]),
+        ),
+        // GitHub Pages가 없는 주소에서 보여 주는 페이지
+        'not-found': entry('./404.html'),
+      },
     },
   },
   // vitest 설정 — vitest가 자체 vite 타입을 써서 여기 타입과 맞지 않으므로 객체로 펼친다

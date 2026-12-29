@@ -43,13 +43,13 @@ describe('Strength', () => {
 
   it('내 프리셋과 같으면 그 이름', () => {
     strength({ active: null, level: null, mine: '인스타용' })
-    expect(screen.getByText('내 프리셋 · 인스타용')).toBeInTheDocument()
+    expect(screen.getByText('내 프리셋: 인스타용')).toBeInTheDocument()
     expect(screen.queryByText('목록에 없는 떨림이에요.')).not.toBeInTheDocument()
   })
 
   it('예전 계산이면 안내와 바꾸기 버튼, 내 프리셋 이름도 함께', () => {
     const h = strength({ active: null, level: null, mine: '예전 것', old: true })
-    expect(screen.getByText('내 프리셋 · 예전 것')).toBeInTheDocument()
+    expect(screen.getByText('내 프리셋: 예전 것')).toBeInTheDocument()
     expect(screen.getByText(/예전 방식으로 계산한 설정/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '새 방식으로 바꾸기' }))
     expect(h.onModernize).toHaveBeenCalled()

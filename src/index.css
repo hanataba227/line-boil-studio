@@ -70,7 +70,7 @@
 }
 
 /* 작은 미리보기가 위쪽에 붙어 있는 동안 */
-@media (max-width: 58.8124em) and (min-height: 37.5em) {
+@media (max-width: 69.9999em) and (min-height: 37.5em) {
   html[data-mini] {
     scroll-padding-top: 174px;
   }
@@ -169,6 +169,14 @@
   .range::-moz-range-thumb {
     forced-color-adjust: none;
     background: Highlight;
+  }
+}
+
+/* 오른쪽에 펼치는 세부 설정이 나타날 때 */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.75rem);
   }
 }
 

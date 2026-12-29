@@ -31,14 +31,14 @@ describe('파일 묶음: 용도', () => {
     vi.stubGlobal('VideoEncoder', class {})
     vi.stubGlobal('VideoFrame', class {})
   }
-  const purposes = () => within(screen.getByRole('radiogroup', { name: '어디에 쓸까요?' }))
+  const purposes = () => within(screen.getByRole('radiogroup', { name: '용도' }))
 
   it('고르면 형식·비율·맞춤·크기를 한 번에 알리고, 배경과 여백은 건드리지 않는다', () => {
     mp4()
     const onChange = file({ background: 'transparent', padding: 20 })
     expect(purposes().getByRole('radio', { name: '기본' })).toBeChecked()
     expect(purposes().getAllByRole('radio')).toHaveLength(5)
-    fireEvent.click(purposes().getByRole('radio', { name: '릴스·쇼츠' }))
+    fireEvent.click(purposes().getByRole('radio', { name: '릴스와 쇼츠' }))
     expect(onChange).toHaveBeenCalledWith({
       outputFormat: 'MP4',
       canvasRatio: '9:16',
@@ -58,7 +58,7 @@ describe('파일 묶음: 용도', () => {
     file()
     expect(purposes().getAllByRole('radio')).toHaveLength(3)
     // 묶음의 설명으로 이어져 있어 화면 낭독에서도 들린다
-    expect(screen.getByRole('radiogroup', { name: '어디에 쓸까요?' })).toHaveAccessibleDescription(
+    expect(screen.getByRole('radiogroup', { name: '용도' })).toHaveAccessibleDescription(
       /^원본 크기로 받아요\. .*인스타그램용은 고를 수 없어요/,
     )
   })
@@ -119,7 +119,7 @@ describe('파일 묶음: 형식', () => {
 
   it('스프라이트: 배치를 고르고 시트 크기를 본다', () => {
     const onChange = file({ outputFormat: 'SPRITE', frameCount: 4, spriteLayout: 'grid' })
-    expect(screen.getByText('시트 2열 × 2행 · 1600 × 1200')).toBeInTheDocument()
+    expect(screen.getByText('시트 2열 × 2행, 1600 × 1200')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: '가로 한 줄' }))
     expect(onChange).toHaveBeenCalledWith({ spriteLayout: 'row' })
   })
@@ -141,7 +141,7 @@ describe('파일 묶음: 비율과 크기', () => {
 
   it('이름, 원본 크기, DPI와 결과 크기를 보여 준다', () => {
     file({ outputScale: 0.5 }, { ...img, dpi: 144 })
-    expect(screen.getByText('cat · 800 × 600 · 144 DPI')).toBeInTheDocument()
+    expect(screen.getByText('cat, 800 × 600, 144 DPI')).toBeInTheDocument()
     expect(screen.getByText('받는 크기 400 × 300')).toBeInTheDocument()
   })
 

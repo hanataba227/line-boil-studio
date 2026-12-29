@@ -7,13 +7,13 @@ const x = { forX: true, fewer: true, mp4: true, inApp: false }
 
 describe('다 만든 뒤의 문장', () => {
   it('X용이 아니면 커도 용량만 알린다', () => {
-    expect(doneText(file(20_000_000), ko, { ...x, forX: false })).toBe('다 만들었어요 · 19.1MB')
+    expect(doneText(file(20_000_000), ko, { ...x, forX: false })).toBe('다 만들었어요 (19.1MB)')
   })
 
   it('X용 GIF는 5,000,000바이트와 15,000,000바이트를 넘을 때 안내가 달라진다', () => {
-    expect(doneText(file(5_000_000), ko, x)).toBe('다 만들었어요 · 4.8MB')
+    expect(doneText(file(5_000_000), ko, x)).toBe('다 만들었어요 (4.8MB)')
     expect(doneText(file(5_000_001), ko, x)).toBe(
-      '다 만들었어요 · 4.8MB. X 앱에는 올라가지 않을 수 있어요. 그림 장수나 크기를 줄이거나 MP4로 받아 보세요.',
+      '다 만들었어요 (4.8MB). X 앱에는 올라가지 않을 수 있어요. 그림 장수나 크기를 줄이거나 MP4로 받아 보세요.',
     )
     expect(doneText(file(15_000_000), ko, x)).toContain('X 앱에는 올라가지')
     expect(doneText(file(15_000_001), ko, x)).toContain('X에 올리기에는 너무 커요.')
@@ -36,7 +36,7 @@ describe('다 만든 뒤의 문장', () => {
 
   it('앱 안에서는 용량 대신 저장되지 않았을 때 할 일을 알린다', () => {
     const inApp = { ...x, inApp: true }
-    expect(doneText(file(20_000_000), ko, inApp)).toBe('다 만들었어요 · 19.1MB. 저장되지 않았다면 다른 브라우저로 열어 주세요.')
+    expect(doneText(file(20_000_000), ko, inApp)).toBe('다 만들었어요 (19.1MB). 저장되지 않았다면 다른 브라우저로 열어 주세요.')
     expect(doneText(file(9_000_000, { done: 3, failed: 1 }), ko, inApp)).toBe(
       '3개를 만들었어요. 1개는 만들지 못했어요. 저장되지 않았다면 다른 브라우저로 열어 주세요.',
     )

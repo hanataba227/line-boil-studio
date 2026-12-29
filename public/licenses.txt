@@ -644,10 +644,9 @@ SOFTWARE.
 
 Fonts
 
-"Line Boil Sans" is a subset of IBM Plex Sans KR. The brush-lettered words use outlines from East Sea Dokdo.
+"Line Boil Sans" is a subset of IBM Plex Sans KR.
 
 Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
-East Sea Dokdo: Copyright (c) YoonDesign Inc. All Rights Reserved.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 

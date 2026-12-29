@@ -40,14 +40,14 @@ describe('Stage', () => {
     expect(screen.queryByRole('button', { name: '확대' })).not.toBeInTheDocument()
   })
 
-  it('멈추기·움직이기와 다시 뽑기', () => {
+  it('일시정지, 재생과 다시 제작하기', () => {
     const h = setup()
-    fireEvent.click(screen.getByRole('button', { name: '멈추기' }))
+    fireEvent.click(screen.getByRole('button', { name: '일시정지' }))
     expect(h.onTogglePlay).toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '다시 뽑기' }))
+    fireEvent.click(screen.getByRole('button', { name: '다시 제작하기' }))
     expect(h.onReroll).toHaveBeenCalled()
     h.rerender(<Stage {...h.props} playing={false} />)
-    expect(screen.getByRole('button', { name: '움직이기' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '재생' })).toBeInTheDocument()
   })
 
   it('마우스는 누르는 즉시, 손가락은 잠깐 누르고 있어야 원본을 본다', () => {
@@ -84,13 +84,10 @@ describe('Stage', () => {
     }
   })
 
-  it('"누르면 원본"은 키보드로도 누르고 있는 동안만', () => {
+  it('그림 아래에는 원본을 보는 버튼이 없고, 그림은 스크롤을 따라오지 않는다', () => {
     setup()
-    const b = screen.getByRole('button', { name: '누르고 있는 동안 원본 보기' })
-    fireEvent.keyDown(b, { key: 'Enter' })
-    expect(screen.getByAltText('원본 그림')).toBeInTheDocument()
-    fireEvent.keyUp(b, { key: 'Enter' })
-    expect(screen.queryByAltText('원본 그림')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /원본/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '미리보기' }).className).not.toMatch(/sticky|fixed/)
   })
 
   it('확대는 내 그림에서만. 확대 중에는 눌러도 원본이 나오지 않고, 그림이 바뀌면 풀린다', () => {

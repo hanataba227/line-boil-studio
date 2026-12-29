@@ -6,12 +6,14 @@ interface Props<T extends string> {
   value: T
   tabs: { value: T; label: string }[]
   onChange: (value: T) => void
+  /** 탭을 전체 너비로 나누지 않고 글자 너비만큼만 차지하게 한다 (넓은 구역에서) */
+  fit?: boolean
   /** 고른 묶음의 내용 */
   children: ReactNode
 }
 
 /** 묶음 전환. 왼쪽·오른쪽 화살표, Home, End로 옮긴다 */
-export function Tabs<T extends string>({ label, value, tabs, onChange, children }: Props<T>) {
+export function Tabs<T extends string>({ label, value, tabs, onChange, fit = false, children }: Props<T>) {
   const id = useId()
   const list = useRef<HTMLDivElement>(null)
   const onKeyDown = (e: KeyboardEvent) => {
@@ -40,7 +42,8 @@ export function Tabs<T extends string>({ label, value, tabs, onChange, children 
               tabIndex={on ? 0 : -1}
               onClick={() => onChange(t.value)}
               className={cx(
-                '-mb-px min-h-11 flex-1 cursor-pointer border-b-2 text-ui hover:text-ink',
+                '-mb-px min-h-11 cursor-pointer border-b-2 text-ui hover:text-ink',
+                fit ? 'px-5 phone:flex-1 phone:px-1' : 'flex-1',
                 on ? 'border-ink font-semibold text-ink' : 'border-transparent forced-colors:border-[Canvas]',
               )}
             >

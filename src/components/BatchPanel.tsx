@@ -305,7 +305,7 @@ export default function BatchPanel({ params, seed, summary, inApp, painted, retu
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="truncate text-ink">{name}</p>
                       <p>
-                        {it.width && it.height ? t.common.size(it.width, it.height) + t.common.dot : ''}
+                        {it.width && it.height ? t.common.size(it.width, it.height) + t.common.sep : ''}
                         {formatBytes(it.file.size)}
                       </p>
                       {it.status === 'running' && (
@@ -316,7 +316,7 @@ export default function BatchPanel({ params, seed, summary, inApp, painted, retu
                       {it.result && (
                         <p>
                           {t.batch.result(formatBytes(it.result.blob.size))}
-                          {purpose === 'x' && it.result.blob.size > X_APP_BYTES && t.common.dot + t.purpose.xBig}
+                          {purpose === 'x' && it.result.blob.size > X_APP_BYTES && t.common.sep + t.purpose.xBig}
                         </p>
                       )}
                       {it.status === 'failed' && <p className="mt-0.5 text-danger">{errorText(t, it, purpose)}</p>}
@@ -407,7 +407,7 @@ export default function BatchPanel({ params, seed, summary, inApp, painted, retu
             {/* 끝난 뒤에도 남겨 두어 완료와 실패를 읽어 준다 */}
             <span className="mr-auto text-sm" role="status">
               {(running || finished > 0) && t.batch.progress(finished, items.length)}
-              {counts.failed > 0 && `${t.common.dot}${t.batch.failed} ${counts.failed}`}
+              {counts.failed > 0 && `${t.common.sep}${t.batch.failed} ${counts.failed}`}
             </span>
             {running ? (
               <>

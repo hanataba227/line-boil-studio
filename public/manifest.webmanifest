@@ -1,7 +1,7 @@
 {
-  "name": "라인 보일 스튜디오",
-  "short_name": "라인 보일",
-  "description": "그림 한 장을 넣으면 선이 손그림처럼 꿈틀거리는 GIF와 MP4로 만들어 줘요. 무료이고 로그인이 필요 없어요. 그림은 브라우저 밖으로 나가지 않아요.",
+  "name": "Line Boil Studio",
+  "short_name": "Line Boil",
+  "description": "그림 한 장을 넣으면 선이 손그림처럼 꿈틀거리는 라인 보일(line boil) GIF와 MP4로 만들어 줘요. 무료이고 로그인이 필요 없어요. 그림은 브라우저 안에서만 처리해요.",
   "lang": "ko",
   "id": "/line-boil-studio/",
   "start_url": "/line-boil-studio/",

@@ -1,11 +1,12 @@
 /**
- * 링크를 공유할 때 나오는 이미지(public/og-ko.png, og-en.png · 1200 × 630)를 만든다.
+ * 링크를 공유할 때 나오는 이미지(public/og-ko-2.png, og-en-2.png, 1200 × 630)를 만든다.
  *
  *   node scripts/build-og.mjs [크롬 실행 파일]
  *
- * 붓글씨, 샘플 그림, 글꼴은 화면에서 쓰는 파일을 그대로 쓴다. 공유 이미지는 움직이지 않으므로
- * 떨린 선을 세 겹으로 겹쳐 보여 준다. 2:1로 잘리는 곳이 있어 위아래 15px에는 글자를 두지 않는다.
- * 내용을 바꾸면 파일 이름도 바꾼다 (SNS는 주소가 같으면 예전 이미지를 계속 쓴다).
+ * 샘플 그림과 글꼴은 화면에서 쓰는 파일을 그대로 쓴다. 글꼴에는 화면 문구의 글자만 들어 있으므로
+ * 여기 문구도 화면에 있는 글자로만 쓴다. 공유 이미지는 움직이지 않으므로 떨린 선을 세 겹으로 겹쳐 보여 준다.
+ * 2:1로 잘리는 곳이 있어 위아래 15px에는 글자를 두지 않는다.
+ * 내용을 바꾸면 파일 이름의 숫자도 올린다 (SNS는 주소가 같으면 예전 이미지를 계속 쓴다).
  */
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -17,18 +18,19 @@ const chrome = process.argv[2] ?? process.env.CHROME ?? 'C:/Program Files/Google
 const path = (p) => fileURLToPath(new URL('../' + p, import.meta.url))
 const data = (p, type) => `data:${type};base64,${readFileSync(path(p)).toString('base64')}`
 
+/** 파일 이름에 붙는 숫자 */
+const VERSION = 2
+/** 이름 아래의 두 줄과 금색 한 줄 */
 const TEXT = {
-  ko: ['그림 한 장을 넣으면', '선이 살아 움직여요.', '라인 보일 스튜디오'],
-  en: ['Drop in a drawing and', 'its lines come alive.', 'Line Boil Studio'],
+  ko: ['그림 한 장을 넣으면', '선이 떨리는 GIF와 MP4로 만들어요.', '로그인 없이 브라우저 안에서'],
+  en: ['Turn one drawing into', 'a line boil GIF or MP4.', 'No sign-in, all in your browser'],
 }
-const words = readFileSync(path('src/assets/words.ts'), 'utf8')
 const vase = data('src/assets/samples/vase.svg', 'image/svg+xml')
 const font = (w) =>
   `@font-face{font-family:F;font-weight:${w};src:url(${data(`src/assets/fonts/line-boil-sans-${w}.woff2`, 'font/woff2')})}`
 
 function page(lang) {
-  const [, h, d] = words.match(new RegExp(`${lang}: \\{ w: \\d+, h: (\\d+), d: '([^']+)'`))
-  const [line1, line2, name] = TEXT[lang]
+  const [line1, line2, note] = TEXT[lang]
   // 겹마다 다른 무늬로 비튼다. 아래 겹만 온전히 칠하고 위의 두 겹은 선이 비치게 곱한다
   const layers = [
     [1, 1, 'normal'],
@@ -56,16 +58,17 @@ ${layers
       `<image href="${vase}" x="730" y="55" width="416" height="520" filter="url(#w${n})" opacity="${opacity}" style="mix-blend-mode:${blend}"/>`,
   )
   .join('')}</g>
-<path transform="translate(70 92) scale(${230 / h})" d="${d}" fill="#F4EFE3"/>
-<text x="84" y="395" font-size="44">${line1}</text><text x="84" y="455" font-size="44">${line2}</text>
-<text x="84" y="545" font-size="30" font-weight="600" style="fill:#FFD76A">${name}</text></svg>`
+<text x="80" y="190" font-size="104" font-weight="600">Line Boil</text><text x="80" y="300" font-size="104" font-weight="600">Studio</text>
+<text x="84" y="400" font-size="36">${line1}</text><text x="84" y="452" font-size="36">${line2}</text>
+<text x="84" y="545" font-size="30" font-weight="600" style="fill:#FFD76A">${note}</text></svg>`
 }
 
 const tmp = mkdtempSync(join(tmpdir(), 'line-boil-og-'))
 try {
   for (const lang of ['ko', 'en']) {
     const html = join(tmp, `${lang}.html`)
-    const out = path(`public/og-${lang}.png`)
+    const name = `og-${lang}-${VERSION}.png`
+    const out = path(`public/${name}`)
     writeFileSync(html, page(lang))
     execFileSync(
       chrome,
@@ -84,7 +87,7 @@ try {
     const png = readFileSync(out)
     const size = `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`
     if (size !== '1200x630') throw new Error(`크기가 다릅니다: ${size}`)
-    console.log(`og-${lang}.png`, Math.round(png.length / 1024) + 'KB')
+    console.log(name, Math.round(png.length / 1024) + 'KB')
   }
 } finally {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })

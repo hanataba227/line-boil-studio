@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest'
 import { ko } from '../i18n/ko'
 import { en } from '../i18n/en'
 import { guideEn, guideKo } from '../i18n/guide'
+import { pagesEn, pagesKo } from '../i18n/pages'
 
 /**
  * 화면의 모든 글자가 추린 글꼴에 있는지 확인한다.
@@ -67,7 +68,7 @@ const sources = import.meta.glob(['../**/*.tsx', '!../**/__tests__/**'], {
   eager: true,
 }) as Record<string, string>
 
-const used = [...new Set(texts([ko, en, guideKo, guideEn]))].filter((c) => c.codePointAt(0)! >= 32)
+const used = [...new Set(texts([ko, en, guideKo, guideEn, pagesKo, pagesEn]))].filter((c) => c.codePointAt(0)! >= 32)
 
 describe('글꼴', () => {
   for (const weight of [400, 600]) {
