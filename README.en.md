@@ -102,7 +102,7 @@ line-boil-studio/
 ├── index.html, en/index.html      # Korean / English entries (Vite multi-page)
 ├── privacy/, licenses/, sitemap/  # Info pages (English under en/); 404.html for unknown addresses
 ├── vite.config.ts                 # Build + service worker, security policy and license check plugins
-├── scripts/                       # Service worker template, UI font subsetting, share images, license notices
+├── scripts/                       # Service worker template, UI font subsetting, share images, icons, license notices
 ├── public/                        # Icons, manifests, share images, license notices, robots.txt, sitemap.xml
 └── src/
     ├── App.tsx                    # Ties the state together and lays out the screen

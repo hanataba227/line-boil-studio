@@ -102,7 +102,7 @@ line-boil-studio/
 ├── index.html, en/index.html      # 한국어 / 영어 엔트리 (Vite 멀티 페이지)
 ├── privacy/, licenses/, sitemap/  # 안내 페이지 (영어는 en/ 아래), 404.html은 없는 주소
 ├── vite.config.ts                 # 빌드 + 서비스 워커, 보안 정책, 라이선스 확인 플러그인
-├── scripts/                       # 서비스 워커 틀, 화면 글꼴 추리기, 공유 이미지, 라이선스 모으기
+├── scripts/                       # 서비스 워커 틀, 화면 글꼴 추리기, 공유 이미지, 아이콘, 라이선스 모으기
 ├── public/                        # 아이콘, 매니페스트, 공유 이미지, 라이선스, robots.txt, sitemap.xml
 └── src/
     ├── App.tsx                    # 상태를 묶고 화면을 배치

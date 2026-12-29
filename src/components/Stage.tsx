@@ -151,64 +151,78 @@ export default function Stage(p: Props) {
     <section
       aria-label={t.stage.region}
       className={cx(
-        'isolate grid min-w-0 grid-cols-[minmax(0,1fr)] content-center justify-items-center',
+        'isolate grid min-w-0 grid-cols-[minmax(0,1fr)] content-center justify-items-center wide:content-start',
         // 스크롤해도 따라오지 않고 첫 화면의 제자리에 있다. 높이를 고정하지 않는다 — 내용이 더 크면 위로 넘쳐 잘린다
         'wide:min-h-[min(calc(100vh-4.5rem),900px)]',
         comparing ? 'wide:pb-4' : 'wide:pb-10',
         'low:min-h-0 low:pb-0',
+        // 넓은 화면: 그림은 오른쪽의 제목 위쪽부터 버튼 아래쪽까지(1~2행), 그 밑의 줄은 버튼 아래 문장과 같은 줄(3행)
+        'roomy:row-span-4 roomy:min-h-0 roomy:content-start roomy:gap-y-1 roomy:pb-0',
+        !comparing && 'roomy:grid-rows-subgrid',
         // 작은 미리보기가 아래쪽 칩들보다 위에 오게 한다
         mini && 'relative z-20',
       )}
     >
       {p.compare}
+      {/* 넓은 화면에서는 이 칸의 높이를 오른쪽 내용이 정하고, 그림은 그 안에 맞춘다 (100cqh) */}
       <div
-        ref={boxRef}
-        onPointerDown={onArtDown}
-        onPointerMove={onArtMove}
-        onPointerUp={onArtUp}
-        onPointerLeave={zoom ? undefined : release}
-        onPointerCancel={onArtUp}
-        onContextMenu={(e) => e.preventDefault()}
-        title={zoom ? t.stage.zoomTitle : undefined}
         className={cx(
-          'relative select-none leading-[0]',
+          'grid w-full min-w-0 grid-cols-[minmax(0,1fr)] justify-items-center',
+          // 그림 위쪽을 제목 글자의 위쪽에 맞춘다 (제목 칸보다 0.5rem 아래)
+          'wide:pt-[calc(min(3vh,2.5rem)+0.5rem)] low:pt-0',
+          'roomy:row-span-2 roomy:place-items-center roomy:pt-2 roomy:[container-type:size]',
           comparing && 'hidden',
-          zoom
-            ? 'h-[min(66vh,680px)] w-full cursor-grab touch-none overflow-auto rounded-art active:cursor-grabbing narrow:h-[max(180px,min(42vh,100vh-548px))]'
-            : 'cursor-pointer touch-pan-y',
-          p.dragging && 'outline-dashed outline-2 outline-offset-8 outline-primary',
         )}
       >
-        {/* 그림 뒤의 은은한 빛. 휴대폰에서는 화면을 옆으로 넓히지 않게 좁게 둔다 */}
-        {!zoom && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-[-45%] bottom-0 top-[-14%] -z-10 bg-[radial-gradient(closest-side,rgb(var(--glow)),transparent)] narrow:inset-x-[-6%] narrow:top-[-12%]"
-          />
-        )}
-        <div className={cx('relative', zoom && 'mx-auto w-fit')}>
-          <canvas
-            ref={canvasRef}
-            role="img"
-            aria-label={t.stage.canvasLabel}
-            width={640}
-            height={800}
-            className={cx(
-              'block rounded-art',
-              zoom
-                ? 'max-w-none'
-                : 'max-h-[min(66vh,680px)] max-w-full shadow-[0_18px_44px_rgb(var(--deep)/0.33)] narrow:max-h-[max(180px,min(42vh,100vh-548px))]',
-              clear && 'checker',
-              error && 'invisible',
-            )}
-          />
-          {original && <Original image={image} params={params} />}
+        <div
+          ref={boxRef}
+          onPointerDown={onArtDown}
+          onPointerMove={onArtMove}
+          onPointerUp={onArtUp}
+          onPointerLeave={zoom ? undefined : release}
+          onPointerCancel={onArtUp}
+          onContextMenu={(e) => e.preventDefault()}
+          title={zoom ? t.stage.zoomTitle : undefined}
+          className={cx(
+            'relative select-none leading-[0]',
+            comparing && 'hidden',
+            zoom
+              ? 'h-[min(66vh,680px)] w-full cursor-grab touch-none overflow-auto rounded-art active:cursor-grabbing roomy:h-[100cqh] narrow:h-[max(180px,min(42vh,100vh-548px))]'
+              : 'cursor-pointer touch-pan-y',
+            p.dragging && 'outline-dashed outline-2 outline-offset-8 outline-primary',
+          )}
+        >
+          {/* 그림 뒤의 은은한 빛. 휴대폰에서는 화면을 옆으로 넓히지 않게 좁게 둔다 */}
+          {!zoom && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-[-45%] bottom-0 top-[-14%] -z-10 bg-[radial-gradient(closest-side,rgb(var(--glow)),transparent)] narrow:inset-x-[-6%] narrow:top-[-12%]"
+            />
+          )}
+          <div className={cx('relative', zoom && 'mx-auto w-fit')}>
+            <canvas
+              ref={canvasRef}
+              role="img"
+              aria-label={t.stage.canvasLabel}
+              width={640}
+              height={800}
+              className={cx(
+                'block rounded-art',
+                zoom
+                  ? 'max-w-none'
+                  : 'max-h-[min(66vh,680px)] max-w-full shadow-[0_18px_44px_rgb(var(--deep)/0.33)] roomy:max-h-[100cqh] roomy:max-w-[100cqw] narrow:max-h-[max(180px,min(42vh,100vh-548px))]',
+                clear && 'checker',
+                error && 'invisible',
+              )}
+            />
+            {original && <Original image={image} params={params} />}
+          </div>
         </div>
       </div>
 
       <div
         className={cx(
-          'mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 phone:gap-x-0 narrow:mt-2',
+          'mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 phone:gap-x-0 roomy:mt-0 roomy:self-start narrow:mt-2',
           comparing && 'hidden',
         )}
       >

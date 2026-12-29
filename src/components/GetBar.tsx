@@ -100,6 +100,8 @@ export default function GetBar(p: Props) {
         'sticky bottom-0 z-10 mt-2 grid grid-cols-[minmax(0,1fr)] gap-1 bg-bg pb-3 pt-2.5',
         'narrow:order-1 narrow:-mx-5 narrow:mt-0 narrow:border-t narrow:border-line narrow:px-5 narrow:pb-[max(0.5rem,env(safe-area-inset-bottom))]',
         'low:static',
+        // 넓은 화면: 버튼과 그 아래 줄이 첫 화면 격자의 2행, 3행에 놓인다 (그림은 버튼 아래쪽까지, 그림 밑의 줄은 3행)
+        'roomy:row-span-2 roomy:grid-rows-subgrid',
       )}
     >
       <button
@@ -120,48 +122,50 @@ export default function GetBar(p: Props) {
         {label}
         {making && <span aria-hidden="true"> {pct}%</span>}
       </button>
-      {making && (
-        <div
-          role="progressbar"
-          aria-label={t.get.progress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct}
-          className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface"
-        >
-          <div className="h-full bg-ink transition-[width] duration-150" style={{ width: `${pct}%` }} />
-        </div>
-      )}
-      <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-2.5 text-center text-sm">
-        {/* 비어 있어도 화면에 둔다 — 나중에 나타난 칸은 읽어 주지 않는 프로그램이 있다 */}
-        <div className={cx(!making && p.onShare && 'tiny:w-full')}>
-          <p role="status" id="get-status">
-            {status}
-          </p>
-          <p role="alert" id="get-alert" className="text-danger">
-            {alert}
-          </p>
-        </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
         {making && (
-          <Button look="link" onClick={p.onCancel}>
-            {t.common.cancel}
-          </Button>
+          <div
+            role="progressbar"
+            aria-label={t.get.progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+            className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface"
+          >
+            <div className="h-full bg-ink transition-[width] duration-150" style={{ width: `${pct}%` }} />
+          </div>
         )}
-        {!making && p.hasImage && (
-          <>
-            {p.onShare && (
-              <Button look="link" onClick={p.onShare}>
-                {t.get.share}
+        <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-2.5 text-center text-sm">
+          {/* 비어 있어도 화면에 둔다 — 나중에 나타난 칸은 읽어 주지 않는 프로그램이 있다 */}
+          <div className={cx(!making && p.onShare && 'tiny:w-full')}>
+            <p role="status" id="get-status">
+              {status}
+            </p>
+            <p role="alert" id="get-alert" className="text-danger">
+              {alert}
+            </p>
+          </div>
+          {making && (
+            <Button look="link" onClick={p.onCancel}>
+              {t.common.cancel}
+            </Button>
+          )}
+          {!making && p.hasImage && (
+            <>
+              {p.onShare && (
+                <Button look="link" onClick={p.onShare}>
+                  {t.get.share}
+                </Button>
+              )}
+              <Button look="link" onClick={p.onFormat}>
+                {t.get.formatSize}
               </Button>
-            )}
-            <Button look="link" onClick={p.onFormat}>
-              {t.get.formatSize}
-            </Button>
-            <Button look="link" onClick={p.onChoose} blocked={p.opening}>
-              {t.get.other}
-            </Button>
-          </>
-        )}
+              <Button look="link" onClick={p.onChoose} blocked={p.opening}>
+                {t.get.other}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )

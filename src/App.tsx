@@ -389,11 +389,13 @@ export default function App() {
           {/* 좁은 화면은 한 줄로 늘어놓는다: 이름 → 그림 → 떨림 → 세기 → 세부 설정 → 받기 */}
           <main
             className={cx(
-              'grid items-start px-8 wide:min-h-[calc(100vh-4.5rem)] wide:grid-cols-[minmax(0,1fr)_min(23.75rem,50%)] wide:gap-[4.5rem] narrow:grid-cols-[minmax(0,1fr)] narrow:gap-4 narrow:px-5',
-              settingsOpen && 'roomy:gap-[clamp(2rem,calc((100vw_-_70rem)_/_4),4.5rem)]',
+              'grid items-start px-8 wide:min-h-[calc(100vh-4.5rem)] wide:grid-cols-[minmax(0,1fr)_min(23.75rem,50%)] wide:gap-x-[4.5rem] narrow:grid-cols-[minmax(0,1fr)] narrow:gap-4 narrow:px-5',
+              // 넓은 화면: 1행 제목부터 세부 설정까지, 2행 버튼, 3행 그 아래 줄. 그림은 1~2행에, 그림 밑의 줄은 3행에 맞춘다
+              'roomy:grid-rows-[auto_auto_auto_1fr] roomy:pt-[min(3vh,2.5rem)]',
+              settingsOpen && 'roomy:gap-x-[clamp(2rem,calc((100vw_-_70rem)_/_4),4.5rem)]',
             )}
           >
-            <div ref={stageRef} className="min-w-0 wide:h-full">
+            <div ref={stageRef} className="min-w-0 wide:h-full roomy:row-span-4 roomy:grid roomy:grid-cols-[minmax(0,1fr)] roomy:grid-rows-subgrid">
               <Stage
                 image={shown}
                 sample={imageFile ? null : sample}
@@ -438,126 +440,128 @@ export default function App() {
             </div>
 
 
-            <div className="wide:pt-[min(3vh,2.5rem)] narrow:contents">
-              <div className="mb-4 narrow:-order-1 narrow:mb-0">
-                <h1 className="text-hero font-semibold text-ink narrow:text-title">{t.header.name}</h1>
-                {/* 받은 떨림을 보는 동안에만. 돌아가기 버튼은 문장 다음에 읽힌다 */}
-                {(link.received || link.canGoBack) && (
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
-                    {link.received && (
-                      <p className="text-list text-ink narrow:text-base">{imageFile || inApp ? t.app.receivedShort : t.app.received}</p>
-                    )}
-                    {link.canGoBack && (
-                      <Button look="link" onClick={goBack} className="ml-auto">
-                        {t.app.back}
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <PresetList
-                active={state.activePreset}
-                playing={playing}
-                onSelect={(id) => dispatch({ type: 'SET_PRESET', payload: id })}
-              />
-              <Strength
-                active={state.activePreset}
-                level={state.activeLevel}
-                mine={mine?.name ?? null}
-                old={params.calc === 1}
-                onLevel={(level) => state.activePreset && dispatch({ type: 'SET_PRESET', payload: state.activePreset, level })}
-                onModernize={() => dispatch({ type: 'MODERNIZE' })}
-              />
-
-              <div ref={settingsRef} className="narrow:order-1 narrow:-mt-2">
-                <button
-                  ref={settingsToggle}
-                  type="button"
-                  aria-expanded={settingsOpen}
-                  aria-controls="settings-panel"
-                  onClick={() => toggleSettings(!settingsOpen)}
-                  className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 pl-3 text-left text-ink roomy:aria-expanded:bg-surface narrow:pl-0"
-                >
-                  {t.settings.title}
-                  {/* 아래로 펼치는 화면에서는 아래와 위를, 오른쪽에 펼치는 화면에서는 오른쪽과 왼쪽을 본다 */}
-                  <span
-                    aria-hidden="true"
-                    className={cx(
-                      'mr-3.5 h-2 w-2 shrink-0 border-b-2 border-r-2 border-line-strong roomy:translate-y-0',
-                      settingsOpen
-                        ? 'translate-y-0.5 rotate-[225deg] roomy:rotate-[135deg]'
-                        : '-translate-y-0.5 rotate-45 roomy:-rotate-45',
-                    )}
-                  />
-                </button>
-                {settingsOpen && (
-                  <div
-                    id="settings-panel"
-                    role="region"
-                    aria-label={t.settings.title}
-                    className="roomy:absolute roomy:inset-y-0 roomy:left-full roomy:w-[23.5rem] roomy:overflow-y-auto roomy:overscroll-contain roomy:border-l roomy:border-line roomy:px-5 roomy:pb-6 roomy:motion-safe:animate-[panel-in_180ms_ease-out]"
-                  >
-                    <div className="hidden min-h-[4.5rem] items-center justify-between roomy:flex low:min-h-14">
-                      <h2 className="text-list font-semibold text-ink">{t.settings.title}</h2>
-                      <Button
-                        look="plain"
-                        aria-label={t.settings.close}
-                        className="-mr-3"
-                        onClick={() => {
-                          toggleSettings(false)
-                          settingsToggle.current?.focus()
-                        }}
-                      >
-                        <Icon name="close" />
-                      </Button>
+            <div className="wide:pt-[min(3vh,2.5rem)] roomy:row-span-4 roomy:grid roomy:grid-cols-[minmax(0,1fr)] roomy:grid-rows-subgrid roomy:pt-0 narrow:contents">
+              <div className="narrow:contents">
+                <div className="mb-4 narrow:-order-1 narrow:mb-0">
+                  <h1 className="text-hero font-semibold text-ink narrow:text-title">{t.header.name}</h1>
+                  {/* 받은 떨림을 보는 동안에만. 돌아가기 버튼은 문장 다음에 읽힌다 */}
+                  {(link.received || link.canGoBack) && (
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
+                      {link.received && (
+                        <p className="text-list text-ink narrow:text-base">{imageFile || inApp ? t.app.receivedShort : t.app.received}</p>
+                      )}
+                      {link.canGoBack && (
+                        <Button look="link" onClick={goBack} className="ml-auto">
+                          {t.app.back}
+                        </Button>
+                      )}
                     </div>
-                    <Tabs<Tab>
-                      label={t.settings.title}
-                      value={tab}
-                      tabs={(['wobble', 'file', 'tools'] as const).map((value) => ({ value, label: t.settings.tabs[value] }))}
-                      onChange={setTab}
+                  )}
+                </div>
+
+                <PresetList
+                  active={state.activePreset}
+                  playing={playing}
+                  onSelect={(id) => dispatch({ type: 'SET_PRESET', payload: id })}
+                />
+                <Strength
+                  active={state.activePreset}
+                  level={state.activeLevel}
+                  mine={mine?.name ?? null}
+                  old={params.calc === 1}
+                  onLevel={(level) => state.activePreset && dispatch({ type: 'SET_PRESET', payload: state.activePreset, level })}
+                  onModernize={() => dispatch({ type: 'MODERNIZE' })}
+                />
+
+                <div ref={settingsRef} className="narrow:order-1 narrow:-mt-2">
+                  <button
+                    ref={settingsToggle}
+                    type="button"
+                    aria-expanded={settingsOpen}
+                    aria-controls="settings-panel"
+                    onClick={() => toggleSettings(!settingsOpen)}
+                    className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 pl-3 text-left text-ink roomy:aria-expanded:bg-surface narrow:pl-0"
+                  >
+                    {t.settings.title}
+                    {/* 아래로 펼치는 화면에서는 아래와 위를, 오른쪽에 펼치는 화면에서는 오른쪽과 왼쪽을 본다 */}
+                    <span
+                      aria-hidden="true"
+                      className={cx(
+                        'mr-3.5 h-2 w-2 shrink-0 border-b-2 border-r-2 border-line-strong roomy:translate-y-0',
+                        settingsOpen
+                          ? 'translate-y-0.5 rotate-[225deg] roomy:rotate-[135deg]'
+                          : '-translate-y-0.5 rotate-45 roomy:-rotate-45',
+                      )}
+                    />
+                  </button>
+                  {settingsOpen && (
+                    <div
+                      id="settings-panel"
+                      role="region"
+                      aria-label={t.settings.title}
+                      className="roomy:absolute roomy:inset-y-0 roomy:left-full roomy:w-[23.5rem] roomy:overflow-y-auto roomy:overscroll-contain roomy:border-l roomy:border-line roomy:px-5 roomy:pb-6 roomy:motion-safe:animate-[panel-in_180ms_ease-out]"
                     >
-                      {tab === 'wobble' && (
-                        <WobbleTab params={params} image={shown} onChange={change}>
-                          <HoldRow hold={hold} openerRef={holdOpener} busy={state.isProcessing || input.opening} onOpen={() => openWhenReady(loadHold, holdLayer.show)} />
-                        </WobbleTab>
-                      )}
-                      {tab === 'file' && (
-                        <FileTab
-                          params={params}
-                          image={imageFile}
-                          mixed={!!imageFile && vars.open && vars.cells.some((c) => c.selected && c.preset)}
-                          onChange={change}
-                        />
-                      )}
-                      {tab === 'tools' && (
-                        <ToolsTab
-                          params={params}
-                          custom={custom}
-                          activeId={mine?.id ?? null}
-                          busy={state.isProcessing}
-                          onCompare={openCompare}
-                          onBatch={() => {
-                            batchOpener.current = document.activeElement as HTMLElement | null
-                            openWhenReady(loadBatch, () => {
-                              setBatchOpen(true)
-                              track('batch-open')
-                            })
+                      <div className="hidden min-h-[4.5rem] items-center justify-between roomy:flex low:min-h-14">
+                        <h2 className="text-list font-semibold text-ink">{t.settings.title}</h2>
+                        <Button
+                          look="plain"
+                          aria-label={t.settings.close}
+                          className="-mr-3"
+                          onClick={() => {
+                            toggleSettings(false)
+                            settingsToggle.current?.focus()
                           }}
-                          onCopyLink={copyLink}
-                          onReset={() => {
-                            dispatch({ type: 'RESET' })
-                            notify(hold.stats.empty ? t.app.resetDone : t.app.resetPainted)
-                          }}
-                          onApply={(preset) => change(preset.params)}
-                          notify={notify}
-                          onError={fail}
-                        />
-                      )}
-                    </Tabs>
-                  </div>
-                )}
+                        >
+                          <Icon name="close" />
+                        </Button>
+                      </div>
+                      <Tabs<Tab>
+                        label={t.settings.title}
+                        value={tab}
+                        tabs={(['wobble', 'file', 'tools'] as const).map((value) => ({ value, label: t.settings.tabs[value] }))}
+                        onChange={setTab}
+                      >
+                        {tab === 'wobble' && (
+                          <WobbleTab params={params} image={shown} onChange={change}>
+                            <HoldRow hold={hold} openerRef={holdOpener} busy={state.isProcessing || input.opening} onOpen={() => openWhenReady(loadHold, holdLayer.show)} />
+                          </WobbleTab>
+                        )}
+                        {tab === 'file' && (
+                          <FileTab
+                            params={params}
+                            image={imageFile}
+                            mixed={!!imageFile && vars.open && vars.cells.some((c) => c.selected && c.preset)}
+                            onChange={change}
+                          />
+                        )}
+                        {tab === 'tools' && (
+                          <ToolsTab
+                            params={params}
+                            custom={custom}
+                            activeId={mine?.id ?? null}
+                            busy={state.isProcessing}
+                            onCompare={openCompare}
+                            onBatch={() => {
+                              batchOpener.current = document.activeElement as HTMLElement | null
+                              openWhenReady(loadBatch, () => {
+                                setBatchOpen(true)
+                                track('batch-open')
+                              })
+                            }}
+                            onCopyLink={copyLink}
+                            onReset={() => {
+                              dispatch({ type: 'RESET' })
+                              notify(hold.stats.empty ? t.app.resetDone : t.app.resetPainted)
+                            }}
+                            onApply={(preset) => change(preset.params)}
+                            notify={notify}
+                            onError={fail}
+                          />
+                        )}
+                      </Tabs>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <GetBar
