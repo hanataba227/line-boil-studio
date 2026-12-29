@@ -16,6 +16,7 @@ import type { OutputFormat, SpriteLayout } from '../types'
 import { ApngWriter, encodePng } from './apng'
 import { colorMapper } from './color-map'
 import { lineContrast, lineMap, type LineContrast, type LineMap } from './linemap'
+import { easeGif } from './gif'
 import { forEachFrame, generateFrames, noiseFrames, type RenderSpec } from './render'
 import { blitFrame, spriteSize } from './sprite'
 
@@ -46,6 +47,8 @@ export interface EncodeOptions {
   transparent: boolean
   /** APNG 256색 모드 */
   compact: boolean
+  /** GIF가 이보다 크면 눈에 띄지 않는 색 차이를 줄인다 */
+  maxBytes?: number
   /** PNG 프레임 파일 이름 앞부분 */
   name: string
   spriteLayout: SpriteLayout
@@ -56,7 +59,7 @@ export type JobMessage =
   | { type: 'frames'; buffers: ArrayBuffer[] }
   | { type: 'noise'; buffers: ArrayBuffer[]; w: number; h: number }
   | { type: 'lines'; contrast: LineContrast; map: LineMap }
-  | { type: 'encoded'; buffer: ArrayBuffer; mime: string }
+  | { type: 'encoded'; buffer: ArrayBuffer; mime: string; eased: boolean }
   | { type: 'error'; message: string }
 
 const MIME = { GIF: 'image/gif', APNG: 'image/png', MP4: 'video/mp4', PNG_SEQ: 'application/zip', SPRITE: 'image/png' } as const
@@ -85,11 +88,13 @@ function buildPalette(data: Uint8ClampedArray, transparent: boolean): { palette:
   return { palette, tIndex }
 }
 
-function encodeGif(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): Uint8Array {
-  const { width: w, height: h, spec, seed, transparent } = req
+function encodeGif(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post) {
+  const { width: w, height: h, spec, seed, transparent, maxBytes } = req
   const gif = GIFEncoder()
   const delay = Math.round(1000 / req.fps)
   let pal: (ReturnType<typeof buildPalette> & { map: ReturnType<typeof colorMapper> }) | null = null
+  // 줄일 때 쓰려고 모아 둔다. 투명 배경은 투명한 색을 이미 다른 뜻으로 쓰고 있어 줄일 수 없다
+  const kept: Uint8Array[] | null = maxBytes && !transparent ? [] : null
 
   forEachFrame(src, spec, seed, (frame, i) => {
     if (transparent) thresholdAlpha(frame.data)
@@ -97,7 +102,9 @@ function encodeGif(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData,
       const p = buildPalette(frame.data, transparent)
       pal = { ...p, map: colorMapper(frame.data, p.palette, transparent) }
     }
-    gif.writeFrame(pal.map(frame.data), w, h, {
+    const index = pal.map(frame.data)
+    kept?.push(index.slice())
+    gif.writeFrame(index, w, h, {
       palette: i === 0 ? pal.palette : undefined,
       delay,
       repeat: 0,
@@ -107,7 +114,10 @@ function encodeGif(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData,
     post({ type: 'progress', done: i + 1, total: spec.frameCount })
   })
   gif.finish()
-  return gif.bytesView()
+  const bytes = gif.bytesView()
+  if (!kept || !maxBytes) return { bytes, eased: false }
+  const { palette } = pal!
+  return easeGif({ width: w, height: h, delay, palette, frames: kept }, bytes, maxBytes)
 }
 
 function encodeApng(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): Uint8Array {
@@ -198,6 +208,7 @@ export async function executeJob(req: JobRequest, post: Post): Promise<void> {
       return
     }
     let bytes: Uint8Array
+    let eased = false
     if (req.format === 'MP4') {
       // mediabunny는 MP4를 고를 때만 불러온다
       const { encodeMp4 } = await import('./mp4')
@@ -206,11 +217,13 @@ export async function executeJob(req: JobRequest, post: Post): Promise<void> {
       bytes = encodePngSequence(req, src, post)
     } else if (req.format === 'SPRITE') {
       bytes = encodeSprite(req, src, post)
+    } else if (req.format === 'APNG') {
+      bytes = encodeApng(req, src, post)
     } else {
-      bytes = req.format === 'APNG' ? encodeApng(req, src, post) : encodeGif(req, src, post)
+      ;({ bytes, eased } = encodeGif(req, src, post))
     }
     const buffer = bytes.slice().buffer as ArrayBuffer
-    post({ type: 'encoded', buffer, mime: MIME[req.format] }, [buffer])
+    post({ type: 'encoded', buffer, mime: MIME[req.format], eased }, [buffer])
   } catch (err) {
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) })
   }

@@ -159,14 +159,15 @@ export async function buildLines(
   return { contrast: res.contrast, map: res.map }
 }
 
+/** @returns eased: 한도(maxBytes)에 맞추려고 색 차이를 줄였는가 */
 export async function encodeAnimation(
   src: ImageData,
   spec: RenderSpec,
   seed: number,
   enc: EncodeOptions,
   opts: JobOptions = {},
-): Promise<Blob> {
+): Promise<{ blob: Blob; eased: boolean }> {
   const res = await run({ kind: 'encode', ...base(src, spec, seed), ...enc }, opts)
   if (res.type !== 'encoded') throw new Error('인코딩 결과가 없습니다.')
-  return new Blob([res.buffer], { type: res.mime })
+  return { blob: new Blob([res.buffer], { type: res.mime }), eased: res.eased }
 }

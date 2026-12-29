@@ -317,7 +317,10 @@ export default function BatchPanel({ params, seed, summary, inApp, painted, retu
                       {it.result && (
                         <p>
                           {t.batch.result(formatBytes(it.result.blob.size))}
-                          {purpose === 'x' && it.result.blob.size > X_APP_BYTES && t.common.sep + t.purpose.xBig}
+                          {purpose === 'x' &&
+                            (it.result.blob.size > X_APP_BYTES
+                              ? t.common.sep + t.purpose.xBig
+                              : it.result.fitted && t.common.sep + t.purpose.xFitted)}
                         </p>
                       )}
                       {it.status === 'failed' && <p className="mt-0.5 text-danger">{errorText(t, it, purpose)}</p>}

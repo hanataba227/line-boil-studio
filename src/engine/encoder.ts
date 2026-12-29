@@ -7,6 +7,7 @@
 
 import type { ExportResult, ImageFile, ProcessingParams } from '../types'
 import { PARAM_LIMITS, needsLineMap } from '../constants/presets'
+import { byteLimit } from '../constants/purposes'
 import { loadImage, rasterize } from './image'
 import { AbortError, encodeAnimation, type JobOptions } from './frame-client'
 import type { Plane } from './linemap'
@@ -40,8 +41,8 @@ export function timestamp(): string {
 }
 
 /** 출력 크기(여백·캔버스 비율 포함) */
-export function outputDims(img: ImageFile, params: ProcessingParams) {
-  const placement = outputPlacement(img, params)
+export function outputDims(img: ImageFile, params: ProcessingParams, long?: number) {
+  const placement = outputPlacement(img, params, long)
   let fullW = placement.width
   let fullH = placement.height
   // H.264는 짝수 크기만 — 홀수면 마지막 행/열을 잘라낸다
@@ -68,6 +69,17 @@ export function estimateMemory(img: ImageFile, params: ProcessingParams): number
   return base + sheet.width * sheet.height * 4 * 2.5
 }
 
+/** 용량을 맞추려고 크기를 줄일 때, 긴 변이 이보다 작아지지는 않는다 */
+const MIN_LONG = 480
+const MAX_SHRINKS = 3
+
+/** 한도에 맞을 만한 긴 변. 더 줄일 수 없으면 null */
+export function shrinkLong(long: number, bytes: number, limit: number): number | null {
+  // 용량은 대략 넓이에 비례한다. 다시 만드는 일이 없게 조금 더 줄인다
+  const next = Math.max(MIN_LONG, Math.floor(long * Math.sqrt(limit / bytes) * 0.96))
+  return next < long ? next : null
+}
+
 const EXT = { GIF: 'gif', APNG: 'png', MP4: 'mp4', PNG_SEQ: 'zip', SPRITE: 'png' } as const
 
 export interface ExportOptions extends JobOptions {
@@ -82,7 +94,7 @@ export async function exportAnimation(
   opts: ExportOptions = {},
 ): Promise<ExportResult> {
   validateParams(params)
-  const { placement, factor, fullW, fullH } = outputDims(img, params)
+  const limit = byteLimit(params)
   const sheet = sheetDims(img, params)
   if (params.outputFormat === 'SPRITE' && sheet.tooBig) throw new Error(SPRITE_TOO_BIG)
 
@@ -91,23 +103,42 @@ export async function exportAnimation(
   if (opts.signal?.aborted) throw new AbortError()
   // MP4는 투명을 지원하지 않아 흰 배경으로
   const fill = canvasFill(params) ?? (params.outputFormat === 'MP4' ? '#ffffff' : null)
-  const src = rasterize(image, placement, fill)
-  const spec = withMaps(buildSpec(params, img.width, img.height, factor), placement, { lines, hold: opts.hold })
 
-  const blob = await encodeAnimation(
-    src,
-    spec,
-    seed,
-    {
-      format: params.outputFormat,
-      fps: params.fps,
-      transparent: fill === null,
-      compact: params.apngCompact,
-      name: img.name,
-      spriteLayout: params.spriteLayout,
-    },
-    opts,
-  )
+  let progress = 0
+  const make = async (long?: number) => {
+    const { placement, factor, fullW, fullH } = outputDims(img, params, long)
+    const src = rasterize(image, placement, fill)
+    const spec = withMaps(buildSpec(params, img.width, img.height, factor), placement, { lines, hold: opts.hold })
+    // 한도가 있으면 다시 만들 수도 있으므로 남은 만큼의 일부만 채운다
+    const from = progress
+    const share = limit ? (1 - from) * 0.8 : 1
+    const encoded = await encodeAnimation(
+      src,
+      spec,
+      seed,
+      {
+        format: params.outputFormat,
+        fps: params.fps,
+        transparent: fill === null,
+        compact: params.apngCompact,
+        name: img.name,
+        spriteLayout: params.spriteLayout,
+        maxBytes: limit,
+      },
+      { signal: opts.signal, onProgress: (p) => opts.onProgress?.((progress = from + share * p)) },
+    )
+    return { ...encoded, width: fullW, height: fullH }
+  }
+
+  let made = await make()
+  let shrunk = false
+  for (let i = 0; limit && made.blob.size > limit && i < MAX_SHRINKS; i++) {
+    const long = shrinkLong(Math.max(made.width, made.height), made.blob.size, limit)
+    if (long === null) break
+    made = await make(long)
+    shrunk = true
+  }
+  const { blob, eased, width, height } = made
   opts.onProgress?.(1)
 
   const sprite = params.outputFormat === 'SPRITE'
@@ -115,8 +146,9 @@ export async function exportAnimation(
     blob,
     filename: resultFilename(img.name, params, timestamp()),
     format: params.outputFormat,
-    width: sprite ? sheet.width : fullW,
-    height: sprite ? sheet.height : fullH,
+    width: sprite ? sheet.width : width,
+    height: sprite ? sheet.height : height,
+    ...((eased || shrunk) && { fitted: { eased, ...(shrunk && { size: { width, height } }) } }),
   }
 }
 

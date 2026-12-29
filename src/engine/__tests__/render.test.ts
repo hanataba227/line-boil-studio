@@ -3,11 +3,13 @@ import UPNG from 'upng-js'
 import { forEachFrame, generateFrames, renderFrame, type RenderSpec } from '../render'
 import { generateNoiseField } from '../displacement'
 import { mulberry32 } from '../rng'
-import { encodeAnimation, renderPreviewFrames } from '../frame-client'
+import { encodeAnimation as encode, renderPreviewFrames } from '../frame-client'
 import { buildSpec } from '../spec'
 import { DEFAULT_PARAMS } from '../../constants/presets'
 import { unzipSync } from 'fflate'
 import type { EncodeOptions } from '../job'
+
+const encodeAnimation = async (...a: Parameters<typeof encode>) => (await encode(...a)).blob
 
 /** 인코딩 공통 옵션 */
 const opt = (o: Partial<EncodeOptions> & Pick<EncodeOptions, 'format'>): EncodeOptions => ({

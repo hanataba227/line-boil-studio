@@ -181,7 +181,7 @@ export const ko = {
     } satisfies Record<PurposeId, string>,
     hints: {
       default: '원본 크기로 받아요.',
-      x: '그림을 자르지 않아요. 긴 변이 1080px보다 크면 줄여요.',
+      x: '그림을 자르지 않아요. 긴 변이 1080px보다 크면 줄이고, GIF가 크면 X에 맞게 더 줄여요.',
       instagram: '인스타그램에는 MP4로 올리세요. 모자란 쪽은 배경색으로 채워요.',
       reels: '스토리에도 맞는 세로 영상이에요.',
     },
@@ -195,6 +195,11 @@ export const ko = {
     mp4Failed: '이 브라우저에서는 이 크기의 MP4를 만들 수 없어요. 다른 브라우저에서 열어 주세요.',
     enlarged: (f: number) => `그림이 작아 ${f.toFixed(1)}배로 키워요. 더 큰 그림을 넣으면 선명해요.`,
     xTransparent: 'X에서는 투명한 곳이 다르게 보일 수 있어요. 배경색을 골라 두면 안전해요.',
+    /** X의 한도에 맞춰 줄였을 때 */
+    xEased: 'X에 맞게 비슷한 색을 줄여 만들었어요.',
+    xResized: (size: string) => `X에 맞게 크기를 줄여 만들었어요 (${size}).`,
+    xFitted: 'X에 맞게 줄여 만들었어요',
+    xSomeFitted: (n: number) => `이 중 ${n}개는 X에 맞게 줄여 만들었어요.`,
     /** 만든 GIF가 클 때 */
     xApp: 'X 앱에는 올라가지 않을 수 있어요.',
     xMax: 'X에 올리기에는 너무 커요.',

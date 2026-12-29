@@ -43,3 +43,6 @@ export function findPurpose(p: ProcessingParams): PurposeId | null {
  */
 export const X_APP_BYTES = 5_000_000
 export const X_MAX_BYTES = 15_000_000
+
+/** 이 설정으로 만든 파일을 맞춰야 할 크기 (바이트). 없으면 줄이지 않는다 */
+export const byteLimit = (p: ProcessingParams): number | undefined => (findPurpose(p) === 'x' ? X_APP_BYTES : undefined)

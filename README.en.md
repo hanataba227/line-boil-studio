@@ -34,7 +34,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
   - Click a cell to apply it; tick cells to get them all at once (a ZIP for more than one)
 - Motion **Jittery / Smooth** (seamless loop), **Lines only** (finds the lines and moves just those; backgrounds and fills stay still) with a slider for including fainter lines
 - **Keep still**: paint the parts that should not move, such as text or the background. They stay still in every drawing of the file you get
-- **Pick a purpose**: Default, X, Instagram feed, Reels & Shorts, Video editor. One choice sets the format, ratio and size together
+- **Pick a purpose**: Default, X, Instagram feed, Reels & Shorts, Video editor. One choice sets the format, ratio and size together. A GIF for X that goes over 5MB is reduced automatically so the app accepts it
 - Formats **GIF / APNG / MP4**
   - APNG: original colors with smooth transparency, plus a "Smaller file (256 colors)" option
   - MP4: for social media, looped to at least 3 seconds (browsers with WebCodecs)

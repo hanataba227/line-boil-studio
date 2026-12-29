@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { ja } from '../../i18n/ja'
 import { ko } from '../../i18n/ko'
 import { doneText } from '../done-text'
 
@@ -32,6 +33,21 @@ describe('다 만든 뒤의 문장', () => {
       '3개를 만들었어요. 1개는 만들지 못했어요. 이 중 2개는 X 앱에 올리기에 클 수 있어요.',
     )
     expect(doneText(file(6_000_000, { done: 1, failed: 0, sizes: [6_000_000] }), ko, x)).toContain('X 앱에는 올라가지')
+  })
+
+  it('X에 맞춰 줄였으면 무엇을 줄였는지 알린다', () => {
+    const eased = { fitted: { eased: true } }
+    const resized = { fitted: { eased: true, size: { width: 720, height: 900 } } }
+    expect(doneText(file(4_000_000, eased), ko, x)).toBe('다 만들었어요 (3.8MB). X에 맞게 비슷한 색을 줄여 만들었어요.')
+    expect(doneText(file(4_000_000, resized), ko, x)).toBe('다 만들었어요 (3.8MB). X에 맞게 크기를 줄여 만들었어요 (720 × 900).')
+    expect(doneText(file(6_000_000, resized), ko, x)).toContain('X 앱에는 올라가지')
+    expect(doneText(file(8_000_000, { done: 3, failed: 0, sizes: [1, 2, 3], fittedCount: 2 }), ko, x)).toBe(
+      '3개를 만들었어요. 이 중 2개는 X에 맞게 줄여 만들었어요.',
+    )
+  })
+
+  it('일본어는 일본어 마침표로 잇는다', () => {
+    expect(doneText(file(4_000_000, { fitted: { eased: true } }), ja, x)).toContain('3.8MB）。Xに合わせて')
   })
 
   it('앱 안에서는 용량 대신 저장되지 않았을 때 할 일을 알린다', () => {

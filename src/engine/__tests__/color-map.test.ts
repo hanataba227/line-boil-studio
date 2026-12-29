@@ -36,7 +36,7 @@ describe.each([false, true])('256색 (투명 %s)', (transparent) => {
     const src = picture(transparent)
     const spec = buildSpec({ ...DEFAULT_PARAMS, strength: 1, scale: 8 }, SIZE, SIZE, 1)
     const frames = generateFrames(src, spec, 3).map((f) => new Uint32Array(f.data.buffer))
-    const png = await encodeAnimation(src, spec, 3, {
+    const { blob: png } = await encodeAnimation(src, spec, 3, {
       format: 'APNG',
       fps: 8,
       transparent,

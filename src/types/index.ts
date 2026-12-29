@@ -81,6 +81,14 @@ export interface OutputParams {
 export type ProcessingParams = EffectParams & ModeParams & OutputParams
 
 /** 만들어 낸 파일 하나 */
+/** 올릴 곳의 한도에 맞추려고 줄인 것 */
+export interface Fitted {
+  /** 눈에 띄지 않는 색 차이를 줄였는가 */
+  eased: boolean
+  /** 크기를 줄였으면 줄인 크기 */
+  size?: { width: number; height: number }
+}
+
 export interface ExportResult {
   blob: Blob
   filename: string
@@ -88,6 +96,7 @@ export interface ExportResult {
   /** 결과 파일 크기(스프라이트는 시트 전체, PNG 프레임은 한 장) */
   width: number
   height: number
+  fitted?: Fitted
 }
 
 /** "다시 받기"로 다시 저장할 수 있게 남겨 둔 파일 */
@@ -102,6 +111,9 @@ export interface SavedFile {
   failed?: number
   /** 골라 받은 파일 하나하나의 크기 (바이트) */
   sizes?: number[]
+  fitted?: Fitted
+  /** 골라 받은 파일 가운데 한도에 맞춰 줄인 개수 */
+  fittedCount?: number
 }
 
 /** 프리셋에 담기는 값: 효과 + 떨림 방식. 출력 설정은 담지 않는다 */

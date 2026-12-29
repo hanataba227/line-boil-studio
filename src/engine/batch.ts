@@ -8,7 +8,7 @@
  *   PNG 프레임(ZIP) 결과는 ZIP 안에 ZIP을 넣지 않고 `lineboil_{이름}_{속도}fps/` 폴더로 풀어 넣는다.
  */
 
-import type { ExportResult, ImageFile, ProcessingParams } from '../types'
+import type { ExportResult, Fitted, ImageFile, ProcessingParams } from '../types'
 import { fileToImageFile, type ImageFileMessages } from '../utils/image-file'
 import { SPRITE_TOO_BIG, exportAnimation, sheetDims, timestamp, type ExportOptions } from './encoder'
 import { AbortError, isAbortError, type JobOptions } from './frame-client'
@@ -21,6 +21,10 @@ export interface BatchResult {
   failed: number
   /** 만든 파일 하나하나의 크기 (바이트) */
   sizes: number[]
+  /** 하나만 만들었을 때 줄인 것 */
+  fitted?: Fitted
+  /** 한도에 맞춰 줄인 개수 */
+  fittedCount: number
 }
 
 /** 같은 이름이 있으면 -2, -3 … (폴더는 확장자 없이 끝에 붙인다) */
@@ -58,7 +62,7 @@ export type ZipEntries = Record<string, Uint8Array>
  * - 보통: `{base}.{확장자}`
  * - PNG 프레임(ZIP): ZIP 안에 ZIP을 넣지 않고 `{base}/` 폴더로 풀어 넣는다
  */
-export type ResultFile = Pick<ExportResult, 'blob' | 'filename' | 'format'>
+export type ResultFile = Pick<ExportResult, 'blob' | 'filename' | 'format' | 'fitted'>
 
 export async function addResult(entries: ZipEntries, used: Set<string>, base: string, res: ResultFile): Promise<void> {
   const bytes = await bytesOf(res.blob)
@@ -132,7 +136,7 @@ export async function exportOne(
   if (opts.signal?.aborted) throw new AbortError()
   try {
     const res = await exportAnimation(img, params, seed, opts)
-    return { name: img.name, base: `lineboil_${img.name}${fpsTag(params)}`, blob: res.blob, filename: res.filename, format: res.format }
+    return { name: img.name, base: `lineboil_${img.name}${fpsTag(params)}`, blob: res.blob, filename: res.filename, format: res.format, fitted: res.fitted }
   } catch (err) {
     if (isAbortError(err)) throw err
     const msg = err instanceof Error ? err.message : String(err)
@@ -176,7 +180,8 @@ export async function exportVariations(
   const sizes: number[] = []
   let failed = 0
   let firstError: unknown = null
-  let single: { blob: Blob; filename: string } | null = null
+  let fittedCount = 0
+  let single: { blob: Blob; filename: string; fitted?: Fitted } | null = null
 
   for (let i = 0; i < items.length; i++) {
     if (opts.signal?.aborted) throw new AbortError()
@@ -188,8 +193,9 @@ export async function exportVariations(
         onProgress: (p) => opts.onProgress?.((i + Math.min(1, p)) / items.length),
       })
       sizes.push(res.blob.size)
+      if (res.fitted) fittedCount++
       const base = `lineboil_${img.name}_${tag}${fpsTag(params)}`
-      if (items.length === 1) single = { blob: res.blob, filename: base + res.filename.slice(res.filename.lastIndexOf('.')) }
+      if (items.length === 1) single = { blob: res.blob, filename: base + res.filename.slice(res.filename.lastIndexOf('.')), fitted: res.fitted }
       else await addResult(entries, used, base, res)
     } catch (err) {
       if (isAbortError(err)) throw err
@@ -200,12 +206,13 @@ export async function exportVariations(
 
   const done = items.length - failed
   if (done === 0) throw firstError ?? new Error('no result')
-  if (single) return { ...single, done, failed, sizes }
+  if (single) return { ...single, done, failed, sizes, fittedCount }
   return {
     blob: await zipResults(entries),
     filename: `lineboil_${img.name}_variations_${timestamp()}.zip`,
     done,
     failed,
     sizes,
+    fittedCount,
   }
 }
