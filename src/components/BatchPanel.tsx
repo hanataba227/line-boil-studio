@@ -12,6 +12,7 @@ import { useVariationFrames } from '../hooks/useVariationFrames'
 import { BATCH_MAX_FILES } from '../engine/batch-limits'
 import { zipBatch } from '../engine/batch'
 import { X_APP_BYTES, findPurpose, type PurposeId } from '../constants/purposes'
+import { errorDetail } from '../utils/error-detail'
 import { fileToImageFile } from '../utils/image-file'
 import { downloadBlob } from '../utils/download'
 import { formatBytes } from '../utils/format'
@@ -52,7 +53,7 @@ function errorText(t: Messages, it: QueueItem, purpose: PurposeId | null): strin
     case 'memory':
       return t.batch.errMemory
     default:
-      return t.app.failed(e.message)
+      return t.app.failed(errorDetail(t, e.message))
   }
 }
 

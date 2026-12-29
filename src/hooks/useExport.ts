@@ -16,6 +16,7 @@ import { SPRITE_TOO_BIG, exportAnimation, sheetDims } from '../engine/encoder'
 import { isAbortError } from '../engine/frame-client'
 import { MP4_UNSUPPORTED, supportsMp4 } from '../engine/mp4-dims'
 import { findPurpose } from '../constants/purposes'
+import { errorDetail } from '../utils/error-detail'
 import { revokeLater, saveUrl } from '../utils/download'
 import { doneText } from '../utils/done-text'
 import { useHoldVersion } from './useHoldVersion'
@@ -48,7 +49,7 @@ function errorText(err: unknown, img: ImageFile, params: ProcessingParams, t: Me
     return t.output.spriteTooBig(s.width, s.height)
   }
   if (err instanceof RangeError || /out of memory|allocation/i.test(raw)) return t.batch.errMemory
-  return t.app.failed(raw)
+  return t.app.failed(errorDetail(t, raw))
 }
 
 export function useExport({ state, dispatch, vars, hold, received, inApp, notify, report, t }: Options) {

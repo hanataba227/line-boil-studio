@@ -1,7 +1,7 @@
 /**
- * 링크를 공유할 때 나오는 이미지(public/og-ko-2.png, og-en-2.png, 1200 × 630)를 만든다.
+ * 링크를 공유할 때 나오는 이미지(public/og-ko-2.png, og-en-2.png, og-ja-2.png, 1200 × 630)를 만든다.
  *
- *   node scripts/build-og.mjs [크롬 실행 파일]
+ *   node scripts/build-og.mjs [크롬 실행 파일] [언어 ...]
  *
  * 샘플 그림과 글꼴은 화면에서 쓰는 파일을 그대로 쓴다. 글꼴에는 화면 문구의 글자만 들어 있으므로
  * 여기 문구도 화면에 있는 글자로만 쓴다. 공유 이미지는 움직이지 않으므로 떨린 선을 세 겹으로 겹쳐 보여 준다.
@@ -24,10 +24,12 @@ const VERSION = 2
 const TEXT = {
   ko: ['그림 한 장을 넣으면', '선이 떨리는 GIF와 MP4로 만들어요.', '로그인 없이 브라우저 안에서'],
   en: ['Turn one drawing into', 'a line boil GIF or MP4.', 'No sign-in, all in your browser'],
+  ja: ['1枚の絵を追加すると、', '線がゆれるGIFやMP4になります。', 'ログイン不要、ブラウザの中だけ'],
 }
+const langs = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(TEXT)
 const vase = data('src/assets/samples/vase.svg', 'image/svg+xml')
-const font = (w) =>
-  `@font-face{font-family:F;font-weight:${w};src:url(${data(`src/assets/fonts/line-boil-sans-${w}.woff2`, 'font/woff2')})}`
+const font = (w, lang) =>
+  `@font-face{font-family:F;font-weight:${w};src:url(${data(`src/assets/fonts/line-boil-sans-${lang === 'ja' ? 'jp-' : ''}${w}.woff2`, 'font/woff2')})}`
 
 function page(lang) {
   const [line1, line2, note] = TEXT[lang]
@@ -38,7 +40,7 @@ function page(lang) {
     [3, 0.4, 'multiply'],
   ]
   return `<!doctype html><meta charset="utf-8"><style>
-${font(400)}${font(600)}
+${font(400, lang)}${font(600, lang)}
 *{margin:0}body{background:#5C6577;overflow:hidden}svg{display:block}text{font-family:F;fill:#F4EFE3}
 </style><svg width="1200" height="630" viewBox="0 0 1200 630"><defs>
 ${layers
@@ -65,7 +67,7 @@ ${layers
 
 const tmp = mkdtempSync(join(tmpdir(), 'line-boil-og-'))
 try {
-  for (const lang of ['ko', 'en']) {
+  for (const lang of langs) {
     const html = join(tmp, `${lang}.html`)
     const name = `og-${lang}-${VERSION}.png`
     const out = path(`public/${name}`)

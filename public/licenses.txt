@@ -645,6 +645,7 @@ SOFTWARE.
 Fonts
 
 "Line Boil Sans" is a subset of IBM Plex Sans KR.
+"Line Boil Sans JP" is a subset of IBM Plex Sans JP.
 
 Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 

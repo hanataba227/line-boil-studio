@@ -3,7 +3,7 @@ const token = (name) => `rgb(var(--${name}) / <alpha-value>)`
 
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './en/index.html', './404.html', './src/**/*.{ts,tsx}'],
+  content: ['./index.html', './en/index.html', './jp/index.html', './404.html', './src/**/*.{ts,tsx}'],
   theme: {
     // 기본 팔레트를 쓰지 않도록 통째로 바꾼다
     colors: {

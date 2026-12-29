@@ -25,7 +25,8 @@ self.addEventListener('activate', (event) => {
 })
 
 function pageFor(url) {
-  return BASE + (url.pathname.startsWith(BASE + 'en/') ? 'en/index.html' : 'index.html')
+  const dir = ['en/', 'jp/'].find((d) => url.pathname.startsWith(BASE + d)) ?? ''
+  return BASE + dir + 'index.html'
 }
 
 /** 폴더 주소(privacy/)로 들어오면 저장해 둔 그 폴더의 index.html */

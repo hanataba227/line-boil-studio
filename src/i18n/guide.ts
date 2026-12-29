@@ -1,3 +1,6 @@
+import type { Lang } from '../langs'
+import { guideJa } from './guide-ja'
+
 /** 자세한 사용법과 자주 묻는 질문의 문구 (분량이 많아 메인 사전과 분리) */
 export interface GuideContent {
   /** 자세한 사용법 */
@@ -197,3 +200,5 @@ export const guideEn: GuideContent = {
   offline: 'To check for yourself, turn off your internet now. You can still make and save files.',
   stats: 'We count visits, where they came from, screen size and which features are used, without cookies. Your images and file names are never sent.',
 }
+
+export const guides: Record<Lang, GuideContent> = { ko: guideKo, en: guideEn, ja: guideJa }

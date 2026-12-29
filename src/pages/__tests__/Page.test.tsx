@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { LangContext, type Lang } from '../../i18n'
-import { pagesEn, pagesKo } from '../../i18n/pages'
+import { pages, pagesEn, pagesKo } from '../../i18n/pages'
 import software from '../../assets/licenses.json'
 import Page, { type PageId } from '../Page'
 
@@ -41,11 +41,12 @@ describe('안내 페이지', () => {
     const first = show('sitemap')
     expect(link('개인정보 처리방침')).toHaveAttribute('href', `${BASE}privacy/`)
     expect(link('자주 묻는 질문')).toHaveAttribute('href', `${BASE}#faq`)
-    expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(8)
+    expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(9)
     first.unmount()
     show('sitemap', 'en')
     expect(link('Privacy policy')).toHaveAttribute('href', `${BASE}en/privacy/`)
     expect(link('Line Boil Studio home')).toHaveAttribute('href', `${BASE}en/`)
+    expect(link('日本語')).toHaveAttribute('href', `${BASE}jp/`)
     // 한국어 페이지로 가는 링크 하나만 한국어다
     expect(screen.getByRole('main').textContent?.replace('한국어', '')).not.toMatch(/[가-힣]/)
   })
@@ -53,13 +54,16 @@ describe('안내 페이지', () => {
   it('머리말의 언어 링크는 같은 페이지의 다른 언어로 간다', () => {
     show('privacy')
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'English' })).toHaveAttribute('href', `${BASE}en/privacy/`)
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: '日本語' })).toHaveAttribute('href', `${BASE}jp/privacy/`)
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: '한국어' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Line Boil Studio' })).toHaveAttribute('href', BASE)
   })
 
-  it('없는 주소: 두 언어로 알리고 첫 화면으로 보낸다', () => {
+  it('없는 주소: 세 언어로 알리고 첫 화면으로 보낸다', () => {
     show('not-found')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(pagesKo.notFound.title)
     expect(link(pagesKo.notFound.home)).toHaveAttribute('href', BASE)
     expect(link(pagesEn.notFound.home)).toHaveAttribute('href', `${BASE}en/`)
+    expect(link(pages.ja.notFound.home)).toHaveAttribute('href', `${BASE}jp/`)
   })
 })

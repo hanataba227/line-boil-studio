@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import { analyticsOn } from '../analytics'
 import software from '../assets/licenses.json'
+import { LangLinks } from '../components/LangLinks'
 import SiteFooter from '../components/SiteFooter'
 import { useT } from '../i18n'
-import { pagesEn, pagesKo, type LinkKey, type Paragraph, type Section } from '../i18n/pages'
+import { pages, type LinkKey, type Paragraph, type Section } from '../i18n/pages'
+import { LANGS } from '../langs'
 import { external, siteLinks } from '../links'
 
 export type PageId = 'privacy' | 'licenses' | 'sitemap' | 'not-found'
@@ -16,7 +18,7 @@ const CELL = 'px-3 py-2 text-left align-top'
 /** 안내 페이지: 개인정보 처리방침, 라이선스, 사이트맵, 없는 주소 */
 export default function Page({ id }: { id: PageId }) {
   const t = useT()
-  const c = t.lang === 'en' ? pagesEn : pagesKo
+  const c = pages[t.lang]
   const to = siteLinks(t.lang)
 
   const Anchor = ({ to: key, children }: { to: LinkKey; children: ReactNode }) => (
@@ -46,10 +48,6 @@ export default function Page({ id }: { id: PageId }) {
       </section>
     ))
 
-  // 같은 페이지의 다른 언어. 없는 주소에서는 두 언어의 첫 화면으로 보낸다
-  const other = siteLinks(t.lang === 'en' ? 'ko' : 'en')
-  const otherPage = id === 'not-found' ? other.home : other[id]
-
   return (
     <>
       <header className="mx-auto flex min-h-[4.5rem] max-w-[75rem] flex-wrap items-center justify-between gap-x-4 px-8 narrow:px-5 low:min-h-14">
@@ -64,15 +62,7 @@ export default function Page({ id }: { id: PageId }) {
             {t.header.faq}
           </a>
           {id !== 'not-found' && (
-            <a
-              href={otherPage}
-              hrefLang={t.lang === 'en' ? 'ko' : 'en'}
-              lang={t.lang === 'en' ? 'ko' : 'en'}
-              title={t.header.otherLangTitle}
-              className={NAV_LINK}
-            >
-              {t.header.otherLang}
-            </a>
+            <LangLinks href={(lang) => siteLinks(lang)[id]} className={NAV_LINK} />
           )}
         </nav>
       </header>
@@ -129,10 +119,18 @@ export default function Page({ id }: { id: PageId }) {
           {id === 'sitemap' && (
             <>
               <h1 className="text-hero font-semibold text-ink narrow:text-title">{c.sitemap.title}</h1>
-              {c.sitemap.groups.map(({ title, links }) => (
+              {c.sitemap.groups.map(({ title, links }, i, all) => (
                 <section key={title}>
                   <h2 className={H2}>{title}</h2>
                   <ul>
+                    {i === all.length - 1 &&
+                      LANGS.filter((l) => l.id !== t.lang).map((l) => (
+                        <li key={l.id} className="flex min-h-11 items-center">
+                          <a href={siteLinks(l.id).home} hrefLang={l.id} lang={l.id} className={LINK}>
+                            {l.name}
+                          </a>
+                        </li>
+                      ))}
                     {links.map(([label, key]) => (
                       <li key={key} className="flex min-h-11 items-center">
                         <Anchor to={key}>{label}</Anchor>
@@ -144,10 +142,10 @@ export default function Page({ id }: { id: PageId }) {
             </>
           )}
 
-          {/* 어느 언어로 들어왔는지 알 수 없어 두 언어로 적는다 */}
+          {/* 어느 언어로 들어왔는지 알 수 없어 모든 언어로 적는다 */}
           {id === 'not-found' &&
-            (['ko', 'en'] as const).map((lang, i) => {
-              const n = (lang === 'en' ? pagesEn : pagesKo).notFound
+            LANGS.map(({ id: lang }, i) => {
+              const n = pages[lang].notFound
               const Title = i === 0 ? 'h1' : 'h2'
               return (
                 <section key={lang} lang={lang} className={i === 0 ? '' : 'mt-12'}>

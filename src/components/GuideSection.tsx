@@ -3,7 +3,7 @@ import { PRESETS } from '../constants/presets'
 import { analyticsOn } from '../analytics'
 import { useOfflineReady } from '../hooks/useOfflineReady'
 import { useT } from '../i18n'
-import { guideEn, guideKo } from '../i18n/guide'
+import { guides } from '../i18n/guide'
 import { Tabs } from './ui/Tabs'
 
 const CELL = 'px-3 py-2 text-left align-top'
@@ -52,7 +52,7 @@ function Table({ label, head, rows }: { label: string; head: string[]; rows: str
  */
 export function Guide() {
   const t = useT()
-  const g = t.lang === 'en' ? guideEn : guideKo
+  const g = guides[t.lang]
   const [tab, setTab] = useState<GuideTab>('tips')
 
   return (
@@ -142,7 +142,7 @@ function Fold({ title, children }: { title: string; children: ReactNode }) {
 /** 페이지 맨 아래의 자주 묻는 질문 */
 export function Faq() {
   const t = useT()
-  const g = t.lang === 'en' ? guideEn : guideKo
+  const g = guides[t.lang]
   const offline = useOfflineReady()
 
   return (

@@ -4,8 +4,11 @@ import { brotliDecompressSync } from 'node:zlib'
 import { describe, it, expect } from 'vitest'
 import { ko } from '../i18n/ko'
 import { en } from '../i18n/en'
+import { ja } from '../i18n/ja'
 import { guideEn, guideKo } from '../i18n/guide'
+import { guideJa } from '../i18n/guide-ja'
 import { pagesEn, pagesKo } from '../i18n/pages'
+import { pagesJa } from '../i18n/pages-ja'
 
 /**
  * 화면의 모든 글자가 추린 글꼴에 있는지 확인한다.
@@ -68,16 +71,20 @@ const sources = import.meta.glob(['../**/*.tsx', '!../**/__tests__/**'], {
   eager: true,
 }) as Record<string, string>
 
-const used = [...new Set(texts([ko, en, guideKo, guideEn, pagesKo, pagesEn]))].filter((c) => c.codePointAt(0)! >= 32)
+const used = (dicts: unknown[]) => [...new Set(texts(dicts))].filter((c) => c.codePointAt(0)! >= 32)
+const FONTS = [
+  { file: 'line-boil-sans', has: '떨', lacks: '뷁', chars: used([ko, en, guideKo, guideEn, pagesKo, pagesEn]) },
+  { file: 'line-boil-sans-jp', has: '線', lacks: '鬱', chars: used([ja, guideJa, pagesJa]) },
+]
 
 describe('글꼴', () => {
-  for (const weight of [400, 600]) {
-    it(`문구의 모든 글자가 굵기 ${weight} 글꼴에 있다`, () => {
-      const font = charsIn(`src/assets/fonts/line-boil-sans-${weight}.woff2`)
+  for (const { file, has, lacks, chars, weight } of FONTS.flatMap((f) => [400, 600].map((weight) => ({ ...f, weight })))) {
+    it(`문구의 모든 글자가 ${file}의 굵기 ${weight}에 있다`, () => {
+      const font = charsIn(`src/assets/fonts/${file}-${weight}.woff2`)
       expect(font.size).toBeGreaterThan(300)
-      expect(font.has('떨'.codePointAt(0)!)).toBe(true)
-      expect(font.has('뷁'.codePointAt(0)!)).toBe(false)
-      expect(used.filter((c) => !font.has(c.codePointAt(0)!))).toEqual([])
+      expect(font.has(has.codePointAt(0)!)).toBe(true)
+      expect(font.has(lacks.codePointAt(0)!)).toBe(false)
+      expect(chars.filter((c) => !font.has(c.codePointAt(0)!))).toEqual([])
     })
   }
 

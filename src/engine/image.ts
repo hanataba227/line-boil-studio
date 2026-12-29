@@ -5,7 +5,7 @@ export function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('이미지를 로드할 수 없습니다.'))
+    image.onerror = () => reject(new Error('IMAGE_LOAD'))
     image.src = dataUrl
   })
 }
@@ -25,7 +25,7 @@ export function rasterize(
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) throw new Error('Canvas 2D 컨텍스트를 가져올 수 없습니다.')
+  if (!ctx) throw new Error('NO_CANVAS')
   if (fill) {
     ctx.fillStyle = fill
     ctx.fillRect(0, 0, canvas.width, canvas.height)

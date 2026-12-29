@@ -12,6 +12,21 @@
   font-display: swap;
 }
 
+/* 일본어 화면에서만 받는다 */
+@font-face {
+  font-family: 'Line Boil Sans JP';
+  src: url('./assets/fonts/line-boil-sans-jp-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Line Boil Sans JP';
+  src: url('./assets/fonts/line-boil-sans-jp-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -52,6 +67,14 @@
     word-break: keep-all;
     overflow-wrap: anywhere;
     overflow-x: clip;
+  }
+
+  /* 일본어는 띄어쓰기가 없어 keep-all이면 줄이 바뀌지 않는다. auto-phrase를 모르는 브라우저는 글자 단위로 바꾼다 */
+  html:lang(ja) body {
+    font-family: 'Line Boil Sans JP', 'Line Boil Sans', 'IBM Plex Sans JP', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', system-ui, sans-serif;
+    word-break: normal;
+    word-break: auto-phrase;
+    line-break: strict;
   }
 
   :focus-visible {

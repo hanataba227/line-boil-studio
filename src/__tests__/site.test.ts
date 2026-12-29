@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { ko } from '../i18n/ko'
 import { en } from '../i18n/en'
+import { ja } from '../i18n/ja'
+import { LANGS, langDir } from '../langs'
 import { siteLinks } from '../links'
 
 /** 검색 결과·공유 링크·설치 이름과 저장소 문서 */
@@ -14,10 +16,19 @@ const meta = (doc: Document, key: string) =>
 
 const SITE = 'https://hanataba227.github.io/line-boil-studio/'
 const NAME = 'Line Boil Studio'
-const PAGES = [
-  { lang: 'ko', html: 'index.html', manifest: 'public/manifest.webmanifest' },
-  { lang: 'en', html: 'en/index.html', manifest: 'public/en/manifest.webmanifest' },
-]
+const VASE = { ko: '화병', en: 'vase', ja: '花びん' }
+const PAGES = LANGS.map(({ id }) => ({
+  lang: id,
+  html: `${langDir(id)}index.html`,
+  manifest: `public/${langDir(id)}manifest.webmanifest`,
+}))
+/** 모든 언어의 같은 페이지를 서로 가리키는가. 기본은 한국어다 */
+const alternates = (doc: Document) =>
+  Object.fromEntries([...doc.querySelectorAll('link[hreflang]')].map((l) => [l.getAttribute('hreflang'), l.getAttribute('href')]))
+const expected = (path: string) => ({
+  ...Object.fromEntries(LANGS.map(({ id }) => [id, SITE + langDir(id) + path])),
+  'x-default': SITE + path,
+})
 
 describe.each(PAGES)('$lang 페이지의 이름과 문구', ({ lang, html, manifest }) => {
   const name = NAME
@@ -25,6 +36,16 @@ describe.each(PAGES)('$lang 페이지의 이름과 문구', ({ lang, html, manif
   const doc = page(html)
   const data = JSON.parse(doc.querySelector('script[type="application/ld+json"]')!.textContent!)
   const app = JSON.parse(read(manifest))
+
+  it('언어와 주소가 맞고, 다른 언어의 페이지를 가리킨다', () => {
+    const url = SITE + langDir(lang)
+    expect(doc.documentElement.lang).toBe(lang)
+    expect(data).toMatchObject({ url, inLanguage: lang })
+    expect(meta(doc, 'og:url')).toBe(url)
+    expect(doc.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(url)
+    expect(doc.querySelector('link[rel="manifest"]')?.getAttribute('href')).toBe(`/line-boil-studio/${langDir(lang)}manifest.webmanifest`)
+    expect(alternates(doc)).toEqual(expected(''))
+  })
 
   it('어디에서나 같은 이름을 쓴다', () => {
     expect(doc.title.startsWith(name)).toBe(true)
@@ -47,7 +68,7 @@ describe.each(PAGES)('$lang 페이지의 이름과 문구', ({ lang, html, manif
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630])
     expect([meta(doc, 'og:image:width'), meta(doc, 'og:image:height')]).toEqual(['1200', '630'])
     expect(png.length).toBeLessThan(5_000_000)
-    expect(meta(doc, 'og:image:alt')).toContain(lang === 'ko' ? '화병' : 'vase')
+    expect(meta(doc, 'og:image:alt')).toContain(VASE[lang])
   })
 })
 
@@ -89,6 +110,7 @@ describe('한국어 이름은 검색에서만 쓴다', () => {
   it('화면에 보이는 이름은 영어다', () => {
     expect(ko.header.name).toBe(NAME)
     expect(en.header.name).toBe(NAME)
+    expect(ja.header.name).toBe(NAME)
   })
 })
 
@@ -97,6 +119,7 @@ describe('안내 페이지', () => {
   const files = INFO.flatMap((id) => [
     { id, lang: 'ko', html: `${id}/index.html`, url: `${SITE}${id}/` },
     { id, lang: 'en', html: `en/${id}/index.html`, url: `${SITE}en/${id}/` },
+    { id, lang: 'ja', html: `jp/${id}/index.html`, url: `${SITE}jp/${id}/` },
   ])
 
   it.each(files)('$html: 언어, 종류, 주소, 이름이 맞다', ({ id, lang, html, url }) => {
@@ -104,7 +127,7 @@ describe('안내 페이지', () => {
     expect(doc.documentElement.lang).toBe(lang)
     expect(doc.documentElement.dataset.page).toBe(id)
     expect(doc.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(url)
-    expect(doc.querySelector(`link[hreflang="${lang}"]`)?.getAttribute('href')).toBe(url)
+    expect(alternates(doc)).toEqual(expected(`${id}/`))
     expect(doc.title.endsWith(`| ${NAME}`)).toBe(true)
     expect(meta(doc, 'description')).not.toBe('')
     expect(doc.querySelector('script[src="/src/page.tsx"]')).not.toBeNull()
@@ -119,14 +142,14 @@ describe('안내 페이지', () => {
   it('sitemap.xml과 빌드 설정에 모든 페이지가 있다', () => {
     const xml = read('public/sitemap.xml')
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
-    expect(locs).toEqual([SITE, `${SITE}en/`, ...files.map((f) => f.url)])
+    expect(locs).toEqual([SITE, `${SITE}en/`, `${SITE}jp/`, ...files.map((f) => f.url)])
     const config = read('vite.config.ts')
     for (const id of INFO) expect(config).toContain(`'${id}'`)
     expect(config).toContain('./404.html')
   })
 
   it('화면의 링크가 실제 페이지를 가리킨다', () => {
-    for (const lang of ['ko', 'en'] as const) {
+    for (const { id: lang } of LANGS) {
       const to = siteLinks(lang, '/')
       for (const id of INFO) expect(existsSync(`.${to[id as 'privacy']}index.html`), to[id as 'privacy']).toBe(true)
       expect(existsSync(`public${to.licensesTxt}`)).toBe(true)

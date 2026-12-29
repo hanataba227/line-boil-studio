@@ -20,8 +20,11 @@ import { inAppBrowser } from './utils/in-app'
 import { matches, reducedMotion, scrollToElement } from './utils/motion'
 import { track } from './analytics'
 import { useT } from './i18n'
+import { langHome } from './langs'
+import { errorDetail } from './utils/error-detail'
 import GetBar from './components/GetBar'
 import { Faq, Guide } from './components/GuideSection'
+import { LangLinks } from './components/LangLinks'
 import { PresetList, Strength } from './components/PresetList'
 import SiteFooter from './components/SiteFooter'
 import Stage from './components/Stage'
@@ -376,16 +379,8 @@ export default function App() {
                   {t.header[id]}
                 </a>
               ))}
-              <a
-                // 받은 떨림을 구경하는 중이면 언어를 바꿔도 그대로 보인다
-                href={(t.lang === 'en' ? '../' : './en/') + link.hash}
-                hrefLang={t.lang === 'en' ? 'ko' : 'en'}
-                lang={t.lang === 'en' ? 'ko' : 'en'}
-                title={t.header.otherLangTitle}
-                className={NAV_LINK}
-              >
-                {t.header.otherLang}
-              </a>
+              {/* 받은 떨림을 구경하는 중이면 언어를 바꿔도 그대로 보인다 */}
+              <LangLinks href={(lang) => langHome(t.lang, lang) + link.hash} className={NAV_LINK} />
             </nav>
           </header>
 
@@ -582,7 +577,7 @@ export default function App() {
                 done={output.done}
                 size={out ? t.common.size(out.fullW, out.fullH) : ''}
                 blocked={output.blocked}
-                error={state.error ?? (previewError && t.stage.error(previewError))}
+                error={state.error ?? (previewError && t.stage.error(errorDetail(t, previewError)))}
                 notice={notice?.text ?? null}
                 onChoose={chooseFile}
                 onGet={get}

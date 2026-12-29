@@ -50,7 +50,7 @@
 - **설정 링크 복사** — 설정과 떨림 무늬를 주소에 담아 공유. 설정은 자동 저장
 - 내 프리셋 저장, 이름 바꾸기, 파일로 내보내기/가져오기
 - 모바일 **공유하기**(Web Share), 단축키(Space, R, V, O, 1~9, Ctrl+Enter, Esc), 모든 조작을 키보드로
-- **한국어 / English** 페이지, **PWA**(홈 화면 설치, 오프라인 동작)
+- **한국어 / English / 日本語** 페이지, **PWA**(홈 화면 설치, 오프라인 동작)
 - 자세한 사용법과 단축키, 자주 묻는 질문, 개인정보 처리방침, 라이선스, 사이트맵 페이지
 - **보안 정책** — 페이지가 다른 서버로 데이터를 보내지 못하게 브라우저가 막아요. 그림을 처리하는 Worker에도 지원하는 브라우저에서 같은 정책이 적용돼요
 - 무거운 작업은 모두 Web Worker에서 스트리밍 처리, 진행률과 취소
@@ -59,7 +59,7 @@
 
 ## 🌐 바로 사용하기
 
-**[hanataba227.github.io/line-boil-studio](https://hanataba227.github.io/line-boil-studio/)** | [English](https://hanataba227.github.io/line-boil-studio/en/)
+**[hanataba227.github.io/line-boil-studio](https://hanataba227.github.io/line-boil-studio/)** | [English](https://hanataba227.github.io/line-boil-studio/en/) | [日本語](https://hanataba227.github.io/line-boil-studio/jp/)
 
 ---
 
@@ -99,8 +99,8 @@
 
 ```
 line-boil-studio/
-├── index.html, en/index.html      # 한국어 / 영어 엔트리 (Vite 멀티 페이지)
-├── privacy/, licenses/, sitemap/  # 안내 페이지 (영어는 en/ 아래), 404.html은 없는 주소
+├── index.html, en/, jp/           # 한국어 / 영어 / 일본어 엔트리 (Vite 멀티 페이지)
+├── privacy/, licenses/, sitemap/  # 안내 페이지 (영어와 일본어는 en/, jp/ 아래), 404.html은 없는 주소
 ├── vite.config.ts                 # 빌드 + 서비스 워커, 보안 정책, 라이선스 확인 플러그인
 ├── scripts/                       # 서비스 워커 틀, 화면 글꼴 추리기, 공유 이미지, 아이콘, 라이선스 모으기
 ├── public/                        # 아이콘, 매니페스트, 공유 이미지, 라이선스, robots.txt, sitemap.xml
@@ -109,10 +109,10 @@ line-boil-studio/
     ├── samples.ts, assets/        # 샘플 그림, 화면 글꼴, 라이선스 목록
     ├── main.tsx                   # 엔트리 (언어 결정, 분석, 서비스 워커 등록)
     ├── page.tsx, pages/           # 안내 페이지의 엔트리와 화면
-    ├── links.ts                   # 사이트 안팎의 주소
+    ├── langs.ts, links.ts         # 언어 목록, 사이트 안팎의 주소
     ├── csp.ts                     # 콘텐츠 보안 정책
     ├── constants/                 # 떨림 7종, 용도
-    ├── i18n/                      # 한국어, 영어 사전, 사용법과 안내 페이지 문구
+    ├── i18n/                      # 한국어, 영어, 일본어 사전, 사용법과 안내 페이지 문구
     ├── state/                     # reducer, 설정 저장/공유 링크, 프리셋 검증, 비교 화면 상태, 칠한 곳
     ├── hooks/                     # 실시간 미리보기 (GPU / CPU), 받기, 그림 넣기, 단축키, 받은 설정 링크, 내 프리셋, 비교 칸
     ├── components/                # 그림 영역, 떨림 목록, 받기 버튼, 세부 설정, 칠하는 창, 비교, 일괄 처리, 사용법
@@ -179,4 +179,4 @@ npm run licenses   # 의존성을 바꾼 뒤 public/licenses.txt와 라이선스
 
 [MIT](LICENSE). 함께 배포하는 라이브러리와 글꼴의 라이선스는 [public/licenses.txt](public/licenses.txt)에 모았고, 사이트의 [라이선스 페이지](https://hanataba227.github.io/line-boil-studio/licenses/)에서도 볼 수 있습니다.
 
-화면 글꼴 `Line Boil Sans`는 [IBM Plex Sans KR](https://github.com/IBM/plex)에서 쓰는 글자만 추린 것으로, [SIL Open Font License 1.1](public/fonts/OFL.txt)을 따릅니다.
+화면 글꼴 `Line Boil Sans`와 `Line Boil Sans JP`는 [IBM Plex](https://github.com/IBM/plex) Sans KR과 Sans JP에서 쓰는 글자만 추린 것으로, [SIL Open Font License 1.1](public/fonts/OFL.txt)을 따릅니다.

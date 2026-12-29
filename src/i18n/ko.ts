@@ -1,9 +1,10 @@
 import type { OutputScale, PresetId } from '../types'
 import type { PurposeId } from '../constants/purposes'
+import type { Lang } from '../langs'
 
-/** 한국어 (원본 사전) — en.ts는 이 구조를 그대로 따라야 한다. 새 글자를 쓰면 scripts/build-fonts.py를 다시 실행한다 */
+/** 한국어 (원본 사전) — en.ts와 ja.ts는 이 구조를 그대로 따라야 한다. 새 글자를 쓰면 scripts/build-fonts.py를 다시 실행한다 */
 export const ko = {
-  lang: 'ko' as 'ko' | 'en',
+  lang: 'ko' as Lang,
   common: {
     cancel: '취소',
     original: '원본',
@@ -18,8 +19,6 @@ export const ko = {
     menu: '메뉴',
     guide: '사용법',
     faq: '자주 묻는 질문',
-    otherLang: 'English',
-    otherLangTitle: 'View in English',
   },
   footer: {
     menu: '사이트 정보',
@@ -55,6 +54,13 @@ export const ko = {
     resetDone: '처음 설정으로 되돌렸어요.',
     applied: '고른 떨림으로 바꿨어요.',
     mp4ToGif: '이 브라우저에서는 MP4를 만들 수 없어 GIF로 바꿨어요.',
+  },
+  /** 엔진이 던지는 오류 코드 (utils/error-detail.ts) */
+  errors: {
+    IMAGE_LOAD: '그림을 불러올 수 없어요',
+    NO_CANVAS: '이 브라우저에서는 그림을 그릴 수 없어요',
+    WORKER: '계산을 끝내지 못했어요',
+    UNKNOWN: '이유를 찾지 못했어요',
   },
   uploader: {
     unsupported: 'PNG, JPG, WebP 그림만 넣을 수 있어요.',

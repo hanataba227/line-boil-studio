@@ -13,6 +13,7 @@ const PUBLIC_PRECACHE = [
   'favicon.svg',
   'manifest.webmanifest',
   'en/manifest.webmanifest',
+  'jp/manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'licenses.txt',
@@ -39,7 +40,8 @@ function serviceWorker(): Plugin {
       }
       // 이 파일들은 이름에 해시가 없어서, 내용이 바뀌면 버전도 바꿔야 예전 방문자가 새로 받는다
       for (const f of PUBLIC_PRECACHE) hash.update(f).update(readFileSync(entry(`./public/${f}`)))
-      const precache = [...files, ...PUBLIC_PRECACHE]
+      // 일본어 글꼴은 일본어 화면에서만 쓰므로 미리 받지 않는다. 그 화면을 다시 열 때 저장된다
+      const precache = [...files.filter((f) => !f.includes('line-boil-sans-jp')), ...PUBLIC_PRECACHE]
       const source = readFileSync(entry('./scripts/sw-template.js'), 'utf8')
         .replace('__VERSION__', hash.digest('hex').slice(0, 12))
         .replace('__BASE__', BASE)
@@ -100,14 +102,16 @@ export default defineConfig(({ mode }) => ({
   worker: { format: 'es', plugins: () => [licenseCheck()] },
   build: {
     rollupOptions: {
-      // 한국어(/)와 영어(/en/)에 같은 페이지가 하나씩 있다. 언어는 <html lang>, 안내 페이지의 종류는 <html data-page>로 정한다
+      // 한국어(/), 영어(/en/), 일본어(/jp/)에 같은 페이지가 하나씩 있다. 언어는 <html lang>, 안내 페이지의 종류는 <html data-page>로 정한다
       input: {
         main: entry('./index.html'),
         en: entry('./en/index.html'),
+        ja: entry('./jp/index.html'),
         ...Object.fromEntries(
           ['privacy', 'licenses', 'sitemap'].flatMap((page) => [
             [page, entry(`./${page}/index.html`)],
             [`en-${page}`, entry(`./en/${page}/index.html`)],
+            [`ja-${page}`, entry(`./jp/${page}/index.html`)],
           ]),
         ),
         // GitHub Pages가 없는 주소에서 보여 주는 페이지

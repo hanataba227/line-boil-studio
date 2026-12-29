@@ -79,6 +79,7 @@ ${read('LICENSE')}`,
   `Fonts
 
 "Line Boil Sans" is a subset of IBM Plex Sans KR.
+"Line Boil Sans JP" is a subset of IBM Plex Sans JP.
 
 ${read('public/fonts/OFL.txt')}`,
 ].join(`\n\n${'='.repeat(72)}\n\n`)

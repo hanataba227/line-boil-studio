@@ -102,7 +102,7 @@ function run(req: JobRequest, opts: JobOptions): Promise<Done> {
           return
         }
         finish()
-        reject(new Error(`Worker 오류: ${e.message}`))
+        reject(new Error(`WORKER: ${e.message}`))
       }
       if (!sandboxed) send()
     }

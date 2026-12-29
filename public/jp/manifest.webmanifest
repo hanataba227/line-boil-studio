@@ -1,0 +1,17 @@
+{
+  "name": "Line Boil Studio",
+  "short_name": "Line Boil",
+  "description": "絵を1枚追加すると、手描きアニメのように線がゆらゆら動くGIFやMP4を作れます。無料でログイン不要。生成AIは使わず、絵はブラウザの中だけで処理します。",
+  "lang": "ja",
+  "id": "/line-boil-studio/jp/",
+  "start_url": "/line-boil-studio/jp/",
+  "scope": "/line-boil-studio/",
+  "display": "standalone",
+  "background_color": "#5C6577",
+  "theme_color": "#5C6577",
+  "icons": [
+    { "src": "../icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "../icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

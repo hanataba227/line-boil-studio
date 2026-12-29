@@ -50,7 +50,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 - **Copy settings link**: share your settings and wobble pattern in the URL; settings are saved automatically
 - Your own presets: save, rename, export / import as a file
 - **Share** on mobile (Web Share), keyboard shortcuts (Space, R, V, O, 1–9, Ctrl+Enter, Esc), everything reachable by keyboard
-- **Korean / English** pages, **PWA** (install to home screen, works offline)
+- **Korean / English / Japanese** pages, **PWA** (install to home screen, works offline)
 - Guide and shortcuts, FAQ, privacy policy, licenses and sitemap pages
 - **Security policy**: the browser stops the page from sending data to other servers. In browsers that support it, the same policy covers the worker that processes your image
 - All heavy work streams through a Web Worker, with progress and cancel
@@ -59,7 +59,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 
 ## 🌐 Try it
 
-**[hanataba227.github.io/line-boil-studio/en/](https://hanataba227.github.io/line-boil-studio/en/)** | [한국어](https://hanataba227.github.io/line-boil-studio/)
+**[hanataba227.github.io/line-boil-studio/en/](https://hanataba227.github.io/line-boil-studio/en/)** | [한국어](https://hanataba227.github.io/line-boil-studio/) | [日本語](https://hanataba227.github.io/line-boil-studio/jp/)
 
 ---
 
@@ -99,8 +99,8 @@ Every wobble has three strength levels: Low, Medium and High. The table shows th
 
 ```
 line-boil-studio/
-├── index.html, en/index.html      # Korean / English entries (Vite multi-page)
-├── privacy/, licenses/, sitemap/  # Info pages (English under en/); 404.html for unknown addresses
+├── index.html, en/, jp/           # Korean / English / Japanese entries (Vite multi-page)
+├── privacy/, licenses/, sitemap/  # Info pages (English and Japanese under en/ and jp/); 404.html for unknown addresses
 ├── vite.config.ts                 # Build + service worker, security policy and license check plugins
 ├── scripts/                       # Service worker template, UI font subsetting, share images, icons, license notices
 ├── public/                        # Icons, manifests, share images, license notices, robots.txt, sitemap.xml
@@ -111,7 +111,7 @@ line-boil-studio/
     ├── links.ts                   # Addresses inside and outside the site
     ├── csp.ts                     # Content Security Policy
     ├── constants/                 # The 7 wobbles, places to use the result
-    ├── i18n/                      # Korean and English dictionaries, guide and info page text
+    ├── i18n/                      # Korean, English and Japanese dictionaries, guide and info page text
     ├── state/                     # Reducer, saved settings / share links, preset validation, compare state, painted areas
     ├── hooks/                     # Live preview (GPU / CPU), export, image input, shortcuts, received settings links, presets, compare cells
     ├── components/                # Stage, wobble list, get button, settings, painting screen, compare, batch, guide
@@ -162,4 +162,4 @@ Analytics (optional): set the repository variable `VITE_GOATCOUNTER_CODE` to a [
 
 [MIT](LICENSE). Licenses of the bundled libraries and fonts are collected in [public/licenses.txt](public/licenses.txt) and shown on the site's [licenses page](https://hanataba227.github.io/line-boil-studio/en/licenses/).
 
-The UI font `Line Boil Sans` is a subset of [IBM Plex Sans KR](https://github.com/IBM/plex) and is licensed under the [SIL Open Font License 1.1](public/fonts/OFL.txt).
+The UI fonts `Line Boil Sans` and `Line Boil Sans JP` are subsets of [IBM Plex](https://github.com/IBM/plex) Sans KR and Sans JP and are licensed under the [SIL Open Font License 1.1](public/fonts/OFL.txt).

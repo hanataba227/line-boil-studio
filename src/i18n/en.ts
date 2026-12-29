@@ -15,8 +15,6 @@ export const en: Messages = {
     menu: 'Menu',
     guide: 'Guide',
     faq: 'FAQ',
-    otherLang: '한국어',
-    otherLangTitle: '한국어로 보기',
   },
   footer: {
     menu: 'Site information',
@@ -49,6 +47,12 @@ export const en: Messages = {
     resetDone: 'Settings reset.',
     applied: 'Switched to the one you picked.',
     mp4ToGif: "This browser can't make MP4, so the format is now GIF.",
+  },
+  errors: {
+    IMAGE_LOAD: 'the image could not be loaded',
+    NO_CANVAS: 'this browser cannot draw the image',
+    WORKER: 'the work stopped partway',
+    UNKNOWN: 'unknown error',
   },
   uploader: {
     unsupported: 'Only PNG, JPG and WebP images are supported.',

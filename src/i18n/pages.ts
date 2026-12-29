@@ -1,5 +1,8 @@
 /** 안내 페이지(개인정보 처리방침, 라이선스, 사이트맵, 없는 주소)의 문구 */
 
+import type { Lang } from '../langs'
+import { pagesJa } from './pages-ja'
+
 /** 링크가 가리키는 곳. 주소는 src/links.ts에 있다 */
 export type LinkKey =
   | 'home'
@@ -9,7 +12,6 @@ export type LinkKey =
   | 'licenses'
   | 'sitemap'
   | 'licensesTxt'
-  | 'otherLang'
   | 'github'
   | 'issues'
   | 'githubPrivacy'
@@ -48,6 +50,7 @@ export interface PagesContent {
   }
   sitemap: {
     title: string
+    /** 마지막 묶음 앞에는 다른 언어로 가는 링크가 붙는다 (pages/Page.tsx) */
     groups: { title: string; links: [text: string, to: LinkKey][] }[]
   }
   notFound: { title: string; body: string; home: string }
@@ -108,7 +111,7 @@ export const pagesKo: PagesContent = {
     softwareHead: ['이름', '버전', '라이선스'],
     softwareNote: ['라이선스 전문은 ', ['licenses.txt', 'licensesTxt'], '에 있습니다.'],
     fontsTitle: '글꼴',
-    fonts: ['화면 글꼴 Line Boil Sans는 IBM Plex Sans KR에서 화면에 쓰는 글자만 추린 것으로, SIL Open Font License 1.1을 따릅니다.'],
+    fonts: ['화면 글꼴 Line Boil Sans와 Line Boil Sans JP는 IBM Plex Sans KR과 IBM Plex Sans JP에서 화면에 쓰는 글자만 추린 것으로, SIL Open Font License 1.1을 따릅니다.'],
   },
   sitemap: {
     title: '사이트맵',
@@ -132,7 +135,6 @@ export const pagesKo: PagesContent = {
       {
         title: '관련 링크',
         links: [
-          ['English', 'otherLang'],
           ['깃허브 저장소', 'github'],
         ],
       },
@@ -200,7 +202,7 @@ export const pagesEn: PagesContent = {
     softwareHead: ['Name', 'Version', 'License'],
     softwareNote: ['The full license texts are in ', ['licenses.txt', 'licensesTxt'], '.'],
     fontsTitle: 'Fonts',
-    fonts: ['The interface font, Line Boil Sans, is a subset of IBM Plex Sans KR and is licensed under the SIL Open Font License 1.1.'],
+    fonts: ['The interface fonts, Line Boil Sans and Line Boil Sans JP, are subsets of IBM Plex Sans KR and IBM Plex Sans JP and are licensed under the SIL Open Font License 1.1.'],
   },
   sitemap: {
     title: 'Sitemap',
@@ -224,7 +226,6 @@ export const pagesEn: PagesContent = {
       {
         title: 'Related links',
         links: [
-          ['한국어', 'otherLang'],
           ['GitHub repository', 'github'],
         ],
       },
@@ -236,3 +237,5 @@ export const pagesEn: PagesContent = {
     home: 'Go to Line Boil Studio',
   },
 }
+
+export const pages: Record<Lang, PagesContent> = { ko: pagesKo, en: pagesEn, ja: pagesJa }
