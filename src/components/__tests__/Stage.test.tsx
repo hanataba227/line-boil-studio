@@ -19,6 +19,7 @@ function setup(extra: Partial<Parameters<typeof Stage>[0]> = {}) {
     seed: 1,
     hold: new HoldMask(SAMPLES[0].image),
     playing: true,
+    showOriginal: false,
     dragging: false,
     mini: false,
     compare: null,
@@ -82,6 +83,13 @@ describe('Stage', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('키보드로 원본을 보는 동안 원본이 겹쳐 보인다', () => {
+    const h = setup({ showOriginal: true })
+    expect(screen.getByAltText('원본 그림')).toBeInTheDocument()
+    h.rerender(<Stage {...h.props} showOriginal={false} />)
+    expect(screen.queryByAltText('원본 그림')).not.toBeInTheDocument()
   })
 
   it('그림 아래에는 원본을 보는 버튼이 없고, 그림은 스크롤을 따라오지 않는다', () => {

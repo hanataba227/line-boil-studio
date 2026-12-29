@@ -1,6 +1,6 @@
 /** 안내 페이지(개인정보 처리방침, 라이선스, 사이트맵, 없는 주소)의 문구 */
 
-/** 링크가 가리키는 곳. 주소는 components/links.ts에 있다 */
+/** 링크가 가리키는 곳. 주소는 src/links.ts에 있다 */
 export type LinkKey =
   | 'home'
   | 'guide'

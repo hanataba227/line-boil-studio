@@ -36,12 +36,12 @@ export default {
       wide: { raw: '(min-width: 58.8125em)' },
       /** 흔한 노트북 창: 떨림 이름만 두 열 */
       short: { raw: '(min-width: 58.8125em) and (max-height: 48.75em)' },
-      /** 세부 설정을 오른쪽에 따로 펼칠 자리가 있는 화면 */
-      roomy: { raw: '(min-width: 70em)' },
-      // wide와 사이에 빈틈이 없게 한다 (글자 크기에 따라 창 폭이 그 사이에 걸릴 수 있다)
-      narrow: { raw: '(max-width: 58.8124em)' },
+      /** 세부 설정을 오른쪽에 펼쳐도 세로 그림이 작아지지 않는 화면 */
+      roomy: { raw: '(min-width: 80em)' },
+      // wide가 아닌 모든 화면. max-width로 적으면 경계의 1px에서 둘 다 맞거나 둘 다 맞지 않을 수 있다
+      narrow: { raw: 'not all and (min-width: 58.8125em)' },
       /** 세부 설정이 아래로 펼쳐지는 화면 (roomy의 반대). 작은 미리보기를 위에 붙인다 */
-      mini: { raw: '(max-width: 69.9999em) and (min-height: 37.5em)' },
+      mini: { raw: '(max-width: 79.99em) and (min-height: 37.5em)' },
       phone: { raw: '(max-width: 30em)' },
       tiny: { raw: '(max-width: 23.75em)' },
       /** 화면을 크게 확대했거나 휴대폰을 가로로 들었을 때 */

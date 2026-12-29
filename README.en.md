@@ -25,7 +25,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 - 7 wobbles by drawing type, each with **Low, Medium, High** strength
 - **One button to get your file**: it saves as soon as it is made, and pressing again saves the same file while nothing has changed
 - **Live preview**: instant updates with WebGL2 (GPU), with an automatic Web Worker (CPU) fallback on unsupported devices
-  - Press and hold the drawing to see the original, pause, zoom in and drag to pan
+  - Press and hold the drawing or the O key to see the original, pause, zoom in and drag to pan
   - On wide screens, more settings open in a panel on the right and the first screen stays as it is. On narrow screens they open below, with a small preview kept on top
 - **Remake**: keep the settings and make a new wobble pattern (seeded and reproducible)
 - **Compare wobbles**: play several results side by side and pick one
@@ -49,7 +49,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
   - Get files one by one or all as a ZIP (PNG frames go into one folder per image)
 - **Copy settings link**: share your settings and wobble pattern in the URL; settings are saved automatically
 - Your own presets: save, rename, export / import as a file
-- **Share** on mobile (Web Share), keyboard shortcuts (Space, R, V, 1–9, Ctrl+Enter, Esc), everything reachable by keyboard
+- **Share** on mobile (Web Share), keyboard shortcuts (Space, R, V, O, 1–9, Ctrl+Enter, Esc), everything reachable by keyboard
 - **Korean / English** pages, **PWA** (install to home screen, works offline)
 - Guide and shortcuts, FAQ, privacy policy, licenses and sitemap pages
 - **Security policy**: the browser stops the page from sending data to other servers. In browsers that support it, the same policy covers the worker that processes your image

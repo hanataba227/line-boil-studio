@@ -36,6 +36,8 @@ interface Props {
   state: VariationState
   frames: VariationFrames
   playing: boolean
+  /** 키보드로 원본을 보는 중. 모든 칸에 보여 준다 */
+  showOriginal: boolean
   /** 만드는 중에는 새로 섞기를 막는다 */
   busy: boolean
   /** 받을 칸을 체크할 수 있는가 (샘플이면 아니다) */
@@ -213,7 +215,7 @@ export default function VariationGrid(p: Props) {
                     }}
                     className={cx('absolute inset-0 h-full w-full rounded-art', !ready && 'invisible')}
                   />
-                  {comparing === cell.key && <Original image={image} params={params} />}
+                  {(comparing === cell.key || p.showOriginal) && <Original image={image} params={params} />}
                 </span>
                 <span className={cx('mt-1.5', aside ? 'grid min-h-11 content-center pl-11 text-left' : 'block', below && 'pb-11')}>
                   <span className="line-clamp-2 leading-snug">{current ? `${text} (${t.compare.current})` : text}</span>

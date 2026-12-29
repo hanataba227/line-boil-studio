@@ -20,6 +20,8 @@ interface Props {
   seed: number
   hold: HoldMask
   playing: boolean
+  /** 키보드로 원본을 보는 중 */
+  showOriginal: boolean
   /** 파일을 끌어오는 중 */
   dragging: boolean
   /** 그림이 화면 위로 벗어나면 작은 미리보기를 붙인다 (세부 설정이 아래로 펼쳐져 있을 때) */
@@ -215,7 +217,7 @@ export default function Stage(p: Props) {
                 error && 'invisible',
               )}
             />
-            {original && <Original image={image} params={params} />}
+            {(original || p.showOriginal) && <Original image={image} params={params} />}
           </div>
         </div>
       </div>

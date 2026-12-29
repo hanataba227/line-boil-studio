@@ -31,6 +31,7 @@ function setup(state: VariationState, extra: Partial<Parameters<typeof Variation
       state={state}
       frames={{}}
       playing
+      showOriginal={false}
       busy={false}
       selectable
       {...handlers}
@@ -48,6 +49,11 @@ describe('VariationGrid', () => {
     expect(within(cells[0]).getByRole('button')).toHaveAttribute('aria-current', 'true')
     expect(within(cells[0]).getByText('무늬 1 (지금)')).toBeInTheDocument()
     expect(within(cells[1]).getByRole('button')).not.toHaveAttribute('aria-current')
+  })
+
+  it('키보드로 원본을 보는 동안 모든 칸이 원본이다', () => {
+    setup(seedState(), { showOriginal: true })
+    expect(screen.getAllByAltText('원본 그림')).toHaveLength(4)
   })
 
   it('칸을 누르면 그 칸 순서로 적용 콜백', () => {

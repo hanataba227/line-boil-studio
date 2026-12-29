@@ -43,9 +43,9 @@ const HoldScreen = lazy(loadHold)
 /** 안내를 보여 주는 시간. 긴 문장은 읽을 만큼 더 둔다 */
 const noticeMs = (text: string) => Math.max(3500, text.length * 80)
 /** 세부 설정이 아래로 펼쳐져 작은 미리보기가 붙는 화면 (tailwind.config.js의 mini) */
-const MINI = '(max-width: 69.9999em) and (min-height: 37.5em)'
+const MINI = '(max-width: 79.99em) and (min-height: 37.5em)'
 /** 세부 설정을 오른쪽에 따로 펼치는 화면 (tailwind.config.js의 roomy) */
-const ROOMY = '(min-width: 70em)'
+const ROOMY = '(min-width: 80em)'
 const NAV_LINK = 'flex min-h-11 items-center hover:text-ink'
 
 type Tab = 'wobble' | 'file' | 'tools'
@@ -76,6 +76,8 @@ export default function App() {
     clearError()
     setPlaying((p) => !p)
   }, [clearError])
+  /** O 키를 누르고 있다 */
+  const [showOriginal, setShowOriginal] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [tab, setTab] = useState<Tab>('wobble')
   const [batchOpen, setBatchOpen] = useState(false)
@@ -243,6 +245,7 @@ export default function App() {
       else newPattern()
     },
     toggleCompare: () => (vars.open ? closeCompare() : openCompare()),
+    showOriginal: setShowOriginal,
     applyCell,
     get,
     cancel: output.cancel,
@@ -392,7 +395,8 @@ export default function App() {
               'grid items-start px-8 wide:min-h-[calc(100vh-4.5rem)] wide:grid-cols-[minmax(0,1fr)_min(23.75rem,50%)] wide:gap-x-[4.5rem] narrow:grid-cols-[minmax(0,1fr)] narrow:gap-4 narrow:px-5',
               // 넓은 화면: 1행 제목부터 세부 설정까지, 2행 버튼, 3행 그 아래 줄. 그림은 1~2행에, 그림 밑의 줄은 3행에 맞춘다
               'roomy:grid-rows-[auto_auto_auto_1fr] roomy:pt-[min(3vh,2.5rem)]',
-              settingsOpen && 'roomy:gap-x-[clamp(2rem,calc((100vw_-_70rem)_/_4),4.5rem)]',
+              // 패널이 차지한 만큼 사이를 좁혀 그림의 크기를 지킨다
+              settingsOpen && 'roomy:gap-x-[clamp(1.5rem,calc(100vw_-_79.5rem),4.5rem)]',
             )}
           >
             <div ref={stageRef} className="min-w-0 wide:h-full roomy:row-span-4 roomy:grid roomy:grid-cols-[minmax(0,1fr)] roomy:grid-rows-subgrid">
@@ -403,6 +407,7 @@ export default function App() {
                 seed={seed}
                 hold={hold}
                 playing={playing && !holdLayer.open}
+                showOriginal={showOriginal}
                 dragging={input.dragging}
                 mini={settingsOpen && settingsSeen}
                 onTogglePlay={togglePlay}
@@ -421,6 +426,7 @@ export default function App() {
                       state={vars}
                       frames={frames}
                       playing={playing}
+                      showOriginal={showOriginal}
                       busy={state.isProcessing}
                       selectable={!!imageFile}
                       onApply={applyCell}

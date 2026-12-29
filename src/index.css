@@ -70,7 +70,7 @@
 }
 
 /* 작은 미리보기가 위쪽에 붙어 있는 동안 */
-@media (max-width: 69.9999em) and (min-height: 37.5em) {
+@media (max-width: 79.99em) and (min-height: 37.5em) {
   html[data-mini] {
     scroll-padding-top: 174px;
   }
