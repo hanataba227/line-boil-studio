@@ -5,21 +5,39 @@
  * - 'long1080': 긴 변이 1080px보다 크면 줄인다 (작은 그림은 키우지 않는다)
  * - 'print300': EXIF DPI가 있으면 같은 인쇄 크기를 300 DPI로 출력하도록 환산
  *   (DPI 정보가 없으면 원본 크기)
+ * - 'line', 'discord': 스티커 크기에 꼭 맞춘다 (작은 그림은 키운다)
  * - 어느 경우든 긴 변이 MAX_OUTPUT_PX를 넘으면 비율 유지하며 축소
  */
 
 import { MAX_OUTPUT_PX } from '../constants/presets'
-import type { OutputScale } from '../types'
+import type { OutputScale, StickerScale } from '../types'
 
 export const TARGET_DPI = 300
 export const LONG_PX = 1080
 
-/** 화면에 나오는 순서 */
-export const OUTPUT_SCALES: readonly OutputScale[] = [1, 'long1080', 0.75, 0.5, 0.25, 'print300']
+/**
+ * 스티커가 들어갈 크기 (px). 2026-12-30 공식 안내에서 확인
+ * LINE은 이 안에 들어가고 한 변이 270 이상이면 된다. 꽉 채우면 늘 맞는다. Discord는 꼭 이 크기여야 한다
+ */
+export const STICKER_BOX: Record<StickerScale, { w: number; h: number }> = {
+  line: { w: 320, h: 270 },
+  discord: { w: 320, h: 320 },
+}
+export const isSticker = (s: OutputScale): s is StickerScale => s === 'line' || s === 'discord'
+
+/** 그림을 스티커 크기에 꽉 채우는 배율 */
+export const stickerFactor = (w: number, h: number, scale: StickerScale) =>
+  Math.min(STICKER_BOX[scale].w / w, STICKER_BOX[scale].h / h)
+
+export type ScaleOption = Exclude<OutputScale, StickerScale>
+
+/** 화면에 나오는 순서. 스티커 크기는 용도로만 고른다 */
+export const OUTPUT_SCALES: readonly ScaleOption[] = [1, 'long1080', 0.75, 0.5, 0.25, 'print300']
 
 /** 링크와 크기 선택 상자의 글자 → 값 (모르는 글자면 null) */
 export function parseScale(text: string | null): OutputScale | null {
-  return OUTPUT_SCALES.find((s) => String(s) === text) ?? null
+  const all: OutputScale[] = [...OUTPUT_SCALES, 'line', 'discord']
+  return all.find((s) => String(s) === text) ?? null
 }
 
 export function calcOutputSize(
@@ -33,6 +51,8 @@ export function calcOutputSize(
     factor = dpi && dpi > 0 ? TARGET_DPI / dpi : 1
   } else if (scale === 'long1080') {
     factor = Math.min(1, LONG_PX / Math.max(origW, origH))
+  } else if (isSticker(scale)) {
+    factor = stickerFactor(origW, origH, scale)
   } else {
     factor = scale
   }

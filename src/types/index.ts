@@ -47,8 +47,11 @@ export type OutputFormat = 'GIF' | 'APNG' | 'MP4' | 'PNG_SEQ' | 'SPRITE'
 /** 스프라이트 시트 배치: 격자(정사각형에 가깝게) / 가로 한 줄 */
 export type SpriteLayout = 'grid' | 'row'
 
-/** 출력 크기: 원본 대비 배율, 긴 변 1080px까지(작으면 그대로), 또는 EXIF DPI 기준 300 DPI 환산 */
-export type OutputScale = 1 | 0.75 | 0.5 | 0.25 | 'long1080' | 'print300'
+/** 크기가 정해져 있는 스티커 (utils/dpi.ts의 STICKER_BOX) */
+export type StickerScale = 'line' | 'discord'
+
+/** 출력 크기: 원본 대비 배율, 긴 변 1080px까지(작으면 그대로), EXIF DPI 기준 300 DPI 환산, 또는 스티커 크기 */
+export type OutputScale = 1 | 0.75 | 0.5 | 0.25 | 'long1080' | 'print300' | StickerScale
 
 export type Background = 'white' | 'transparent' | 'color'
 
@@ -97,6 +100,8 @@ export interface ExportResult {
   width: number
   height: number
   fitted?: Fitted
+  /** 배경이 투명해야 하는 곳에 쓰려는데 그림에 투명한 곳이 없는가 */
+  solid?: boolean
 }
 
 /** "다시 받기"로 다시 저장할 수 있게 남겨 둔 파일 */
@@ -114,6 +119,7 @@ export interface SavedFile {
   fitted?: Fitted
   /** 골라 받은 파일 가운데 한도에 맞춰 줄인 개수 */
   fittedCount?: number
+  solid?: boolean
 }
 
 /** 프리셋에 담기는 값: 효과 + 떨림 방식. 출력 설정은 담지 않는다 */

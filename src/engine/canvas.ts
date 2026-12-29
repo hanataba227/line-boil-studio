@@ -5,8 +5,8 @@
  * 그래서 해상도가 달라도 그림 위치와 떨림 패턴이 같다.
  */
 
-import type { CanvasRatio, ImageFile, ProcessingParams } from '../types'
-import { LONG_PX, calcOutputSize, fitWithin } from '../utils/dpi'
+import type { CanvasRatio, ImageFile, ProcessingParams, StickerScale } from '../types'
+import { LONG_PX, calcOutputSize, fitWithin, isSticker, stickerFactor } from '../utils/dpi'
 
 type FixedRatio = Exclude<CanvasRatio, 'original'>
 
@@ -102,6 +102,20 @@ function placeLong(imgW: number, imgH: number, padding: number, long: number): P
   return { width: w + 2 * pad, height: h + 2 * pad, x: pad, y: pad, w, h, factor }
 }
 
+/** 여백까지 합쳐 스티커 크기에 꽉 채운다. 어디서 줄여도 흐려지지 않게 짝수로 맞춘다 */
+function placeSticker(imgW: number, imgH: number, padding: number, scale: StickerScale): Placement {
+  const boxW = imgW + 2 * padding
+  const boxH = imgH + 2 * padding
+  const factor = stickerFactor(boxW, boxH, scale)
+  const even = (v: number) => Math.max(2, 2 * Math.round((v * factor) / 2))
+  const width = even(boxW)
+  const height = even(boxH)
+  const inner = (side: number, img: number) => Math.max(1, Math.min(side, Math.round(img * factor)))
+  const w = padding ? inner(width, imgW) : width
+  const h = padding ? inner(height, imgH) : height
+  return { width, height, x: Math.floor((width - w) / 2), y: Math.floor((height - h) / 2), w, h, factor }
+}
+
 /**
  * 최종 출력 배치
  * @param long 용량을 맞추려고 더 줄일 때의 긴 변 (outputScale이 long1080일 때만)
@@ -109,6 +123,7 @@ function placeLong(imgW: number, imgH: number, padding: number, long: number): P
 export function outputPlacement(img: ImageFile, p: ProcessingParams, long = LONG_PX): Placement {
   if (p.canvasRatio === 'original') {
     if (p.outputScale === 'long1080') return placeLong(img.width, img.height, p.padding, long)
+    if (isSticker(p.outputScale)) return placeSticker(img.width, img.height, p.padding, p.outputScale)
     const { w, h } = calcOutputSize(img.width, img.height, img.dpi, p.outputScale)
     return placeOriginal(img.width, w, h, p.padding)
   }

@@ -47,8 +47,10 @@ export interface EncodeOptions {
   transparent: boolean
   /** APNG 256색 모드 */
   compact: boolean
-  /** GIF가 이보다 크면 눈에 띄지 않는 색 차이를 줄인다 */
+  /** 이보다 크면 색을 줄인다 (GIF와 APNG) */
   maxBytes?: number
+  /** APNG 반복 횟수. 없으면 끝없이 */
+  loops?: number
   /** PNG 프레임 파일 이름 앞부분 */
   name: string
   spriteLayout: SpriteLayout
@@ -120,26 +122,46 @@ function encodeGif(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData,
   return easeGif({ width: w, height: h, delay, palette, frames: kept }, bytes, maxBytes)
 }
 
-function encodeApng(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): Uint8Array {
-  const { width, height, spec, seed, transparent, compact } = req
-  let writer: ApngWriter | null = null
-  let map: ReturnType<typeof colorMapper> | null = null
+/** 한도를 넘는 APNG를 줄일 때의 색 수. 앞의 것부터 써 보고 들어오면 멈춘다 */
+const COLOR_STEPS = [256, 128, 64, 32]
 
-  forEachFrame(src, spec, seed, (frame, i) => {
-    if (compact) {
-      if (!writer || !map) {
-        const palette = quantize(frame.data, 256, { format: transparent ? 'rgba4444' : 'rgb565' })
-        writer = new ApngWriter({ width, height, frameCount: spec.frameCount, delayMs: 1000 / req.fps, palette })
-        map = colorMapper(frame.data, palette, transparent)
-      }
-      writer.addFrame(map(frame.data))
-    } else {
-      writer ??= new ApngWriter({ width, height, frameCount: spec.frameCount, delayMs: 1000 / req.fps })
-      writer.addFrame(frame.data)
+function encodeApng(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post) {
+  const { width, height, spec, seed, fps, loops, transparent, compact, maxBytes } = req
+  /** colors가 null이면 원래 색 그대로 */
+  const start = (colors: number | null) => {
+    let writer: ApngWriter | null = null
+    let map: ReturnType<typeof colorMapper> | null = null
+    return {
+      add(data: Uint8ClampedArray) {
+        if (!writer) {
+          const palette = colors ? quantize(data, colors, { format: transparent ? 'rgba4444' : 'rgb565' }) : undefined
+          writer = new ApngWriter({ width, height, frameCount: spec.frameCount, fps, loops, palette })
+          map = palette ? colorMapper(data, palette, transparent) : null
+        }
+        writer.addFrame(map ? map(data) : data)
+      },
+      finish: () => writer!.finish(),
     }
+  }
+
+  const first = start(compact ? COLOR_STEPS[0] : null)
+  // 줄일 때 쓰려고 모아 둔다. 한도가 있는 것은 작은 스티커뿐이다
+  const kept: Uint8ClampedArray[] | null = maxBytes ? [] : null
+  forEachFrame(src, spec, seed, (frame, i) => {
+    kept?.push(frame.data.slice())
+    first.add(frame.data)
     post({ type: 'progress', done: i + 1, total: spec.frameCount })
   })
-  return writer!.finish()
+  let best = { bytes: first.finish(), eased: false }
+  if (!kept || !maxBytes) return best
+  for (const colors of compact ? COLOR_STEPS.slice(1) : COLOR_STEPS) {
+    if (best.bytes.length <= maxBytes) break
+    const next = start(colors)
+    for (const data of kept) next.add(data)
+    const bytes = next.finish()
+    if (bytes.length < best.bytes.length) best = { bytes, eased: true }
+  }
+  return best
 }
 
 /** 프레임 번호 → 001, 002 … */
@@ -218,7 +240,7 @@ export async function executeJob(req: JobRequest, post: Post): Promise<void> {
     } else if (req.format === 'SPRITE') {
       bytes = encodeSprite(req, src, post)
     } else if (req.format === 'APNG') {
-      bytes = encodeApng(req, src, post)
+      ;({ bytes, eased } = encodeApng(req, src, post))
     } else {
       ;({ bytes, eased } = encodeGif(req, src, post))
     }

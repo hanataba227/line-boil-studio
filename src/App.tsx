@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import type { ImageFile, ProcessingParams } from './types'
 import { matchesPreset } from './constants/presets'
 import { outputDims } from './engine/encoder'
+import { fitPurpose } from './constants/purposes'
 import { randomSeed } from './engine/rng'
 import { initState, reducer } from './state/reducer'
 import { HoldMask } from './state/hold-mask'
@@ -16,6 +17,7 @@ import { SECTION_HASH, useReceivedLink } from './hooks/useReceivedLink'
 import { useShortcuts } from './hooks/useShortcuts'
 import { VARIATION_LARGE_PX, VARIATION_PX, useVariationFrames } from './hooks/useVariationFrames'
 import { SAMPLES, type SampleId } from './samples'
+import { isSticker } from './utils/dpi'
 import { inAppBrowser } from './utils/in-app'
 import { matches, reducedMotion, scrollToElement } from './utils/motion'
 import { track } from './analytics'
@@ -62,6 +64,8 @@ export default function App() {
     initState(initialSettings(window.location.hash, randomSeed())),
   )
   const { params, seed, imageFile } = state
+  /** 용도의 규격에 맞춘 설정. 그림을 보여 주는 곳에 쓰고, 고르는 곳에는 params를 쓴다 */
+  const fit = useMemo(() => fitPurpose(params), [params])
   const [vars, varDispatch] = useReducer(variationReducer, initialVariations)
   const custom = useCustomPresets()
   const [inApp] = useState(() => inAppBrowser())
@@ -183,12 +187,12 @@ export default function App() {
   }, [tidy])
 
   const items = useMemo(
-    () => (vars.open ? vars.cells.map((c) => ({ key: c.key, params: cellParams(c, params), seed: c.seed })) : []),
+    () => (vars.open ? vars.cells.map((c) => ({ key: c.key, params: fitPurpose(cellParams(c, params)), seed: c.seed })) : []),
     [vars.open, vars.cells, params],
   )
   const { frames } = useVariationFrames(
     shown,
-    params,
+    fit,
     items,
     vars.cells.length <= 4 ? VARIATION_LARGE_PX : VARIATION_PX,
     hold,
@@ -334,9 +338,10 @@ export default function App() {
     const wobble = activePreset
       ? t.presets[activePreset].name + (activeLevel ? ` (${t.wobbles.level} ${t.wobbles.levels[activeLevel]})` : '')
       : (mine?.name ?? t.wobbles.customShort)
-    const scale = t.output.scaleLabel(params.outputScale)
+    const { outputScale } = params
+    const scale = isSticker(outputScale) ? t.purpose.names[outputScale] : t.output.scaleLabel(outputScale)
     const size =
-      params.canvasRatio === 'original'
+      params.canvasRatio === 'original' || isSticker(outputScale)
         ? scale
         : `${params.canvasRatio} ${params.canvasSize === 'sns' ? t.output.sizeSns : scale}`
     return t.batch.summary(wobble, t.output.formatLabel(params.outputFormat), size)
@@ -398,7 +403,7 @@ export default function App() {
               <Stage
                 image={shown}
                 sample={imageFile ? null : sample}
-                params={params}
+                params={fit}
                 seed={seed}
                 hold={hold}
                 playing={playing && !holdLayer.open}
@@ -631,7 +636,7 @@ export default function App() {
         <Suspense fallback={null}>
           <HoldScreen
             image={shown}
-            params={params}
+            params={fit}
             seed={seed}
             playing={playing}
             hold={hold}

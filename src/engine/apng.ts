@@ -119,7 +119,10 @@ export interface ApngOptions {
   width: number
   height: number
   frameCount: number
-  delayMs: number
+  /** 1초에 보여 줄 장수 */
+  fps: number
+  /** 반복 횟수. 0이면 끝없이 */
+  loops?: number
   /** 지정하면 인덱스 컬러(팔레트, RGBA 항목) 모드 */
   palette?: number[][]
 }
@@ -132,7 +135,7 @@ export class ApngWriter {
 
   constructor(opts: ApngOptions) {
     this.opts = opts
-    const { width, height, frameCount, palette } = opts
+    const { width, height, frameCount, loops = 0, palette } = opts
     this.parts.push(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]))
     const ihdr = new Uint8Array(13)
     const v = new DataView(ihdr.buffer)
@@ -141,7 +144,7 @@ export class ApngWriter {
     ihdr[8] = 8 // bit depth
     ihdr[9] = palette ? 3 : 6 // indexed : RGBA
     this.parts.push(chunk('IHDR', ihdr))
-    this.parts.push(chunk('acTL', u32(frameCount, 0)))
+    this.parts.push(chunk('acTL', u32(frameCount, loops)))
     if (palette) {
       const plte = new Uint8Array(palette.length * 3)
       const trns = new Uint8Array(palette.length)
@@ -156,7 +159,7 @@ export class ApngWriter {
 
   /** @param pixels RGBA(풀컬러) 또는 팔레트 인덱스(인덱스 모드) */
   addFrame(pixels: Uint8Array | Uint8ClampedArray): void {
-    const { width, height, delayMs, palette } = this.opts
+    const { width, height, fps, palette } = this.opts
     const raw =
       palette
         ? filterIndexed(pixels as Uint8Array, width, height)
@@ -171,7 +174,9 @@ export class ApngWriter {
     v.setUint32(8, height)
     v.setUint32(12, 0)
     v.setUint32(16, 0)
-    v.setUint16(20, Math.min(65535, Math.round(delayMs)))
+    // 장마다 반올림하면 1초가 996ms가 되기도 한다. 시작하는 시각을 반올림해 합을 맞춘다
+    const at = (i: number) => Math.round((i * 1000) / fps)
+    v.setUint16(20, Math.min(65535, at(this.frame + 1) - at(this.frame)))
     v.setUint16(22, 1000)
     fctl[24] = 0 // dispose: none
     fctl[25] = 0 // blend: source (프레임이 이전 프레임을 완전히 대체)

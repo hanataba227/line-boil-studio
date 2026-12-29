@@ -1,4 +1,5 @@
-import type { OutputScale, PresetId } from '../types'
+import type { PresetId } from '../types'
+import type { ScaleOption } from '../utils/dpi'
 import type { PurposeId } from '../constants/purposes'
 import type { Lang } from '../langs'
 
@@ -177,6 +178,8 @@ export const ko = {
       x: 'X',
       instagram: '인스타그램 피드',
       reels: '릴스와 쇼츠',
+      line: 'LINE 스티커',
+      discord: 'Discord 스티커',
       editor: '편집 프로그램',
     } satisfies Record<PurposeId, string>,
     hints: {
@@ -184,7 +187,17 @@ export const ko = {
       x: '그림을 자르지 않아요. 긴 변이 1080px보다 크면 줄이고, GIF가 크면 X에 맞게 더 줄여요.',
       instagram: '인스타그램에는 MP4로 올리세요. 모자란 쪽은 배경색으로 채워요.',
       reels: '스토리에도 맞는 세로 영상이에요.',
+      discord: '서버 스티커에 맞는 크기와 용량으로 받아요. 그림의 빈 곳은 투명하게 둬요.',
     },
+    /** frames가 없으면 칸마다 장수가 다르다 */
+    lineHint: (seconds: number, frames?: number, loops = 1) =>
+      `움직이는 스티커에 맞춰 투명한 배경으로 받아요. ${frames ? `그림 ${frames}장${loops > 1 ? `을 ${loops}번 반복해` : '으로'} ` : ''}${seconds}초 동안 움직여요.`,
+    /** 고른 속도와 장수가 규격에 맞지 않아 바꿀 때 */
+    timed: (place: string, frames: number, fps?: number) =>
+      `${place}에 맞게 ${fps ? `1초에 ${fps}장씩, 모두` : '그림'} ${frames}장으로 만들어요.`,
+    /** 투명해야 하는데 그림에 배경이 있을 때 */
+    lineSolid: '그림에 배경이 있어요. LINE 스티커는 배경이 투명해야 하니 배경을 지운 PNG를 넣어 주세요.',
+    solid: '배경이 투명하지 않아요',
     editorHint: (frames: number, fps: number) =>
       `그림 ${frames}장을 PNG로 받아요. 편집 프로그램에서 1초에 ${fps}장으로 맞추고 반복하세요.`,
     /** 장수와 속도가 다른 칸을 골라 받을 때 */
@@ -195,11 +208,15 @@ export const ko = {
     mp4Failed: '이 브라우저에서는 이 크기의 MP4를 만들 수 없어요. 다른 브라우저에서 열어 주세요.',
     enlarged: (f: number) => `그림이 작아 ${f.toFixed(1)}배로 키워요. 더 큰 그림을 넣으면 선명해요.`,
     xTransparent: 'X에서는 투명한 곳이 다르게 보일 수 있어요. 배경색을 골라 두면 안전해요.',
-    /** X의 한도에 맞춰 줄였을 때 */
-    xEased: 'X에 맞게 비슷한 색을 줄여 만들었어요.',
-    xResized: (size: string) => `X에 맞게 크기를 줄여 만들었어요 (${size}).`,
-    xFitted: 'X에 맞게 줄여 만들었어요',
-    xSomeFitted: (n: number) => `이 중 ${n}개는 X에 맞게 줄여 만들었어요.`,
+    /** 올릴 곳의 한도에 맞춰 줄였을 때 */
+    eased: (place: string) => `${place}에 맞게 비슷한 색을 줄여 만들었어요.`,
+    resized: (place: string, size: string) => `${place}에 맞게 크기를 줄여 만들었어요 (${size}).`,
+    fitted: (place: string) => `${place}에 맞게 줄여 만들었어요`,
+    someFitted: (place: string, n: number) => `이 중 ${n}개는 ${place}에 맞게 줄여 만들었어요.`,
+    /** 스티커를 줄여도 클 때 */
+    big: (place: string) => `${place}에 올리기에는 너무 커요`,
+    simpler: '더 단순한 그림으로 만들어 보세요.',
+    someBig: (place: string, n: number) => `이 중 ${n}개는 ${place}에 올리기에는 너무 커요.`,
     /** 만든 GIF가 클 때 */
     xApp: 'X 앱에는 올라가지 않을 수 있어요.',
     xMax: 'X에 올리기에는 너무 커요.',
@@ -236,7 +253,7 @@ export const ko = {
     sizeKind: '크기 기준',
     sizeSns: 'SNS 권장 크기',
     sizeImage: '그림 해상도',
-    scaleLabel: (s: OutputScale) =>
+    scaleLabel: (s: ScaleOption) =>
       s === 1 ? '원본 (100%)' : s === 'long1080' ? '긴 변 1080px까지' : s === 'print300' ? '300 DPI 환산' : `${s * 100}%`,
     noDpi: ' (DPI 정보 없음)',
     /** 파일 이름, 원본 크기, DPI */

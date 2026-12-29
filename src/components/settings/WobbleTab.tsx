@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ImageFile, ProcessingParams } from '../../types'
 import { LINE_SENSITIVITY_LIMITS, PARAM_LIMITS } from '../../constants/presets'
+import { PLACES, findPurpose, fitPurpose, isPlace } from '../../constants/purposes'
 import { useLineMap } from '../../hooks/useLineMap'
 import { useT } from '../../i18n'
 import { Button } from '../ui/Button'
@@ -22,6 +23,9 @@ const percent = (v: number) => `${Math.round(v * 100)}%`
 export default function WobbleTab({ params: p, image, onChange, children }: Props) {
   const t = useT()
   const { lines } = useLineMap(image, p)
+  const purpose = findPurpose(p)
+  const fit = fitPurpose(p)
+  const timed = isPlace(purpose) && (fit.fps !== p.fps || fit.frameCount !== p.frameCount)
   const old = p.lineOnly && p.lineVer === 1
   const noLines = p.lineOnly && !old && lines?.image === image && lines.map.empty
   return (
@@ -64,6 +68,7 @@ export default function WobbleTab({ params: p, image, onChange, children }: Prop
         text={t.params.frameCountValue(p.frameCount)}
         onChange={(frameCount) => onChange({ frameCount })}
       />
+      {timed && <p className="-mt-2 text-sm">{t.purpose.timed(PLACES[purpose].name, fit.frameCount, fit.fps === p.fps ? undefined : fit.fps)}</p>}
       <div>
         <p className="mb-1.5 text-ink">{t.params.style}</p>
         <Choice
@@ -76,7 +81,7 @@ export default function WobbleTab({ params: p, image, onChange, children }: Prop
           ]}
           onChange={(style) => onChange({ style })}
         />
-        {p.style === 'smooth' && p.frameCount < 6 && <p className="mt-1.5 text-sm">{t.params.smoothWarn}</p>}
+        {p.style === 'smooth' && fit.frameCount < 6 && <p className="mt-1.5 text-sm">{t.params.smoothWarn}</p>}
       </div>
       <div>
         <Check label={t.params.lineOnly} checked={p.lineOnly} onChange={(lineOnly) => onChange({ lineOnly })} />

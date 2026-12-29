@@ -1,21 +1,23 @@
 import { describe, it, expect } from 'vitest'
 import { START_PARAMS } from '../presets'
-import { PURPOSES, findPurpose } from '../purposes'
+import { PURPOSES, byteLimit, findPurpose, fitPurpose, lineTiming, type PurposeId } from '../purposes'
+
+const using = (id: PurposeId, more = {}) => ({ ...START_PARAMS, ...PURPOSES.find((p) => p.id === id)!.params, ...more })
 
 describe('용도', () => {
   it('처음 설정은 "기본"이다', () => {
     expect(findPurpose(START_PARAMS)).toBe('default')
   })
 
-  it('고른 용도가 그대로 표시된다 (다섯 묶음이 서로 다르다)', () => {
+  it('고른 용도가 그대로 표시된다 (묶음이 서로 다르다)', () => {
     for (const { id, params } of PURPOSES) expect(findPurpose({ ...START_PARAMS, ...params })).toBe(id)
   })
 
   it('다른 용도의 값이나 예전 값이 남지 않는다', () => {
     const odd = { ...START_PARAMS, canvasFit: 'crop', canvasSize: 'image', outputScale: 0.25 } as const
-    for (const { params } of PURPOSES) {
+    for (const { id, params } of PURPOSES) {
       const p = { ...odd, ...params }
-      expect(p).toMatchObject({ canvasFit: 'pad', canvasSize: 'sns' })
+      expect(p).toMatchObject({ canvasFit: 'pad', canvasSize: id === 'discord' ? 'image' : 'sns' })
       expect(p.outputScale).not.toBe(0.25)
     }
   })
@@ -37,5 +39,51 @@ describe('용도', () => {
       expect(params).not.toHaveProperty('padding')
       expect(findPurpose({ ...START_PARAMS, ...params, background: 'transparent', padding: 128 })).toBe(id)
     }
+  })
+})
+
+describe('스티커 규격', () => {
+  const speeds = Array.from({ length: 24 }, (_, i) => i + 1)
+
+  it('LINE: 어떤 속도를 골라도 5~20장이고, 한 번이 정수 초이고, 반복까지 합쳐 4초다', () => {
+    for (const speed of speeds) {
+      const { fps, frameCount, loops } = lineTiming(speed)
+      expect(frameCount).toBeGreaterThanOrEqual(5)
+      expect(frameCount).toBeLessThanOrEqual(20)
+      expect([1, 2, 3, 4]).toContain(frameCount / fps)
+      expect((frameCount / fps) * loops).toBe(4)
+      expect(Math.abs(fps - speed)).toBeLessThanOrEqual(speed > 20 ? speed - 20 : 1)
+    }
+  })
+
+  it('Discord: 느리고 장수가 많아도 5초를 넘지 않고, 고른 장수는 지킨다', () => {
+    for (const fps of speeds) {
+      const fit = fitPurpose(using('discord', { fps, frameCount: 12 }))
+      expect(fit.frameCount).toBe(12)
+      expect(fit.frameCount / fit.fps).toBeLessThanOrEqual(5)
+    }
+    expect(fitPurpose(using('discord', { fps: 8, frameCount: 3 })).fps).toBe(8)
+  })
+
+  it('맞춘 설정은 투명하고, 용도가 그대로이고, 다시 맞춰도 같다', () => {
+    for (const id of ['line', 'discord'] as const) {
+      const fit = fitPurpose(using(id, { background: 'color', apngCompact: true }))
+      expect(fit).toMatchObject({ background: 'transparent', apngCompact: false })
+      expect(findPurpose(fit)).toBe(id)
+      expect(fitPurpose(fit)).toEqual(fit)
+    }
+  })
+
+  it('다른 용도의 설정은 건드리지 않는다', () => {
+    for (const id of ['default', 'x', 'instagram', 'reels', 'editor'] as const) {
+      const p = using(id)
+      expect(fitPurpose(p)).toBe(p)
+    }
+  })
+
+  it('한도가 있는 곳', () => {
+    expect(PURPOSES.map(({ id }) => byteLimit(using(id)))).toEqual([
+      undefined, 5_000_000, undefined, undefined, 1_000_000, 512_000, undefined,
+    ])
   })
 })

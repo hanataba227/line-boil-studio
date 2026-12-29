@@ -35,6 +35,16 @@ export function rasterize(
   return ctx.getImageData(0, 0, canvas.width, canvas.height)
 }
 
+/** 이만큼도 투명하지 않으면 배경이 있는 그림으로 본다 (모서리만 둥근 사진 같은 것) */
+const CLEAR_SHARE = 0.01
+
+/** 그림이 놓인 자리에 투명한 곳이 거의 없는가 (투명 바탕에 그린 것을 넘긴다) */
+export function isSolid({ data, width }: ImageData, { x, y, w, h }: Pick<Placement, 'x' | 'y' | 'w' | 'h'>): boolean {
+  let clear = 0
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (data[(j * width + i) * 4 + 3] < 128) clear++
+  return clear < w * h * CLEAR_SHARE
+}
+
 /** 선 지도용 원본: 배치와 바탕색 없이 그림만 줄인다. side는 lineContrast에 넘긴다 */
 export function rasterizeForLines(image: CanvasImageSource, imgW: number, imgH: number): { img: ImageData; side: number } {
   const { w, h, side } = lineMapSize(imgW, imgH)

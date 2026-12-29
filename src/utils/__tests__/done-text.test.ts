@@ -4,11 +4,11 @@ import { ko } from '../../i18n/ko'
 import { doneText } from '../done-text'
 
 const file = (size: number, more = {}) => ({ blob: { size } as Blob, ...more })
-const x = { forX: true, fewer: true, mp4: true, inApp: false }
+const x = { place: 'x' as const, fewer: true, mp4: true, inApp: false }
 
 describe('다 만든 뒤의 문장', () => {
   it('X용이 아니면 커도 용량만 알린다', () => {
-    expect(doneText(file(20_000_000), ko, { ...x, forX: false })).toBe('다 만들었어요 (19.1MB)')
+    expect(doneText(file(20_000_000), ko, { ...x, place: null })).toBe('다 만들었어요 (19.1MB)')
   })
 
   it('X용 GIF는 5,000,000바이트와 15,000,000바이트를 넘을 때 안내가 달라진다', () => {
@@ -43,6 +43,20 @@ describe('다 만든 뒤의 문장', () => {
     expect(doneText(file(6_000_000, resized), ko, x)).toContain('X 앱에는 올라가지')
     expect(doneText(file(8_000_000, { done: 3, failed: 0, sizes: [1, 2, 3], fittedCount: 2 }), ko, x)).toBe(
       '3개를 만들었어요. 이 중 2개는 X에 맞게 줄여 만들었어요.',
+    )
+  })
+
+  it('스티커는 자기 한도로 판단하고, 배경이 있다는 말이 먼저다', () => {
+    const line = { ...x, place: 'line' as const }
+    const discord = { ...x, place: 'discord' as const }
+    expect(doneText(file(900_000), ko, line)).toBe('다 만들었어요 (879KB)')
+    expect(doneText(file(900_000), ko, discord)).toBe(
+      '다 만들었어요 (879KB). Discord에 올리기에는 너무 커요. 더 단순한 그림으로 만들어 보세요.',
+    )
+    expect(doneText(file(300_000, { fitted: { eased: true } }), ko, discord)).toContain('Discord에 맞게 비슷한 색을')
+    expect(doneText(file(300_000, { fitted: { eased: true }, solid: true }), ko, line)).toMatch(/\)\. 그림에 배경이 있어요\./)
+    expect(doneText(file(9_000_000, { done: 2, failed: 0, sizes: [1, 2_000_000] }), ko, line)).toBe(
+      '2개를 만들었어요. 이 중 1개는 LINE에 올리기에는 너무 커요.',
     )
   })
 

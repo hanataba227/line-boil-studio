@@ -165,6 +165,8 @@ export const ja: Messages = {
       x: 'X',
       instagram: 'Instagramフィード',
       reels: 'リールとショート',
+      line: 'LINEスタンプ',
+      discord: 'Discordスタンプ',
       editor: '動画編集ソフト',
     },
     hints: {
@@ -172,7 +174,15 @@ export const ja: Messages = {
       x: '絵は切り取りません。長い辺が1080pxより大きい場合は縮小し、GIFが大きすぎるときはXに合わせてさらに縮小します。',
       instagram: 'InstagramにはMP4で投稿してください。足りない部分は背景色で埋めます。',
       reels: 'ストーリーズにも合う縦長の動画です。',
+      discord: 'サーバースタンプに合うサイズと容量で保存します。絵のない部分は透明です。',
     },
+    lineHint: (seconds, frames, loops = 1) =>
+      `アニメーションスタンプに合わせて、透明な背景で保存します。${
+        frames ? `${frames}枚の絵${loops > 1 ? `を${loops}回くり返して` : 'で'}、` : ''
+      }${seconds}秒間動きます。`,
+    timed: (place, frames, fps) => `${place}に合わせて、${fps ? `1秒に${fps}枚、全部で` : ''}${frames}枚の絵で作ります。`,
+    lineSolid: '絵に背景があります。LINEスタンプは背景を透明にする必要があるため、背景を消したPNGを使ってください。',
+    solid: '背景が透明ではありません',
     editorHint: (frames, fps) => `${frames}枚の絵をPNGで保存します。編集ソフトで1秒に${fps}枚に合わせ、くり返し再生にしてください。`,
     editorMixed: '選んだマスごとに枚数と速さが違います。編集ソフトでファイル名のfpsの数字に合わせ、くり返し再生にしてください。',
     custom: '自分で選んだ設定です。',
@@ -181,10 +191,13 @@ export const ja: Messages = {
     mp4Failed: 'このブラウザではこのサイズのMP4を作れません。別のブラウザで開いてください。',
     enlarged: (f) => `絵が小さいため、${f.toFixed(1)}倍に拡大します。もっと大きな画像を使うと、くっきりします。`,
     xTransparent: 'Xでは透明な部分の見え方が変わることがあります。背景色を選んでおくと安心です。',
-    xEased: 'Xに合わせて、目立たない色の違いを減らしました。',
-    xResized: (size) => `Xに合わせて縮小しました（${size}）。`,
-    xFitted: 'Xに合わせて縮小しました',
-    xSomeFitted: (n) => `このうち${n}個は、Xに合わせて縮小しました。`,
+    eased: (place) => `${place}に合わせて、目立たない色の違いを減らしました。`,
+    resized: (place, size) => `${place}に合わせて縮小しました（${size}）。`,
+    fitted: (place) => `${place}に合わせて小さくしました`,
+    someFitted: (place, n) => `このうち${n}個は、${place}に合わせて小さくしました。`,
+    big: (place) => `${place}に投稿するには大きすぎます`,
+    simpler: 'もっとシンプルな絵で試してみてください。',
+    someBig: (place, n) => `このうち${n}個は、${place}に投稿するには大きすぎます。`,
     xApp: 'Xのアプリでは投稿できないことがあります。',
     xMax: 'Xに投稿するには大きすぎます。',
     xSmaller: (fewer, mp4) =>

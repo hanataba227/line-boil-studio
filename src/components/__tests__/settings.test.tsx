@@ -11,6 +11,13 @@ vi.mock('../../engine/lines', () => ({
   lineMapFor: async (): Promise<LineMap> => ({ data: new Uint8Array(1), w: 1, h: 1, empty: lineMap.empty }),
 }))
 
+const solid = { value: false }
+vi.mock('../../engine/image', () => ({
+  loadImage: async () => ({}),
+  rasterize: () => ({}),
+  isSolid: () => solid.value,
+}))
+
 const img: ImageFile = { name: 'cat', width: 800, height: 600, dpi: null, dataUrl: 'data:x', format: 'PNG' }
 
 function file(params: Partial<ProcessingParams> = {}, image: ImageFile | null = img) {
@@ -37,7 +44,7 @@ describe('파일 묶음: 용도', () => {
     mp4()
     const onChange = file({ background: 'transparent', padding: 20 })
     expect(purposes().getByRole('radio', { name: '기본' })).toBeChecked()
-    expect(purposes().getAllByRole('radio')).toHaveLength(5)
+    expect(purposes().getAllByRole('radio')).toHaveLength(7)
     fireEvent.click(purposes().getByRole('radio', { name: '릴스와 쇼츠' }))
     expect(onChange).toHaveBeenCalledWith({
       outputFormat: 'MP4',
@@ -56,7 +63,7 @@ describe('파일 묶음: 용도', () => {
 
   it('MP4를 만들 수 없으면 두 용도 대신 이유가 나온다', () => {
     file()
-    expect(purposes().getAllByRole('radio')).toHaveLength(3)
+    expect(purposes().getAllByRole('radio')).toHaveLength(5)
     // 묶음의 설명으로 이어져 있어 화면 낭독에서도 들린다
     expect(screen.getByRole('radiogroup', { name: '용도' })).toHaveAccessibleDescription(
       /^원본 크기로 받아요\. .*인스타그램용은 고를 수 없어요/,
@@ -79,6 +86,33 @@ describe('파일 묶음: 용도', () => {
     expect(screen.getByText('받는 크기 864 × 1080')).toBeInTheDocument()
     expect(screen.getByText(/X에서는 투명한 곳이/)).toBeInTheDocument()
     expect(screen.queryByText(/APNG가 더 깔끔해요/)).not.toBeInTheDocument()
+  })
+
+  it('스티커는 고를 것이 없는 묶음을 감추고, 어떻게 만드는지 알린다', () => {
+    file({ outputFormat: 'APNG', outputScale: 'line' }, { ...img, width: 200, height: 100 })
+    expect(purposes().getByRole('radio', { name: 'LINE 스티커' })).toBeChecked()
+    expect(screen.getByText(/그림 8장을 4번 반복해 4초 동안 움직여요/)).toBeInTheDocument()
+    expect(screen.getByText('받는 크기 320 × 160')).toBeInTheDocument()
+    expect(screen.getByText(/1\.6배로 키워요/)).toBeInTheDocument()
+    for (const name of ['형식', '비율', '크기 기준', '배경']) expect(screen.queryByRole('radiogroup', { name })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: '가장자리 여백' })).toBeEnabled()
+    cleanup()
+    file({ outputFormat: 'APNG', canvasRatio: '1:1', canvasSize: 'image', outputScale: 'discord' })
+    expect(purposes().getByRole('radio', { name: 'Discord 스티커' })).toBeChecked()
+    expect(screen.getByText('받는 크기 320 × 320')).toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: '크기 기준' })).not.toBeInTheDocument()
+  })
+
+  it('LINE인데 그림에 배경이 있으면 만들기 전에 알린다', async () => {
+    solid.value = true
+    file({ outputFormat: 'APNG', outputScale: 'line' })
+    expect(await screen.findByText(/그림에 배경이 있어요/)).toBeInTheDocument()
+    cleanup()
+    solid.value = false
+    file({ outputFormat: 'APNG', outputScale: 'line' })
+    await new Promise((r) => setTimeout(r, 30))
+    expect(screen.queryByText(/그림에 배경이 있어요/)).not.toBeInTheDocument()
   })
 
   it('작은 그림을 키울 때 용도를 깨는 방법을 권하지 않는다', () => {
@@ -222,6 +256,18 @@ describe('떨림 묶음', () => {
     fireEvent.change(speed, { target: { value: '10' } })
     expect(onChange).toHaveBeenCalledWith({ fps: 10 })
     expect(screen.getAllByRole('slider')).toHaveLength(5)
+  })
+
+  it('LINE이면 규격에 맞춘 장수를 알린다. 이미 맞으면 알리지 않는다', () => {
+    const line = { outputFormat: 'APNG', outputScale: 'line' } as const
+    wobble({ ...line, fps: 8, frameCount: 3 })
+    expect(screen.getByText('LINE에 맞게 그림 8장으로 만들어요.')).toBeInTheDocument()
+    cleanup()
+    wobble({ ...line, fps: 8, frameCount: 8 })
+    expect(screen.queryByText(/LINE에 맞게/)).not.toBeInTheDocument()
+    cleanup()
+    wobble({ ...line, fps: 24, frameCount: 8 })
+    expect(screen.getByText('LINE에 맞게 1초에 20장씩, 모두 20장으로 만들어요.')).toBeInTheDocument()
   })
 
   it('움직이는 방식을 바꾸고, 부드럽게인데 장수가 적으면 안내한다', () => {

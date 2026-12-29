@@ -7,8 +7,8 @@
 
 import type { ExportResult, ImageFile, ProcessingParams } from '../types'
 import { PARAM_LIMITS, needsLineMap } from '../constants/presets'
-import { byteLimit } from '../constants/purposes'
-import { loadImage, rasterize } from './image'
+import { byteLimit, findPurpose, fitPurpose, lineTiming } from '../constants/purposes'
+import { isSolid, loadImage, rasterize } from './image'
 import { AbortError, encodeAnimation, type JobOptions } from './frame-client'
 import type { Plane } from './linemap'
 import { lineMapFor } from './lines'
@@ -89,12 +89,16 @@ export interface ExportOptions extends JobOptions {
 
 export async function exportAnimation(
   img: ImageFile,
-  params: ProcessingParams,
+  chosen: ProcessingParams,
   seed: number,
   opts: ExportOptions = {},
 ): Promise<ExportResult> {
-  validateParams(params)
+  validateParams(chosen)
+  const params = fitPurpose(chosen)
   const limit = byteLimit(params)
+  const line = findPurpose(params) === 'line'
+  /** 스티커는 크기가 정해져 있어 색만 줄일 수 있다 */
+  const shrinkable = limit !== undefined && params.outputScale === 'long1080'
   const sheet = sheetDims(img, params)
   if (params.outputFormat === 'SPRITE' && sheet.tooBig) throw new Error(SPRITE_TOO_BIG)
 
@@ -105,13 +109,15 @@ export async function exportAnimation(
   const fill = canvasFill(params) ?? (params.outputFormat === 'MP4' ? '#ffffff' : null)
 
   let progress = 0
+  let solid = false as boolean
   const make = async (long?: number) => {
     const { placement, factor, fullW, fullH } = outputDims(img, params, long)
     const src = rasterize(image, placement, fill)
+    if (line) solid = isSolid(src, placement)
     const spec = withMaps(buildSpec(params, img.width, img.height, factor), placement, { lines, hold: opts.hold })
-    // 한도가 있으면 다시 만들 수도 있으므로 남은 만큼의 일부만 채운다
+    // 크기를 줄여 다시 만들 수도 있으면 남은 만큼의 일부만 채운다
     const from = progress
-    const share = limit ? (1 - from) * 0.8 : 1
+    const share = shrinkable ? (1 - from) * 0.8 : 1
     const encoded = await encodeAnimation(
       src,
       spec,
@@ -124,6 +130,7 @@ export async function exportAnimation(
         name: img.name,
         spriteLayout: params.spriteLayout,
         maxBytes: limit,
+        loops: line ? lineTiming(params.fps).loops : undefined,
       },
       { signal: opts.signal, onProgress: (p) => opts.onProgress?.((progress = from + share * p)) },
     )
@@ -132,7 +139,7 @@ export async function exportAnimation(
 
   let made = await make()
   let shrunk = false
-  for (let i = 0; limit && made.blob.size > limit && i < MAX_SHRINKS; i++) {
+  for (let i = 0; shrinkable && made.blob.size > limit && i < MAX_SHRINKS; i++) {
     const long = shrinkLong(Math.max(made.width, made.height), made.blob.size, limit)
     if (long === null) break
     made = await make(long)
@@ -149,6 +156,7 @@ export async function exportAnimation(
     width: sprite ? sheet.width : width,
     height: sprite ? sheet.height : height,
     ...((eased || shrunk) && { fitted: { eased, ...(shrunk && { size: { width, height } }) } }),
+    ...(solid && { solid }),
   }
 }
 

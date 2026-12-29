@@ -362,6 +362,18 @@ describe('용도', () => {
     expect(settings()?.params).toMatchObject({ outputFormat: 'PNG_SEQ', background: 'transparent', canvasRatio: 'original' })
   })
 
+  it('LINE을 골랐다가 돌아오면 고른 떨림과 배경이 그대로다', () => {
+    render(<App />)
+    openSettings('파일')
+    const before = settings()?.params
+    pick('LINE 스티커')
+    expect(settings()?.params).toMatchObject({ outputFormat: 'APNG', outputScale: 'line', frameCount: before!.frameCount, background: 'white' })
+    expect(screen.getByRole('radio', { name: /^강하게/ })).toBeChecked()
+    pick('Discord 스티커')
+    pick('기본')
+    expect(settings()?.params).toEqual(before)
+  })
+
   it('X용 GIF가 크면 안내가 사라지지 않고 남는다', async () => {
     await withImage()
     openSettings('파일')

@@ -15,7 +15,7 @@ import { cellParams, cellTag, type VariationState } from '../state/variations'
 import { SPRITE_TOO_BIG, exportAnimation, sheetDims } from '../engine/encoder'
 import { isAbortError } from '../engine/frame-client'
 import { MP4_UNSUPPORTED, supportsMp4 } from '../engine/mp4-dims'
-import { findPurpose } from '../constants/purposes'
+import { findPurpose, isPlace } from '../constants/purposes'
 import { errorDetail } from '../utils/error-detail'
 import { revokeLater, saveUrl } from '../utils/download'
 import { doneText, type Made } from '../utils/done-text'
@@ -62,7 +62,7 @@ export function useExport({ state, dispatch, vars, hold, received, inApp, notify
   const purpose = findPurpose(params)
   const describe = (made: Made) =>
     doneText(made, t, {
-      forX: purpose === 'x',
+      place: isPlace(purpose) ? purpose : null,
       fewer: (picks.length === 1 ? cellParams(picks[0], params) : params).frameCount > PARAM_LIMITS.frameCount.min,
       mp4: supportsMp4(),
       inApp,
@@ -128,7 +128,7 @@ export function useExport({ state, dispatch, vars, hold, received, inApp, notify
       }
       // 끝나기 직전에 취소했거나 그림을 바꿨으면 뒤늦게 저장하지 않는다
       if (ctrl.signal.aborted) return
-      const { blob, filename, done, failed, sizes, fitted, fittedCount } = made
+      const { blob, filename, done, failed, sizes, fitted, fittedCount, solid } = made
       const objectUrl = URL.createObjectURL(blob)
       saveUrl(objectUrl, filename)
       track(picks.length > 0 ? 'variation-download' : `generate-${params.outputFormat}`)
@@ -142,7 +142,7 @@ export function useExport({ state, dispatch, vars, hold, received, inApp, notify
         report([failed && t.compare.saved(done ?? 0, failed), t.get.stale, inApp && t.get.inAppDone].filter(Boolean).join(' '))
         return
       }
-      dispatch({ type: 'DONE', payload: { blob, objectUrl, filename, picked: pickKey, done, failed, sizes, fitted, fittedCount } })
+      dispatch({ type: 'DONE', payload: { blob, objectUrl, filename, picked: pickKey, done, failed, sizes, fitted, fittedCount, solid } })
       // 만드는 동안 비교를 닫거나 체크를 바꿨으면 "다시 받기"가 나오지 않으므로 결과를 따로 알린다
       if (latest.current.pickKey !== pickKey) report(describe(made))
     } catch (err) {

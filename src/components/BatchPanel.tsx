@@ -11,7 +11,7 @@ import { useBatchQueue, type QueueItem } from '../hooks/useBatchQueue'
 import { useVariationFrames } from '../hooks/useVariationFrames'
 import { BATCH_MAX_FILES } from '../engine/batch-limits'
 import { zipBatch } from '../engine/batch'
-import { X_APP_BYTES, findPurpose, type PurposeId } from '../constants/purposes'
+import { PLACES, findPurpose, fitPurpose, isPlace, type PurposeId } from '../constants/purposes'
 import { errorDetail } from '../utils/error-detail'
 import { fileToImageFile } from '../utils/image-file'
 import { downloadBlob } from '../utils/download'
@@ -90,6 +90,9 @@ export default function BatchPanel({ params, seed, summary, inApp, painted, retu
   const q = useBatchQueue(params, seed, t.uploader)
   const { items, running } = q
   const purpose = findPurpose(params)
+  const place = isPlace(purpose) ? PLACES[purpose] : null
+  /** 용도의 규격에 맞춘 설정. 미리보기에 쓴다 */
+  const fit = useMemo(() => fitPurpose(params), [params])
   const inputRef = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -124,10 +127,10 @@ export default function BatchPanel({ params, seed, summary, inApp, painted, retu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first?.file, t.uploader])
   const previewItems = useMemo(
-    () => (preview?.img ? [{ key: 'first', params, seed }] : []),
-    [preview?.img, params, seed],
+    () => (preview?.img ? [{ key: 'first', params: fit, seed }] : []),
+    [preview?.img, fit, seed],
   )
-  const { frames } = useVariationFrames(preview?.img ?? null, params, previewItems, PREVIEW_PX)
+  const { frames } = useVariationFrames(preview?.img ?? null, fit, previewItems, PREVIEW_PX)
   const previewFrames = frames.first
 
   // ── 닫기 · 키보드 · 붙여넣기 ─────────────────────────────
@@ -266,11 +269,11 @@ export default function BatchPanel({ params, seed, summary, inApp, painted, retu
           <div
             className={cx(
               'flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-art bg-surface narrow:h-24 narrow:w-24',
-              params.background === 'transparent' && previewFrames && 'checker',
+              fit.background === 'transparent' && previewFrames && 'checker',
             )}
           >
             {previewFrames && first && (
-              <FramePlayer frames={previewFrames} fps={params.fps} label={t.batch.previewLabel(first.file.name)} />
+              <FramePlayer frames={previewFrames} fps={fit.fps} label={t.batch.previewLabel(first.file.name)} />
             )}
             {!previewFrames && first && preview && !preview.img && (
               <span className="px-2 text-center text-sm">{t.batch.previewFailed}</span>
@@ -317,10 +320,11 @@ export default function BatchPanel({ params, seed, summary, inApp, painted, retu
                       {it.result && (
                         <p>
                           {t.batch.result(formatBytes(it.result.blob.size))}
-                          {purpose === 'x' &&
-                            (it.result.blob.size > X_APP_BYTES
-                              ? t.common.sep + t.purpose.xBig
-                              : it.result.fitted && t.common.sep + t.purpose.xFitted)}
+                          {place &&
+                            (it.result.blob.size > place.maxBytes
+                              ? t.common.sep + (purpose === 'x' ? t.purpose.xBig : t.purpose.big(place.name))
+                              : it.result.fitted && t.common.sep + t.purpose.fitted(place.name))}
+                          {it.result.solid && t.common.sep + t.purpose.solid}
                         </p>
                       )}
                       {it.status === 'failed' && <p className="mt-0.5 text-danger">{errorText(t, it, purpose)}</p>}

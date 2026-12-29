@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import type { ImageFile, OutputFormat, ProcessingParams } from '../../types'
 import { MAX_OUTPUT_PX, PADDING_LIMITS } from '../../constants/presets'
-import { PURPOSES, findPurpose } from '../../constants/purposes'
+import { LINE_SECONDS, PURPOSES, findPurpose, lineTiming } from '../../constants/purposes'
 import { CANVAS_RATIOS } from '../../engine/canvas'
 import { estimateMemory, outputDims, sheetDims } from '../../engine/encoder'
 import { supportsMp4 } from '../../engine/mp4-dims'
+import { useSolid } from '../../hooks/useSolid'
 import { useT } from '../../i18n'
-import { OUTPUT_SCALES, parseScale } from '../../utils/dpi'
+import { OUTPUT_SCALES, isSticker, parseScale } from '../../utils/dpi'
 import { Check } from '../ui/Check'
 import { Choice } from '../ui/Choice'
 import { Range } from '../ui/Range'
@@ -47,6 +48,10 @@ export default function FileTab({ params: p, image, mixed, onChange }: Props) {
   const formats: OutputFormat[] = ['GIF', 'APNG', ...(mp4 ? (['MP4'] as const) : []), 'PNG_SEQ', 'SPRITE']
   const purposes = PURPOSES.filter((u) => mp4 || u.params.outputFormat !== 'MP4')
   const purpose = findPurpose(p)
+  /** 형식, 비율, 크기, 배경이 규격으로 정해져 있어 고를 것이 없다 */
+  const sticker = purpose !== null && isSticker(p.outputScale)
+  const timing = lineTiming(p.fps)
+  const solid = useSolid(purpose === 'line' ? image : null)
   // 원본 크기라고 했지만 너무 커서 줄어드는 경우
   const shrunk =
     (purpose === 'default' || purpose === 'editor') && image && Math.max(image.width, image.height) > MAX_OUTPUT_PX
@@ -59,7 +64,7 @@ export default function FileTab({ params: p, image, mixed, onChange }: Props) {
   const sheet = image && sprite ? sheetDims(image, p) : null
   const memMB = image ? Math.round(estimateMemory(image, p) / 1048576) : 0
   // 조금 확대되는 정도는 눈에 띄지 않는다
-  const enlarged = sns && out && out.factor > 1.1 ? out.factor : null
+  const enlarged = (sns || sticker) && out && out.factor > 1.1 ? out.factor : null
 
   return (
     <div className="grid gap-5 px-3 pb-5 pt-4 text-ui narrow:px-0">
@@ -80,7 +85,11 @@ export default function FileTab({ params: p, image, mixed, onChange }: Props) {
               ? mixed
                 ? t.purpose.editorMixed
                 : t.purpose.editorHint(p.frameCount, p.fps)
-              : t.purpose.hints[purpose]}
+              : purpose === 'line'
+                ? mixed
+                  ? t.purpose.lineHint(LINE_SECONDS)
+                  : t.purpose.lineHint(LINE_SECONDS, timing.frameCount, timing.loops)
+                : t.purpose.hints[purpose]}
           {shrunk && ` ${t.purpose.shrunk(MAX_OUTPUT_PX)}`}
         </p>
         {!mp4 && (
@@ -88,71 +97,76 @@ export default function FileTab({ params: p, image, mixed, onChange }: Props) {
             {t.purpose.noMp4}
           </p>
         )}
+        {solid && <Note warn>{t.purpose.lineSolid}</Note>}
       </Group>
 
-      <Group title={t.output.format}>
-        <Choice
-          name="outputFormat"
-          label={t.output.format}
-          value={p.outputFormat}
-          options={formats.map((f) => ({ value: f, label: t.output.formatLabel(f) }))}
-          onChange={(outputFormat) => onChange({ outputFormat })}
-        />
-        <Note>{t.output.formatHints[p.outputFormat]}</Note>
-        {p.outputFormat === 'APNG' && (
-          <Check label={t.output.apngCompact} checked={p.apngCompact} onChange={(apngCompact) => onChange({ apngCompact })} />
-        )}
-        {sprite && (
+      {!sticker && (
+        <Group title={t.output.format}>
           <Choice
-            name="spriteLayout"
-            label={t.output.spriteLayout}
-            value={p.spriteLayout}
-            options={[
-              { value: 'grid', label: t.output.spriteGrid },
-              { value: 'row', label: t.output.spriteRow },
-            ]}
-            onChange={(spriteLayout) => onChange({ spriteLayout })}
+            name="outputFormat"
+            label={t.output.format}
+            value={p.outputFormat}
+            options={formats.map((f) => ({ value: f, label: t.output.formatLabel(f) }))}
+            onChange={(outputFormat) => onChange({ outputFormat })}
           />
-        )}
-        {sheet && (
-          <Note>
-            {sheet.tooBig
-              ? t.output.spriteTooBig(sheet.width, sheet.height)
-              : t.output.sheetInfo(sheet.cols, sheet.rows, sheet.width, sheet.height)}
-          </Note>
-        )}
-      </Group>
-
-      <Group title={t.output.ratio}>
-        <Choice
-          name="canvasRatio"
-          label={t.output.ratio}
-          value={p.canvasRatio}
-          options={CANVAS_RATIOS.map((r) => ({ value: r, label: r === 'original' ? t.common.original : r }))}
-          onChange={(canvasRatio) => onChange({ canvasRatio })}
-          // 여섯 칸이 한 줄에, 아주 좁은 화면에서는 세 칸씩 두 줄에 들어가게
-          className="tiny:grid tiny:grid-cols-3 [&_span]:px-2"
-        />
-        {framed && (
-          <>
+          <Note>{t.output.formatHints[p.outputFormat]}</Note>
+          {p.outputFormat === 'APNG' && (
+            <Check label={t.output.apngCompact} checked={p.apngCompact} onChange={(apngCompact) => onChange({ apngCompact })} />
+          )}
+          {sprite && (
             <Choice
-              name="canvasFit"
-              label={t.output.fit}
-              value={p.canvasFit}
+              name="spriteLayout"
+              label={t.output.spriteLayout}
+              value={p.spriteLayout}
               options={[
-                { value: 'pad', label: t.output.pad },
-                { value: 'crop', label: t.output.crop },
+                { value: 'grid', label: t.output.spriteGrid },
+                { value: 'row', label: t.output.spriteRow },
               ]}
-              onChange={(canvasFit) => onChange({ canvasFit })}
+              onChange={(spriteLayout) => onChange({ spriteLayout })}
             />
-            <Note>{crop ? t.output.cropHint : t.output.padHint}</Note>
-          </>
-        )}
-      </Group>
+          )}
+          {sheet && (
+            <Note>
+              {sheet.tooBig
+                ? t.output.spriteTooBig(sheet.width, sheet.height)
+                : t.output.sheetInfo(sheet.cols, sheet.rows, sheet.width, sheet.height)}
+            </Note>
+          )}
+        </Group>
+      )}
+
+      {!sticker && (
+        <Group title={t.output.ratio}>
+          <Choice
+            name="canvasRatio"
+            label={t.output.ratio}
+            value={p.canvasRatio}
+            options={CANVAS_RATIOS.map((r) => ({ value: r, label: r === 'original' ? t.common.original : r }))}
+            onChange={(canvasRatio) => onChange({ canvasRatio })}
+            // 여섯 칸이 한 줄에, 아주 좁은 화면에서는 세 칸씩 두 줄에 들어가게
+            className="tiny:grid tiny:grid-cols-3 [&_span]:px-2"
+          />
+          {framed && (
+            <>
+              <Choice
+                name="canvasFit"
+                label={t.output.fit}
+                value={p.canvasFit}
+                options={[
+                  { value: 'pad', label: t.output.pad },
+                  { value: 'crop', label: t.output.crop },
+                ]}
+                onChange={(canvasFit) => onChange({ canvasFit })}
+              />
+              <Note>{crop ? t.output.cropHint : t.output.padHint}</Note>
+            </>
+          )}
+        </Group>
+      )}
 
       <Group title={t.output.size}>
         {image && <Note>{t.output.source(image.name, t.common.size(image.width, image.height), image.dpi)}</Note>}
-        {framed && (
+        {framed && !sticker && (
           <Choice
             name="canvasSize"
             label={t.output.sizeKind}
@@ -164,7 +178,7 @@ export default function FileTab({ params: p, image, mixed, onChange }: Props) {
             onChange={(canvasSize) => onChange({ canvasSize })}
           />
         )}
-        {!sns && (
+        {!sns && !sticker && (
           <select
             aria-label={t.output.size}
             value={String(p.outputScale)}
@@ -187,34 +201,36 @@ export default function FileTab({ params: p, image, mixed, onChange }: Props) {
         {memMB > memoryLimitMB() && <Note warn>{t.output.memWarn(memMB)}</Note>}
       </Group>
 
-      <Group title={t.output.background}>
-        <Choice
-          name="background"
-          label={t.output.background}
-          value={p.background}
-          options={[
-            { value: 'white', label: t.common.white },
-            { value: 'transparent', label: t.common.transparent },
-            { value: 'color', label: t.output.backgroundCustom },
-          ]}
-          onChange={(background) => onChange({ background })}
-        />
-        {p.background === 'color' && (
-          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-ink">
-            <input
-              type="color"
-              value={p.backgroundColor}
-              onChange={(e) => onChange({ backgroundColor: e.target.value })}
-              className="h-9 w-14 cursor-pointer border-0 bg-transparent p-0"
-            />
-            {t.output.backgroundPick}
-          </label>
-        )}
-        {p.background === 'transparent' && p.outputFormat === 'GIF' && (
-          <Note warn>{purpose === 'x' ? t.purpose.xTransparent : t.output.gifTransparentWarn}</Note>
-        )}
-        {p.background === 'transparent' && p.outputFormat === 'MP4' && <Note warn>{t.output.mp4TransparentWarn}</Note>}
-      </Group>
+      {!sticker && (
+        <Group title={t.output.background}>
+          <Choice
+            name="background"
+            label={t.output.background}
+            value={p.background}
+            options={[
+              { value: 'white', label: t.common.white },
+              { value: 'transparent', label: t.common.transparent },
+              { value: 'color', label: t.output.backgroundCustom },
+            ]}
+            onChange={(background) => onChange({ background })}
+          />
+          {p.background === 'color' && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-ink">
+              <input
+                type="color"
+                value={p.backgroundColor}
+                onChange={(e) => onChange({ backgroundColor: e.target.value })}
+                className="h-9 w-14 cursor-pointer border-0 bg-transparent p-0"
+              />
+              {t.output.backgroundPick}
+            </label>
+          )}
+          {p.background === 'transparent' && p.outputFormat === 'GIF' && (
+            <Note warn>{purpose === 'x' ? t.purpose.xTransparent : t.output.gifTransparentWarn}</Note>
+          )}
+          {p.background === 'transparent' && p.outputFormat === 'MP4' && <Note warn>{t.output.mp4TransparentWarn}</Note>}
+        </Group>
+      )}
 
       <Range
         label={t.output.padding}

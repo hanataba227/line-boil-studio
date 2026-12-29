@@ -159,7 +159,7 @@ export async function buildLines(
   return { contrast: res.contrast, map: res.map }
 }
 
-/** @returns eased: 한도(maxBytes)에 맞추려고 색 차이를 줄였는가 */
+/** @returns eased: 한도(maxBytes)에 맞추려고 색을 줄였는가 */
 export async function encodeAnimation(
   src: ImageData,
   spec: RenderSpec,

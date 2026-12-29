@@ -1,6 +1,6 @@
 import type { ProcessingParams } from '../types'
 
-export type PurposeId = 'default' | 'x' | 'instagram' | 'reels' | 'editor'
+export type PurposeId = 'default' | 'x' | 'instagram' | 'reels' | 'line' | 'discord' | 'editor'
 
 /** 용도가 정하는 값. 배경과 여백은 건드리지 않는다 */
 type PurposeParams = Pick<ProcessingParams, 'outputFormat' | 'canvasRatio' | 'canvasFit' | 'canvasSize' | 'outputScale'>
@@ -11,9 +11,10 @@ const purpose = (
   outputFormat: PurposeParams['outputFormat'],
   canvasRatio: PurposeParams['canvasRatio'] = 'original',
   outputScale: PurposeParams['outputScale'] = 1,
+  canvasSize: PurposeParams['canvasSize'] = 'sns',
 ) => ({
   id,
-  params: { outputFormat, canvasRatio, outputScale, canvasFit: 'pad', canvasSize: 'sns' } satisfies PurposeParams,
+  params: { outputFormat, canvasRatio, outputScale, canvasFit: 'pad', canvasSize } satisfies PurposeParams,
 })
 
 /** "어디에 쓸까요?" — 이름과 안내는 i18n(t.purpose) */
@@ -22,6 +23,8 @@ export const PURPOSES = [
   purpose('x', 'GIF', 'original', 'long1080'),
   purpose('instagram', 'MP4', '4:5'),
   purpose('reels', 'MP4', '9:16'),
+  purpose('line', 'APNG', 'original', 'line'),
+  purpose('discord', 'APNG', '1:1', 'discord', 'image'),
   purpose('editor', 'PNG_SEQ'),
 ]
 
@@ -32,9 +35,37 @@ export function findPurpose(p: ProcessingParams): PurposeId | null {
     ({ params: q }) =>
       p.outputFormat === q.outputFormat &&
       p.canvasRatio === q.canvasRatio &&
-      (framed ? p.canvasFit === q.canvasFit && p.canvasSize === q.canvasSize : p.outputScale === q.outputScale),
+      (!framed || (p.canvasFit === q.canvasFit && p.canvasSize === q.canvasSize)) &&
+      ((framed && p.canvasSize === 'sns') || p.outputScale === q.outputScale),
   )
   return found?.id ?? null
+}
+
+/** LINE은 한 번 재생이 1, 2, 3, 4초 가운데 하나이고, 반복까지 합쳐 4초를 넘지 않고, 5~20장이어야 한다 */
+export const LINE_SECONDS = 4
+const LINE_FRAMES = { min: 5, max: 20 }
+
+/** 고른 속도에 가장 가깝게, 4초를 다 쓰는 장수와 반복 횟수 */
+export function lineTiming(speed: number): { fps: number; frameCount: number; loops: number } {
+  const fps = Math.min(LINE_FRAMES.max, Math.max(2, Math.round(speed)))
+  const seconds = [1, 2].find((s) => fps * s >= LINE_FRAMES.min) ?? LINE_SECONDS
+  return { fps, frameCount: fps * seconds, loops: LINE_SECONDS / seconds }
+}
+
+const DISCORD_SECONDS = 5
+
+/**
+ * 용도의 규격에 맞춘 설정. 미리보기와 만들기에만 쓰고 저장하지는 않는다.
+ * 그래서 다른 용도로 돌아가면 고른 떨림과 배경이 그대로 있다.
+ */
+export function fitPurpose(p: ProcessingParams): ProcessingParams {
+  const id = findPurpose(p)
+  if (id !== 'line' && id !== 'discord') return p
+  // 256색은 한도를 넘을 때만 쓴다
+  const sticker = { ...p, background: 'transparent', apngCompact: false } as const
+  if (id === 'discord') return { ...sticker, fps: Math.max(p.fps, Math.ceil(p.frameCount / DISCORD_SECONDS)) }
+  const { fps, frameCount } = lineTiming(p.fps)
+  return { ...sticker, fps, frameCount }
 }
 
 /**
@@ -44,5 +75,17 @@ export function findPurpose(p: ProcessingParams): PurposeId | null {
 export const X_APP_BYTES = 5_000_000
 export const X_MAX_BYTES = 15_000_000
 
+/** 올릴 곳의 이름과 파일 하나의 한도 (바이트) */
+export const PLACES = {
+  x: { name: 'X', maxBytes: X_APP_BYTES },
+  line: { name: 'LINE', maxBytes: 1_000_000 },
+  discord: { name: 'Discord', maxBytes: 512_000 },
+} as const
+export type PlaceId = keyof typeof PLACES
+export const isPlace = (id: PurposeId | null): id is PlaceId => id !== null && id in PLACES
+
 /** 이 설정으로 만든 파일을 맞춰야 할 크기 (바이트). 없으면 줄이지 않는다 */
-export const byteLimit = (p: ProcessingParams): number | undefined => (findPurpose(p) === 'x' ? X_APP_BYTES : undefined)
+export function byteLimit(p: ProcessingParams): number | undefined {
+  const id = findPurpose(p)
+  return isPlace(id) ? PLACES[id].maxBytes : undefined
+}

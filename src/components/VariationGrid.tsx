@@ -21,6 +21,7 @@ import {
 } from '../state/variations'
 import { useT, type Messages } from '../i18n'
 import { canvasLayout } from '../engine/canvas'
+import { fitPurpose } from '../constants/purposes'
 import { cx } from '../utils/cx'
 import { Button } from './ui/Button'
 import { Choice } from './ui/Choice'
@@ -61,6 +62,8 @@ export default function VariationGrid(p: Props) {
   const { image, params, seed, state, frames, playing } = p
   const t = useT()
   const { mode, count, cells } = state
+  /** 용도의 규격에 맞춘 설정 (배경이 다를 수 있다) */
+  const fit = fitPurpose(params)
   const layout = canvasLayout(image.width, image.height, params)
   const ratio = layout.boxW / layout.boxH
   const few = cells.length <= 4
@@ -90,7 +93,7 @@ export default function VariationGrid(p: Props) {
         const f = cur.frames[cell.key]
         const canvas = canvases.current.get(cell.key)
         if (!f?.length || !canvas) continue
-        const fps = cellParams(cell, cur.params).fps
+        const fps = fitPurpose(cellParams(cell, cur.params)).fps
         const idx = Math.floor((clock * fps) / 1000) % f.length
         const d = drawn.get(cell.key)
         if (d && d.frames === f && d.idx === idx && d.canvas === canvas) continue
@@ -203,7 +206,7 @@ export default function VariationGrid(p: Props) {
                 <span
                   className={cx(
                     'relative mx-auto block max-w-[var(--cell)] rounded-art outline-offset-[3px] outline-primary group-aria-[current]:outline group-aria-[current]:outline-2',
-                    params.background === 'transparent' && 'checker',
+                    fit.background === 'transparent' && 'checker',
                     !ready && 'animate-pulse bg-surface motion-reduce:animate-none',
                   )}
                   style={{ aspectRatio: `${layout.boxW} / ${layout.boxH}` }}
@@ -215,7 +218,7 @@ export default function VariationGrid(p: Props) {
                     }}
                     className={cx('absolute inset-0 h-full w-full rounded-art', !ready && 'invisible')}
                   />
-                  {(comparing === cell.key || p.showOriginal) && <Original image={image} params={params} />}
+                  {(comparing === cell.key || p.showOriginal) && <Original image={image} params={fit} />}
                 </span>
                 <span className={cx('mt-1.5', aside ? 'grid min-h-11 content-center pl-11 text-left' : 'block', below && 'pb-11')}>
                   <span className="line-clamp-2 leading-snug">{current ? `${text} (${t.compare.current})` : text}</span>

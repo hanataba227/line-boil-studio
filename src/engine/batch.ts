@@ -25,6 +25,7 @@ export interface BatchResult {
   fitted?: Fitted
   /** 한도에 맞춰 줄인 개수 */
   fittedCount: number
+  solid?: boolean
 }
 
 /** 같은 이름이 있으면 -2, -3 … (폴더는 확장자 없이 끝에 붙인다) */
@@ -62,7 +63,7 @@ export type ZipEntries = Record<string, Uint8Array>
  * - 보통: `{base}.{확장자}`
  * - PNG 프레임(ZIP): ZIP 안에 ZIP을 넣지 않고 `{base}/` 폴더로 풀어 넣는다
  */
-export type ResultFile = Pick<ExportResult, 'blob' | 'filename' | 'format' | 'fitted'>
+export type ResultFile = Pick<ExportResult, 'blob' | 'filename' | 'format' | 'fitted' | 'solid'>
 
 export async function addResult(entries: ZipEntries, used: Set<string>, base: string, res: ResultFile): Promise<void> {
   const bytes = await bytesOf(res.blob)
@@ -136,7 +137,7 @@ export async function exportOne(
   if (opts.signal?.aborted) throw new AbortError()
   try {
     const res = await exportAnimation(img, params, seed, opts)
-    return { name: img.name, base: `lineboil_${img.name}${fpsTag(params)}`, blob: res.blob, filename: res.filename, format: res.format, fitted: res.fitted }
+    return { name: img.name, base: `lineboil_${img.name}${fpsTag(params)}`, blob: res.blob, filename: res.filename, format: res.format, fitted: res.fitted, solid: res.solid }
   } catch (err) {
     if (isAbortError(err)) throw err
     const msg = err instanceof Error ? err.message : String(err)
@@ -181,6 +182,8 @@ export async function exportVariations(
   let failed = 0
   let firstError: unknown = null
   let fittedCount = 0
+  /** 같은 그림이라 모든 칸이 같다 */
+  let solid: boolean | undefined
   let single: { blob: Blob; filename: string; fitted?: Fitted } | null = null
 
   for (let i = 0; i < items.length; i++) {
@@ -194,6 +197,7 @@ export async function exportVariations(
       })
       sizes.push(res.blob.size)
       if (res.fitted) fittedCount++
+      solid = res.solid
       const base = `lineboil_${img.name}_${tag}${fpsTag(params)}`
       if (items.length === 1) single = { blob: res.blob, filename: base + res.filename.slice(res.filename.lastIndexOf('.')), fitted: res.fitted }
       else await addResult(entries, used, base, res)
@@ -206,7 +210,7 @@ export async function exportVariations(
 
   const done = items.length - failed
   if (done === 0) throw firstError ?? new Error('no result')
-  if (single) return { ...single, done, failed, sizes, fittedCount }
+  if (single) return { ...single, done, failed, sizes, fittedCount, solid }
   return {
     blob: await zipResults(entries),
     filename: `lineboil_${img.name}_variations_${timestamp()}.zip`,
@@ -214,5 +218,6 @@ export async function exportVariations(
     failed,
     sizes,
     fittedCount,
+    solid,
   }
 }
