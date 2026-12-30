@@ -180,6 +180,7 @@ export const ko = {
       reels: '릴스와 쇼츠',
       line: 'LINE 스티커',
       discord: 'Discord 스티커',
+      kakao: '카카오 이모티콘',
       editor: '편집 프로그램',
     } satisfies Record<PurposeId, string>,
     hints: {
@@ -198,7 +199,16 @@ export const ko = {
     /** 약한 떨림을 스티커에서 더 키울 때 */
     stronger: '작은 스티커에서도 보이게 더 많이 움직여요.',
     /** 투명해야 하는데 그림에 배경이 있을 때 */
-    lineSolid: '그림에 배경이 있어요. LINE 스티커는 배경이 투명해야 하니 배경을 지운 PNG를 넣어 주세요.',
+    needsClear: '그림에 배경이 있어요. 배경이 투명해야 올릴 수 있으니 배경을 지운 PNG를 넣어 주세요.',
+    kakao: '카카오',
+    /** frames가 없으면 칸마다 장수가 다르다 */
+    kakaoHint: (frames?: number) => `움직이는 이모티콘에 맞는 PNG${frames ? ` ${frames}장` : ''}을 ZIP으로 받아요.`,
+    /** 카카오는 전용 도구로 만든 파일만 받는다. 받은 다음에 할 일 */
+    kakaoHow: (seconds: number | 'mixed') =>
+      `컴퓨터에서 압축을 풀고 PNG를 카카오 WebP Animator에 모두 넣은 뒤, ${
+        seconds === 'mixed' ? '전체 선택하고 재생 시간을 폴더 이름에 적힌 초로 맞추세요.' : seconds === 0.1 ? '재생 시간은 0.1초 그대로 두세요.' : `전체 선택하고 재생 시간을 ${seconds}초로 맞추세요.`
+      }`,
+    kakaoOpen: '카카오 WebP Animator 열기',
     solid: '배경이 투명하지 않아요',
     editorHint: (frames: number, fps: number) =>
       `그림 ${frames}장을 PNG로 받아요. 편집 프로그램에서 1초에 ${fps}장으로 맞추고 반복하세요.`,

@@ -8,7 +8,7 @@ import { isSolid } from '../image'
 import { executeJob, type EncodeOptions, type JobMessage } from '../job'
 import type { RenderSpec } from '../render'
 
-const params = (id: 'line' | 'discord', padding = 0) => ({ ...DEFAULT_PARAMS, ...PURPOSES.find((p) => p.id === id)!.params, padding })
+const params = (id: 'line' | 'discord' | 'kakao', padding = 0) => ({ ...DEFAULT_PARAMS, ...PURPOSES.find((p) => p.id === id)!.params, padding })
 const image = (width: number, height: number): ImageFile => ({ name: 'a', width, height, dpi: null, dataUrl: '', format: 'PNG' })
 const SHAPES = [[1600, 2000], [2000, 1600], [1000, 1000], [3001, 777], [333, 4000], [320, 270], [50, 40], [1185, 1000]]
 
@@ -29,21 +29,21 @@ describe('스티커 크기', () => {
       }
   })
 
-  it('Discord: 언제나 320×320이고 그림을 가운데에 둔다', () => {
+  it.each([['discord', 320], ['kakao', 360]] as const)('%s: 언제나 정해진 정사각형이고 그림을 가운데에 둔다', (id, side) => {
     for (const padding of [0, 64])
       for (const [w, h] of SHAPES) {
-        const p = outputPlacement(image(w, h), params('discord', padding))
-        expect([p.width, p.height]).toEqual([320, 320])
-        expect(Math.abs(p.x - (320 - p.w) / 2)).toBeLessThan(1)
-        expect(Math.abs(p.y - (320 - p.h) / 2)).toBeLessThan(1)
+        const p = outputPlacement(image(w, h), params(id, padding))
+        expect([p.width, p.height]).toEqual([side, side])
+        expect(Math.abs(p.x - (side - p.w) / 2)).toBeLessThan(1)
+        expect(Math.abs(p.y - (side - p.h) / 2)).toBeLessThan(1)
       }
     // 미리보기도 정사각형이다
-    const box = canvasLayout(1600, 2000, params('discord'))
+    const box = canvasLayout(1600, 2000, params(id))
     expect(box.boxW).toBe(box.boxH)
   })
 
   it('설정 링크로 옮겨도 그대로다', () => {
-    for (const id of ['line', 'discord'] as const) {
+    for (const id of ['line', 'discord', 'kakao'] as const) {
       expect(decodeSettings(encodeSettings({ params: params(id), seed: 7 }))?.params).toMatchObject(PURPOSES.find((p) => p.id === id)!.params)
     }
   })

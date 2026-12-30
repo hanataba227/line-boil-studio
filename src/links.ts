@@ -3,6 +3,9 @@ import type { LinkKey } from './i18n/pages'
 
 export const GITHUB = 'https://github.com/hanataba227/line-boil-studio'
 
+/** 카카오 이모티콘 파일을 만드는 공식 도구 */
+export const KAKAO_ANIMATOR = 'https://emoticonstudio.kakao.com/webp-animator'
+
 /** 사이트 안팎의 주소. 한국어 페이지는 맨 위에, 다른 언어는 en/, jp/ 아래에 같은 이름으로 있다 */
 export function siteLinks(lang: Lang, base: string = import.meta.env.BASE_URL): Record<LinkKey, string> {
   const root = base + langDir(lang)

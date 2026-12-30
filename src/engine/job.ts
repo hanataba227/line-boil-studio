@@ -53,6 +53,8 @@ export interface EncodeOptions {
   loops?: number
   /** PNG 프레임 파일 이름 앞부분 */
   name: string
+  /** PNG 프레임을 01.png처럼 번호만 적고, 다른 파일은 넣지 않는다 (PNG만 받는 도구에 한꺼번에 끌어다 놓게) */
+  numbered?: boolean
   spriteLayout: SpriteLayout
 }
 
@@ -168,14 +170,16 @@ function encodeApng(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData
 export const frameFileName = (name: string, i: number) => `${name}_${String(i + 1).padStart(3, '0')}.png`
 
 function encodePngSequence(req: Extract<JobRequest, { kind: 'encode' }>, src: ImageData, post: Post): Uint8Array {
-  const { width, height, spec, seed, fps, name } = req
+  const { width, height, spec, seed, fps, name, numbered } = req
   const files: Record<string, Uint8Array> = {}
   forEachFrame(src, spec, seed, (frame, i) => {
-    files[frameFileName(name, i)] = encodePng(frame.data, width, height)
+    files[numbered ? `${String(i + 1).padStart(2, '0')}.png` : frameFileName(name, i)] = encodePng(frame.data, width, height)
     post({ type: 'progress', done: i + 1, total: spec.frameCount })
   })
-  const info = { fps, frameCount: spec.frameCount, width, height, loop: true }
-  files['frames.json'] = new TextEncoder().encode(JSON.stringify(info, null, 2) + '\n')
+  if (!numbered) {
+    const info = { fps, frameCount: spec.frameCount, width, height, loop: true }
+    files['frames.json'] = new TextEncoder().encode(JSON.stringify(info, null, 2) + '\n')
+  }
   // PNG는 이미 압축돼 있으므로 ZIP은 무압축
   return zipSync(files, { level: 0 })
 }

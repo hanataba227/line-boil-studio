@@ -202,6 +202,12 @@ describe('인코딩 (Worker 없는 환경 → 인라인)', () => {
     })
   })
 
+  it('번호만 적는 PNG 프레임: PNG 말고 다른 파일은 없다', async () => {
+    const blob = await encodeAnimation(stripes(16, 12), { ...spec, frameCount: 10 }, 4, opt({ format: 'PNG_SEQ', name: 'cat', numbered: true }))
+    const names = Object.keys(unzipSync(new Uint8Array(await bytesOf(blob))))
+    expect(names).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'].map((n) => `${n}.png`))
+  })
+
   it('스프라이트(격자): 3프레임 → 2×2 시트, 칸마다 생성 프레임, 빈 칸은 흰색', async () => {
     const src = stripes(8, 6)
     const expected = generateFrames(src, spec, 7)

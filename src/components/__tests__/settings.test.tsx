@@ -44,7 +44,7 @@ describe('파일 묶음: 용도', () => {
     mp4()
     const onChange = file({ background: 'transparent', padding: 20 })
     expect(purposes().getByRole('radio', { name: '기본' })).toBeChecked()
-    expect(purposes().getAllByRole('radio')).toHaveLength(7)
+    expect(purposes().getAllByRole('radio')).toHaveLength(8)
     fireEvent.click(purposes().getByRole('radio', { name: '릴스와 쇼츠' }))
     expect(onChange).toHaveBeenCalledWith({
       outputFormat: 'MP4',
@@ -63,7 +63,7 @@ describe('파일 묶음: 용도', () => {
 
   it('MP4를 만들 수 없으면 두 용도 대신 이유가 나온다', () => {
     file()
-    expect(purposes().getAllByRole('radio')).toHaveLength(5)
+    expect(purposes().getAllByRole('radio')).toHaveLength(6)
     // 묶음의 설명으로 이어져 있어 화면 낭독에서도 들린다
     expect(screen.getByRole('radiogroup', { name: '용도' })).toHaveAccessibleDescription(
       /^원본 크기로 받아요\. .*인스타그램용은 고를 수 없어요/,
@@ -104,9 +104,23 @@ describe('파일 묶음: 용도', () => {
     expect(screen.queryByRole('radiogroup', { name: '크기 기준' })).not.toBeInTheDocument()
   })
 
-  it('LINE인데 그림에 배경이 있으면 만들기 전에 알린다', async () => {
+  it('카카오는 몇 장을 받는지, 어디에 넣고 몇 초로 맞추는지 알리고 도구를 새 창으로 연다', () => {
+    file({ outputFormat: 'PNG_SEQ', canvasRatio: '1:1', canvasSize: 'image', outputScale: 'kakao', fps: 8, frameCount: 3 })
+    expect(purposes().getByRole('radio', { name: '카카오 이모티콘' })).toBeChecked()
+    expect(screen.getByText(/PNG 8장을 ZIP으로 받아요\. .*재생 시간을 0\.13초로 맞추세요\./)).toBeInTheDocument()
+    expect(screen.getByText('받는 크기 360 × 360')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: /카카오 WebP Animator 열기/ })
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(screen.queryByRole('radiogroup', { name: '형식' })).not.toBeInTheDocument()
+  })
+
+  it('배경이 투명해야 하는 용도인데 그림에 배경이 있으면 만들기 전에 알린다', async () => {
     solid.value = true
     file({ outputFormat: 'APNG', outputScale: 'line' })
+    expect(await screen.findByText(/그림에 배경이 있어요/)).toBeInTheDocument()
+    cleanup()
+    file({ outputFormat: 'PNG_SEQ', canvasRatio: '1:1', canvasSize: 'image', outputScale: 'kakao' })
     expect(await screen.findByText(/그림에 배경이 있어요/)).toBeInTheDocument()
     cleanup()
     solid.value = false

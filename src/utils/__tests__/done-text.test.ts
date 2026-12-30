@@ -60,6 +60,16 @@ describe('다 만든 뒤의 문장', () => {
     )
   })
 
+  it('카카오는 받은 다음에 할 일을 알리고, 배경이 있다는 말이 먼저다', () => {
+    const kakao = { ...x, place: null, kakao: 0.13 }
+    expect(doneText(file(900_000), ko, kakao)).toBe(
+      '다 만들었어요 (879KB). 컴퓨터에서 압축을 풀고 PNG를 카카오 WebP Animator에 모두 넣은 뒤, 전체 선택하고 재생 시간을 0.13초로 맞추세요.',
+    )
+    expect(doneText(file(900_000), ko, { ...kakao, kakao: 0.1 })).toContain('0.1초 그대로 두세요.')
+    expect(doneText(file(900_000, { done: 3, failed: 0 }), ko, { ...kakao, kakao: 'mixed' })).toContain('폴더 이름에 적힌 초로')
+    expect(doneText(file(900_000, { solid: true }), ko, kakao)).toMatch(/\)\. 그림에 배경이 있어요\./)
+  })
+
   it('일본어는 일본어 마침표로 잇는다', () => {
     expect(doneText(file(4_000_000, { fitted: { eased: true } }), ja, x)).toContain('3.8MB）。Xに合わせて')
   })

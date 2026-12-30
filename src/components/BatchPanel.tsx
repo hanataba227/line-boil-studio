@@ -11,7 +11,7 @@ import { useBatchQueue, type QueueItem } from '../hooks/useBatchQueue'
 import { useVariationFrames } from '../hooks/useVariationFrames'
 import { BATCH_MAX_FILES } from '../engine/batch-limits'
 import { zipBatch } from '../engine/batch'
-import { PLACES, findPurpose, fitPurpose, isPlace, type PurposeId } from '../constants/purposes'
+import { PLACES, findPurpose, fitPurpose, isPlace, kakaoSeconds, type PurposeId } from '../constants/purposes'
 import { errorDetail } from '../utils/error-detail'
 import { fileToImageFile } from '../utils/image-file'
 import { downloadBlob } from '../utils/download'
@@ -283,6 +283,7 @@ export default function BatchPanel({ params, seed, summary, inApp, painted, retu
             {first && <p className="truncate text-ink">{t.batch.previewOf(first.file.name)}</p>}
             <p>{summary}</p>
             <p>{t.batch.sameSettings}</p>
+            {purpose === 'kakao' && <p>{t.purpose.kakaoHow(kakaoSeconds(params.fps))}</p>}
             {painted && <p>{t.batch.paintedSkipped}</p>}
           </div>
         </div>

@@ -166,6 +166,7 @@ export const en: Messages = {
       reels: 'Reels & Shorts',
       line: 'LINE sticker',
       discord: 'Discord sticker',
+      kakao: 'Kakao emoticon',
       editor: 'Video editor',
     },
     hints: {
@@ -181,7 +182,14 @@ export const en: Messages = {
       }`,
     timed: (place, frames, fps) => `Made with ${frames} drawings${fps ? ` at ${fps} per second` : ''} to fit ${place}.`,
     stronger: 'Moves more than this so it shows on a small sticker.',
-    lineSolid: 'Your drawing has a background. LINE stickers need a transparent one, so please add a PNG with the background removed.',
+    needsClear: 'Your drawing has a background. It has to be transparent to be accepted, so please add a PNG with the background removed.',
+    kakao: 'Kakao',
+    kakaoHint: (frames) => `You get ${frames ? `${frames} PNGs` : 'PNGs'} for an animated emoticon, in a ZIP.`,
+    kakaoHow: (seconds) =>
+      `On a computer, unzip it, add every PNG to the Kakao WebP Animator, ${
+        seconds === 'mixed' ? 'select all, then set the frame time to the seconds in the folder name.' : seconds === 0.1 ? 'and leave the frame time at 0.1 seconds.' : `select all, then set the frame time to ${seconds} seconds.`
+      }`,
+    kakaoOpen: 'Open Kakao WebP Animator',
     solid: 'The background is not transparent',
     editorHint: (frames, fps) => `You get ${frames} PNG drawings. In your editor, set them to ${fps} per second and loop them.`,
     editorMixed: 'The cells you picked differ in length and speed. In your editor, match the fps number in each file name and loop them.',

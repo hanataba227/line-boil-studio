@@ -7,7 +7,7 @@
 
 import type { ExportResult, ImageFile, ProcessingParams } from '../types'
 import { PARAM_LIMITS, needsLineMap } from '../constants/presets'
-import { byteLimit, findPurpose, fitPurpose, lineTiming } from '../constants/purposes'
+import { byteLimit, findPurpose, fitPurpose, lineTiming, needsClear, speedTag } from '../constants/purposes'
 import { isSolid, loadImage, rasterize } from './image'
 import { AbortError, encodeAnimation, type JobOptions } from './frame-client'
 import type { Plane } from './linemap'
@@ -97,7 +97,7 @@ export async function exportAnimation(
   validateParams(chosen)
   const params = fitPurpose(chosen)
   const limit = byteLimit(params)
-  const line = findPurpose(params) === 'line'
+  const purpose = findPurpose(params)
   /** 스티커는 크기가 정해져 있어 색만 줄일 수 있다 */
   const shrinkable = limit !== undefined && params.outputScale === 'long1080'
   const sheet = sheetDims(img, params)
@@ -114,7 +114,7 @@ export async function exportAnimation(
   const make = async (long?: number) => {
     const { placement, factor, fullW, fullH } = outputDims(img, params, long)
     const src = rasterize(image, placement, fill)
-    if (line) solid = isSolid(src, placement)
+    if (needsClear(purpose)) solid = isSolid(src, placement)
     const spec = withMaps(buildSpec(params, img.width, img.height, factor), placement, { lines, hold: opts.hold })
     // 크기를 줄여 다시 만들 수도 있으면 남은 만큼의 일부만 채운다
     const from = progress
@@ -131,7 +131,8 @@ export async function exportAnimation(
         name: img.name,
         spriteLayout: params.spriteLayout,
         maxBytes: limit,
-        loops: line ? lineTiming(params.fps).loops : undefined,
+        loops: purpose === 'line' ? lineTiming(params.fps).loops : undefined,
+        numbered: purpose === 'kakao',
       },
       { signal: opts.signal, onProgress: (p) => opts.onProgress?.((progress = from + share * p)) },
     )
@@ -163,12 +164,12 @@ export async function exportAnimation(
 
 /**
  * 결과 파일 이름
- * - PNG 프레임: fps를 넣어 편집 툴에서 이미지 시퀀스로 불러올 때 바로 알 수 있게
+ * - PNG 프레임: 속도를 넣어 편집 툴이나 카카오 도구에서 불러올 때 바로 알 수 있게
  * - 스프라이트: 프레임 수와 열×행을 넣어 다른 툴에서 자를 때 바로 알 수 있게
  */
 export function resultFilename(name: string, params: ProcessingParams, stamp: string): string {
   const ext = EXT[params.outputFormat]
-  if (params.outputFormat === 'PNG_SEQ') return `lineboil_${name}_${params.fps}fps_${stamp}.${ext}`
+  if (params.outputFormat === 'PNG_SEQ') return `lineboil_${name}${speedTag(params)}_${stamp}.${ext}`
   if (params.outputFormat === 'SPRITE') {
     const { cols, rows } = spriteSize(1, 1, params.frameCount, params.spriteLayout)
     return `lineboil_${name}_${params.frameCount}f_${cols}x${rows}_${stamp}.${ext}`

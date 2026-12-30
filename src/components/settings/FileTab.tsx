@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import type { ImageFile, OutputFormat, ProcessingParams } from '../../types'
 import { MAX_OUTPUT_PX, PADDING_LIMITS } from '../../constants/presets'
-import { LINE_SECONDS, PURPOSES, findPurpose, lineTiming } from '../../constants/purposes'
+import { LINE_SECONDS, PURPOSES, findPurpose, fitPurpose, kakaoSeconds, lineTiming, needsClear } from '../../constants/purposes'
 import { CANVAS_RATIOS } from '../../engine/canvas'
 import { estimateMemory, outputDims, sheetDims } from '../../engine/encoder'
 import { supportsMp4 } from '../../engine/mp4-dims'
+import { KAKAO_ANIMATOR } from '../../links'
 import { useSolid } from '../../hooks/useSolid'
 import { useT } from '../../i18n'
 import { OUTPUT_SCALES, isSticker, parseScale } from '../../utils/dpi'
@@ -51,7 +52,7 @@ export default function FileTab({ params: p, image, mixed, onChange }: Props) {
   /** 형식, 비율, 크기, 배경이 규격으로 정해져 있어 고를 것이 없다 */
   const sticker = purpose !== null && isSticker(p.outputScale)
   const timing = lineTiming(p.fps)
-  const solid = useSolid(purpose === 'line' ? image : null)
+  const solid = useSolid(needsClear(purpose) ? image : null)
   // 원본 크기라고 했지만 너무 커서 줄어드는 경우
   const shrunk =
     (purpose === 'default' || purpose === 'editor') && image && Math.max(image.width, image.height) > MAX_OUTPUT_PX
@@ -89,7 +90,9 @@ export default function FileTab({ params: p, image, mixed, onChange }: Props) {
                 ? mixed
                   ? t.purpose.lineHint(LINE_SECONDS)
                   : t.purpose.lineHint(LINE_SECONDS, timing.frameCount, timing.loops)
-                : t.purpose.hints[purpose]}
+                : purpose === 'kakao'
+                  ? `${t.purpose.kakaoHint(mixed ? undefined : fitPurpose(p).frameCount)} ${t.purpose.kakaoHow(mixed ? 'mixed' : kakaoSeconds(p.fps))}`
+                  : t.purpose.hints[purpose]}
           {shrunk && ` ${t.purpose.shrunk(MAX_OUTPUT_PX)}`}
         </p>
         {!mp4 && (
@@ -97,7 +100,17 @@ export default function FileTab({ params: p, image, mixed, onChange }: Props) {
             {t.purpose.noMp4}
           </p>
         )}
-        {solid && <Note warn>{t.purpose.lineSolid}</Note>}
+        {purpose === 'kakao' && (
+          <a
+            href={KAKAO_ANIMATOR}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-11 w-fit items-center text-ink underline decoration-line-strong underline-offset-4"
+          >
+            {t.purpose.kakaoOpen}
+          </a>
+        )}
+        {solid && <Note warn>{t.purpose.needsClear}</Note>}
       </Group>
 
       {!sticker && (

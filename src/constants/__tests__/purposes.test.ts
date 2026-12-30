@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { PRESETS, START_PARAMS } from '../presets'
-import { PURPOSES, byteLimit, findPurpose, fitPurpose, lineTiming, stickerStrength, type PurposeId } from '../purposes'
+import { PURPOSES, byteLimit, findPurpose, fitPurpose, kakaoSeconds, lineTiming, speedTag, stickerStrength, type PurposeId } from '../purposes'
 
 const using = (id: PurposeId, more = {}) => ({ ...START_PARAMS, ...PURPOSES.find((p) => p.id === id)!.params, ...more })
 
@@ -17,7 +17,7 @@ describe('용도', () => {
     const odd = { ...START_PARAMS, canvasFit: 'crop', canvasSize: 'image', outputScale: 0.25 } as const
     for (const { id, params } of PURPOSES) {
       const p = { ...odd, ...params }
-      expect(p).toMatchObject({ canvasFit: 'pad', canvasSize: id === 'discord' ? 'image' : 'sns' })
+      expect(p).toMatchObject({ canvasFit: 'pad', canvasSize: id === 'discord' || id === 'kakao' ? 'image' : 'sns' })
       expect(p.outputScale).not.toBe(0.25)
     }
   })
@@ -65,8 +65,32 @@ describe('스티커 규격', () => {
     expect(fitPurpose(using('discord', { fps: 8, frameCount: 3 })).fps).toBe(8)
   })
 
+  it('카카오: 24장 이하이고, 장면 시간은 0.05초부터 0.01초 단위이고, 한 번이 1초쯤이거나 더 길다', () => {
+    for (const fps of speeds)
+      for (const frameCount of [2, 3, 8, 12]) {
+        const fit = fitPurpose(using('kakao', { fps, frameCount }))
+        const seconds = kakaoSeconds(fit.fps)
+        expect(fit.frameCount).toBeGreaterThanOrEqual(frameCount)
+        expect(fit.frameCount).toBeLessThanOrEqual(24)
+        expect(seconds).toBeGreaterThanOrEqual(0.05)
+        expect(seconds).toBeLessThanOrEqual(2)
+        expect(String(seconds)).toMatch(/^\d(\.\d{1,2})?$/)
+        expect(fit.frameCount * seconds).toBeGreaterThan(0.9)
+        // 맞추기 전 속도로 물어도 같은 시간을 안내한다
+        expect(kakaoSeconds(fps)).toBe(seconds)
+      }
+    expect(kakaoSeconds(8)).toBe(0.13)
+    expect(kakaoSeconds(10)).toBe(0.1)
+  })
+
+  it('PNG 묶음의 이름에는 다른 프로그램에서 맞출 속도를 적는다', () => {
+    expect(speedTag(using('editor', { fps: 8 }))).toBe('_8fps')
+    expect(speedTag(using('kakao', { fps: 8 }))).toBe('_0.13s')
+    expect(speedTag(using('line', { fps: 8 }))).toBe('')
+  })
+
   it('맞춘 설정은 투명하고, 용도가 그대로다', () => {
-    for (const id of ['line', 'discord'] as const) {
+    for (const id of ['line', 'discord', 'kakao'] as const) {
       const fit = fitPurpose(using(id, { background: 'color', apngCompact: true }))
       expect(fit).toMatchObject({ background: 'transparent', apngCompact: false })
       expect(findPurpose(fit)).toBe(id)
@@ -86,7 +110,7 @@ describe('스티커 규격', () => {
     expect(stickerStrength(5)).toBe(5)
     // 추천 세기는 짧은 변이 270px인 스티커에서 평균 0.4px 이상 움직인다
     for (const { id, params } of PRESETS) {
-      for (const place of ['line', 'discord'] as const) expect((fitPurpose(using(place, params)).strength * 270) / 1080, id).toBeGreaterThan(0.4)
+      for (const place of ['line', 'discord', 'kakao'] as const) expect((fitPurpose(using(place, params)).strength * 270) / 1080, id).toBeGreaterThan(0.4)
       expect(fitPurpose(using('x', params)).strength).toBe(params.strength)
     }
   })
@@ -100,7 +124,7 @@ describe('스티커 규격', () => {
 
   it('한도가 있는 곳', () => {
     expect(PURPOSES.map(({ id }) => byteLimit(using(id)))).toEqual([
-      undefined, 5_000_000, undefined, undefined, 1_000_000, 512_000, undefined,
+      undefined, 5_000_000, undefined, undefined, 1_000_000, 512_000, undefined, undefined,
     ])
   })
 })

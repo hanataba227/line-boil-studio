@@ -25,7 +25,8 @@ export default function WobbleTab({ params: p, image, onChange, children }: Prop
   const { lines } = useLineMap(image, p)
   const purpose = findPurpose(p)
   const fit = fitPurpose(p)
-  const timed = isPlace(purpose) && (fit.fps !== p.fps || fit.frameCount !== p.frameCount)
+  const place = purpose === 'kakao' ? t.purpose.kakao : isPlace(purpose) ? PLACES[purpose].name : null
+  const timed = place !== null && (fit.fps !== p.fps || fit.frameCount !== p.frameCount)
   const old = p.lineOnly && p.lineVer === 1
   const noLines = p.lineOnly && !old && lines?.image === image && lines.map.empty
   return (
@@ -70,7 +71,7 @@ export default function WobbleTab({ params: p, image, onChange, children }: Prop
         text={t.params.frameCountValue(p.frameCount)}
         onChange={(frameCount) => onChange({ frameCount })}
       />
-      {timed && <p className="-mt-2 text-sm">{t.purpose.timed(PLACES[purpose].name, fit.frameCount, fit.fps === p.fps ? undefined : fit.fps)}</p>}
+      {timed && <p className="-mt-2 text-sm">{t.purpose.timed(place, fit.frameCount, fit.fps === p.fps ? undefined : fit.fps)}</p>}
       <div>
         <p className="mb-1.5 text-ink">{t.params.style}</p>
         <Choice

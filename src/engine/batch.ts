@@ -9,6 +9,7 @@
  */
 
 import type { ExportResult, Fitted, ImageFile, ProcessingParams } from '../types'
+import { speedTag } from '../constants/purposes'
 import { fileToImageFile, type ImageFileMessages } from '../utils/image-file'
 import { SPRITE_TOO_BIG, exportAnimation, sheetDims, timestamp, type ExportOptions } from './encoder'
 import { AbortError, isAbortError, type JobOptions } from './frame-client'
@@ -84,9 +85,6 @@ export async function zipResults(entries: ZipEntries): Promise<Blob> {
   return new Blob([zip.slice().buffer as ArrayBuffer], { type: 'application/zip' })
 }
 
-/** PNG 프레임은 편집 프로그램에서 맞춰야 할 속도를 이름에 적는다 */
-const fpsTag = (p: ProcessingParams) => (p.outputFormat === 'PNG_SEQ' ? `_${p.fps}fps` : '')
-
 export type BatchErrorKind = 'image' | 'sprite' | 'mp4' | 'memory' | 'unknown'
 
 /** 파일 하나가 실패한 이유 (UI가 문구로 바꾼다) */
@@ -137,7 +135,7 @@ export async function exportOne(
   if (opts.signal?.aborted) throw new AbortError()
   try {
     const res = await exportAnimation(img, params, seed, opts)
-    return { name: img.name, base: `lineboil_${img.name}${fpsTag(params)}`, blob: res.blob, filename: res.filename, format: res.format, fitted: res.fitted, solid: res.solid }
+    return { name: img.name, base: `lineboil_${img.name}${speedTag(params)}`, blob: res.blob, filename: res.filename, format: res.format, fitted: res.fitted, solid: res.solid }
   } catch (err) {
     if (isAbortError(err)) throw err
     const msg = err instanceof Error ? err.message : String(err)
@@ -198,7 +196,7 @@ export async function exportVariations(
       sizes.push(res.blob.size)
       if (res.fitted) fittedCount++
       solid = res.solid
-      const base = `lineboil_${img.name}_${tag}${fpsTag(params)}`
+      const base = `lineboil_${img.name}_${tag}${speedTag(params)}`
       if (items.length === 1) single = { blob: res.blob, filename: base + res.filename.slice(res.filename.lastIndexOf('.')), fitted: res.fitted }
       else await addResult(entries, used, base, res)
     } catch (err) {

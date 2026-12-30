@@ -48,7 +48,7 @@ export type OutputFormat = 'GIF' | 'APNG' | 'MP4' | 'PNG_SEQ' | 'SPRITE'
 export type SpriteLayout = 'grid' | 'row'
 
 /** 크기가 정해져 있는 스티커 (utils/dpi.ts의 STICKER_BOX) */
-export type StickerScale = 'line' | 'discord'
+export type StickerScale = 'line' | 'discord' | 'kakao'
 
 /** 출력 크기: 원본 대비 배율, 긴 변 1080px까지(작으면 그대로), EXIF DPI 기준 300 DPI 환산, 또는 스티커 크기 */
 export type OutputScale = 1 | 0.75 | 0.5 | 0.25 | 'long1080' | 'print300' | StickerScale

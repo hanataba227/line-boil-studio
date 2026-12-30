@@ -167,6 +167,7 @@ export const ja: Messages = {
       reels: 'リールとショート',
       line: 'LINEスタンプ',
       discord: 'Discordスタンプ',
+      kakao: 'カカオスタンプ',
       editor: '動画編集ソフト',
     },
     hints: {
@@ -182,7 +183,14 @@ export const ja: Messages = {
       }${seconds}秒間動きます。`,
     timed: (place, frames, fps) => `${place}に合わせて、${fps ? `1秒に${fps}枚、全部で` : ''}${frames}枚の絵で作ります。`,
     stronger: '小さなスタンプでも見えるように、少し大きめに動かします。',
-    lineSolid: '絵に背景があります。LINEスタンプは背景を透明にする必要があるため、背景を消したPNGを使ってください。',
+    needsClear: '絵に背景があります。投稿するには背景を透明にする必要があるため、背景を消したPNGを使ってください。',
+    kakao: 'カカオ',
+    kakaoHint: (frames) => `動くスタンプに合うPNG${frames ? `${frames}枚` : ''}をZIPで保存します。`,
+    kakaoHow: (seconds) =>
+      `パソコンでZIPを開き、PNGをすべてカカオのWebP Animatorに入れて、${
+        seconds === 'mixed' ? 'すべて選択して再生時間をフォルダ名の秒数に合わせてください。' : seconds === 0.1 ? '再生時間は0.1秒のままにしてください。' : `すべて選択して再生時間を${seconds}秒に合わせてください。`
+      }`,
+    kakaoOpen: 'カカオのWebP Animatorを開く',
     solid: '背景が透明ではありません',
     editorHint: (frames, fps) => `${frames}枚の絵をPNGで保存します。編集ソフトで1秒に${fps}枚に合わせ、くり返し再生にしてください。`,
     editorMixed: '選んだマスごとに枚数と速さが違います。編集ソフトでファイル名のfpsの数字に合わせ、くり返し再生にしてください。',

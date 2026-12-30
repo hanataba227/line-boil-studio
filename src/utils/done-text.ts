@@ -8,6 +8,8 @@ export type Made = Pick<SavedFile, 'blob' | 'done' | 'failed' | 'sizes' | 'fitte
 interface Options {
   /** 어디에 올리려고 만들었는가. 한도가 없는 곳이면 null */
   place: PlaceId | null
+  /** 카카오용이면 WebP Animator에 적을 장면 시간. 칸마다 다르면 mixed */
+  kakao?: number | 'mixed'
   /** 그림 장수를 더 줄일 수 있는가 */
   fewer: boolean
   mp4: boolean
@@ -22,6 +24,8 @@ export function doneText(file: Made, t: Messages, o: Options): string {
   const add = (more: string) => `${text.replace(/[.。]$/, '')}${stop}${more}`
   // 저장이 안 됐을 수 있다는 말이 용량보다 먼저다. 둘을 함께 쓰면 너무 길다
   if (o.inApp) return add(t.get.inAppDone)
+  if (file.solid) return add(t.purpose.needsClear)
+  if (o.kakao) return add(t.purpose.kakaoHow(o.kakao))
   if (!o.place) return text
   const { name, maxBytes } = PLACES[o.place]
   // ZIP은 묶음 크기가 아니라 안에 든 파일 크기로 판단한다
@@ -32,7 +36,6 @@ export function doneText(file: Made, t: Messages, o: Options): string {
     if (sizes.length > 1) return add(t.purpose.xSomeBig(big))
     return add(`${sizes[0] > X_MAX_BYTES ? t.purpose.xMax : t.purpose.xApp} ${t.purpose.xSmaller(o.fewer, o.mp4)}`)
   }
-  if (file.solid) return add(t.purpose.lineSolid)
   if (sizes.length > 1) return file.fittedCount ? add(t.purpose.someFitted(name, file.fittedCount)) : text
   if (!file.fitted) return text
   const { size } = file.fitted

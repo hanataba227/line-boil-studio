@@ -1,7 +1,8 @@
 import type { ProcessingParams } from '../types'
+import { isSticker } from '../utils/dpi'
 import { PARAM_LIMITS } from './presets'
 
-export type PurposeId = 'default' | 'x' | 'instagram' | 'reels' | 'line' | 'discord' | 'editor'
+export type PurposeId = 'default' | 'x' | 'instagram' | 'reels' | 'line' | 'discord' | 'kakao' | 'editor'
 
 /** 용도가 정하는 값. 배경과 여백은 건드리지 않는다 */
 type PurposeParams = Pick<ProcessingParams, 'outputFormat' | 'canvasRatio' | 'canvasFit' | 'canvasSize' | 'outputScale'>
@@ -26,6 +27,7 @@ export const PURPOSES = [
   purpose('reels', 'MP4', '9:16'),
   purpose('line', 'APNG', 'original', 'line'),
   purpose('discord', 'APNG', '1:1', 'discord', 'image'),
+  purpose('kakao', 'PNG_SEQ', '1:1', 'kakao', 'image'),
   purpose('editor', 'PNG_SEQ'),
 ]
 
@@ -56,6 +58,24 @@ export function lineTiming(speed: number): { fps: number; frameCount: number; lo
 const DISCORD_SECONDS = 5
 
 /**
+ * 카카오는 카카오 WebP Animator로 만든 파일만 받으므로, 거기에 넣을 PNG를 준다.
+ * 도구가 24장까지 받아 4번 반복하고, 장면 시간은 0.01초 단위로 0.05초부터 적을 수 있다
+ */
+const KAKAO_FPS = 20
+
+/** WebP Animator에 적을 장면 시간 (초) */
+export const kakaoSeconds = (fps: number) => Math.round(100 / Math.min(KAKAO_FPS, fps)) / 100
+
+/** PNG 묶음은 다른 프로그램에서 속도를 맞춰야 하므로 이름에 적는다. 카카오는 장면 시간, 나머지는 fps */
+export function speedTag(p: ProcessingParams): string {
+  if (p.outputFormat !== 'PNG_SEQ') return ''
+  return findPurpose(p) === 'kakao' ? `_${kakaoSeconds(p.fps)}s` : `_${p.fps}fps`
+}
+
+/** 배경이 투명해야 하는 용도인가 */
+export const needsClear = (id: PurposeId | null) => id === 'line' || id === 'kakao'
+
+/**
  * 스티커에서 쓰는 움직이는 거리. 떨림은 그림 크기에 비례해서, 270px에서는 약한 떨림이 0.2px밖에 움직이지 않는다.
  * 약할수록 더 많이 키우고 가장 센 것은 그대로 둔다. 모두 똑같이 키우면 센 떨림에서 그림이 뭉개진다
  */
@@ -71,10 +91,15 @@ export function stickerStrength(strength: number): number {
  */
 export function fitPurpose(p: ProcessingParams): ProcessingParams {
   const id = findPurpose(p)
-  if (id !== 'line' && id !== 'discord') return p
+  if (id === null || !isSticker(p.outputScale)) return p
   // 256색은 한도를 넘을 때만 쓴다
   const sticker = { ...p, strength: stickerStrength(p.strength), background: 'transparent', apngCompact: false } as const
   if (id === 'discord') return { ...sticker, fps: Math.max(p.fps, Math.ceil(p.frameCount / DISCORD_SECONDS)) }
+  if (id === 'kakao') {
+    // 3장이면 4번 반복해도 금방 끝난다. 한 번이 1초는 되게 한다
+    const fps = Math.min(KAKAO_FPS, p.fps)
+    return { ...sticker, fps, frameCount: Math.max(p.frameCount, Math.round(fps)) }
+  }
   const { fps, frameCount } = lineTiming(p.fps)
   return { ...sticker, fps, frameCount }
 }

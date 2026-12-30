@@ -15,7 +15,7 @@ import { cellParams, cellTag, type VariationState } from '../state/variations'
 import { SPRITE_TOO_BIG, exportAnimation, sheetDims } from '../engine/encoder'
 import { isAbortError } from '../engine/frame-client'
 import { MP4_UNSUPPORTED, supportsMp4 } from '../engine/mp4-dims'
-import { findPurpose, isPlace } from '../constants/purposes'
+import { findPurpose, isPlace, kakaoSeconds } from '../constants/purposes'
 import { errorDetail } from '../utils/error-detail'
 import { revokeLater, saveUrl } from '../utils/download'
 import { doneText, type Made } from '../utils/done-text'
@@ -60,9 +60,15 @@ export function useExport({ state, dispatch, vars, hold, received, inApp, notify
   const pickKey = picks.map((c) => `${c.key}:${c.seed}`).join()
 
   const purpose = findPurpose(params)
+  /** 카카오 도구에 적을 장면 시간. 떨림마다 속도가 달라 여러 칸이면 하나로 말할 수 없다 */
+  const frameSeconds = () => {
+    const all = new Set((picks.length > 0 ? picks.map((c) => cellParams(c, params)) : [params]).map((p) => kakaoSeconds(p.fps)))
+    return all.size === 1 ? [...all][0] : 'mixed'
+  }
   const describe = (made: Made) =>
     doneText(made, t, {
       place: isPlace(purpose) ? purpose : null,
+      kakao: purpose === 'kakao' ? frameSeconds() : undefined,
       fewer: (picks.length === 1 ? cellParams(picks[0], params) : params).frameCount > PARAM_LIMITS.frameCount.min,
       mp4: supportsMp4(),
       inApp,
