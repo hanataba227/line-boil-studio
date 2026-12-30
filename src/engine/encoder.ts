@@ -87,6 +87,7 @@ export interface ExportOptions extends JobOptions {
   hold?: Plane | null
 }
 
+/** @param chosen 고른 설정 그대로. 용도의 규격에는 여기서 맞춘다 */
 export async function exportAnimation(
   img: ImageFile,
   chosen: ProcessingParams,

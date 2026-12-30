@@ -270,6 +270,18 @@ describe('떨림 묶음', () => {
     expect(screen.getByText('LINE에 맞게 1초에 20장씩, 모두 20장으로 만들어요.')).toBeInTheDocument()
   })
 
+  it('스티커에서 약한 떨림을 키우면 알린다', () => {
+    wobble({ outputFormat: 'APNG', outputScale: 'line', strength: 1 })
+    expect(screen.getByText(/작은 스티커에서도 보이게/)).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: '움직이는 거리' })).toHaveAttribute('aria-valuetext', '1.0')
+    cleanup()
+    wobble({ outputFormat: 'APNG', outputScale: 'line', strength: 5 })
+    expect(screen.queryByText(/작은 스티커에서도/)).not.toBeInTheDocument()
+    cleanup()
+    wobble({ strength: 1 })
+    expect(screen.queryByText(/작은 스티커에서도/)).not.toBeInTheDocument()
+  })
+
   it('움직이는 방식을 바꾸고, 부드럽게인데 장수가 적으면 안내한다', () => {
     const onChange = wobble({ style: 'smooth', frameCount: 3 })
     expect(screen.getByText(/6장 이상일 때/)).toBeInTheDocument()

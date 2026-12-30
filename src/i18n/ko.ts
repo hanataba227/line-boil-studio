@@ -195,6 +195,8 @@ export const ko = {
     /** 고른 속도와 장수가 규격에 맞지 않아 바꿀 때 */
     timed: (place: string, frames: number, fps?: number) =>
       `${place}에 맞게 ${fps ? `1초에 ${fps}장씩, 모두` : '그림'} ${frames}장으로 만들어요.`,
+    /** 약한 떨림을 스티커에서 더 키울 때 */
+    stronger: '작은 스티커에서도 보이게 더 많이 움직여요.',
     /** 투명해야 하는데 그림에 배경이 있을 때 */
     lineSolid: '그림에 배경이 있어요. LINE 스티커는 배경이 투명해야 하니 배경을 지운 PNG를 넣어 주세요.',
     solid: '배경이 투명하지 않아요',

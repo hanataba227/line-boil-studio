@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { START_PARAMS } from '../presets'
-import { PURPOSES, byteLimit, findPurpose, fitPurpose, lineTiming, type PurposeId } from '../purposes'
+import { PRESETS, START_PARAMS } from '../presets'
+import { PURPOSES, byteLimit, findPurpose, fitPurpose, lineTiming, stickerStrength, type PurposeId } from '../purposes'
 
 const using = (id: PurposeId, more = {}) => ({ ...START_PARAMS, ...PURPOSES.find((p) => p.id === id)!.params, ...more })
 
@@ -65,12 +65,29 @@ describe('스티커 규격', () => {
     expect(fitPurpose(using('discord', { fps: 8, frameCount: 3 })).fps).toBe(8)
   })
 
-  it('맞춘 설정은 투명하고, 용도가 그대로이고, 다시 맞춰도 같다', () => {
+  it('맞춘 설정은 투명하고, 용도가 그대로다', () => {
     for (const id of ['line', 'discord'] as const) {
       const fit = fitPurpose(using(id, { background: 'color', apngCompact: true }))
       expect(fit).toMatchObject({ background: 'transparent', apngCompact: false })
       expect(findPurpose(fit)).toBe(id)
-      expect(fitPurpose(fit)).toEqual(fit)
+    }
+  })
+
+  it('작은 크기에서도 보이게 약한 떨림일수록 더 키운다. 순서는 그대로이고 가장 센 것은 그대로다', () => {
+    const all = Array.from({ length: 50 }, (_, i) => (i + 1) / 10)
+    for (const [i, s] of all.entries()) {
+      expect(stickerStrength(s)).toBeGreaterThanOrEqual(s)
+      expect(stickerStrength(s)).toBeLessThanOrEqual(5)
+      if (i > 0) {
+        expect(stickerStrength(s)).toBeGreaterThan(stickerStrength(all[i - 1]))
+        expect(stickerStrength(s) / s).toBeLessThan(stickerStrength(all[i - 1]) / all[i - 1])
+      }
+    }
+    expect(stickerStrength(5)).toBe(5)
+    // 추천 세기는 짧은 변이 270px인 스티커에서 평균 0.4px 이상 움직인다
+    for (const { id, params } of PRESETS) {
+      for (const place of ['line', 'discord'] as const) expect((fitPurpose(using(place, params)).strength * 270) / 1080, id).toBeGreaterThan(0.4)
+      expect(fitPurpose(using('x', params)).strength).toBe(params.strength)
     }
   })
 

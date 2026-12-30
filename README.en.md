@@ -35,6 +35,7 @@ Everything runs in your browser: your image is never uploaded to a server, and t
 - Motion **Jittery / Smooth** (seamless loop), **Lines only** (finds the lines and moves just those; backgrounds and fills stay still) with a slider for including fainter lines
 - **Keep still**: paint the parts that should not move, such as text or the background. They stay still in every drawing of the file you get
 - **Pick a purpose**: Default, X, Instagram feed, Reels & Shorts, LINE sticker, Discord sticker, Video editor. One choice sets the format, ratio and size together. A GIF for X that goes over 5MB is reduced automatically so the app accepts it
+  - Stickers are small, so weaker wobbles move more to stay visible
   - LINE sticker: a transparent APNG within 320×270 and 1MB. A loop of 1 second (2 or 4 for slow wobbles) repeats to fill 4 seconds. If your drawing has a background, you are told beforehand
   - Discord sticker: a transparent 320×320 APNG within 512KB and 5 seconds
 - Formats **GIF / APNG / MP4**

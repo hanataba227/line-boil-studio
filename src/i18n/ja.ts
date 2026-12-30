@@ -181,6 +181,7 @@ export const ja: Messages = {
         frames ? `${frames}枚の絵${loops > 1 ? `を${loops}回くり返して` : 'で'}、` : ''
       }${seconds}秒間動きます。`,
     timed: (place, frames, fps) => `${place}に合わせて、${fps ? `1秒に${fps}枚、全部で` : ''}${frames}枚の絵で作ります。`,
+    stronger: '小さなスタンプでも見えるように、少し大きめに動かします。',
     lineSolid: '絵に背景があります。LINEスタンプは背景を透明にする必要があるため、背景を消したPNGを使ってください。',
     solid: '背景が透明ではありません',
     editorHint: (frames, fps) => `${frames}枚の絵をPNGで保存します。編集ソフトで1秒に${fps}枚に合わせ、くり返し再生にしてください。`,

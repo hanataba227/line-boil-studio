@@ -180,6 +180,7 @@ export const en: Messages = {
         frames ? `${frames} drawings${loops > 1 ? `, played ${loops} times,` : ''} move for ${seconds} seconds.` : `It moves for ${seconds} seconds.`
       }`,
     timed: (place, frames, fps) => `Made with ${frames} drawings${fps ? ` at ${fps} per second` : ''} to fit ${place}.`,
+    stronger: 'Moves more than this so it shows on a small sticker.',
     lineSolid: 'Your drawing has a background. LINE stickers need a transparent one, so please add a PNG with the background removed.',
     solid: 'The background is not transparent',
     editorHint: (frames, fps) => `You get ${frames} PNG drawings. In your editor, set them to ${fps} per second and loop them.`,

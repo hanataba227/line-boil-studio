@@ -38,6 +38,8 @@ export default function WobbleTab({ params: p, image, onChange, children }: Prop
         ends={t.params.strengthEnds}
         onChange={(strength) => onChange({ strength })}
       />
+      {/* 조금 달라지는 정도는 알리지 않는다 */}
+      {fit.strength > p.strength * 1.1 && <p className="-mt-2 text-sm">{t.purpose.stronger}</p>}
       <Range
         label={t.params.scale}
         value={p.scale}

@@ -1,4 +1,5 @@
 import type { ProcessingParams } from '../types'
+import { PARAM_LIMITS } from './presets'
 
 export type PurposeId = 'default' | 'x' | 'instagram' | 'reels' | 'line' | 'discord' | 'editor'
 
@@ -55,14 +56,24 @@ export function lineTiming(speed: number): { fps: number; frameCount: number; lo
 const DISCORD_SECONDS = 5
 
 /**
+ * 스티커에서 쓰는 움직이는 거리. 떨림은 그림 크기에 비례해서, 270px에서는 약한 떨림이 0.2px밖에 움직이지 않는다.
+ * 약할수록 더 많이 키우고 가장 센 것은 그대로 둔다. 모두 똑같이 키우면 센 떨림에서 그림이 뭉개진다
+ */
+export function stickerStrength(strength: number): number {
+  const { max } = PARAM_LIMITS.strength
+  return max * Math.sqrt(strength / max)
+}
+
+/**
  * 용도의 규격에 맞춘 설정. 미리보기와 만들기에만 쓰고 저장하지는 않는다.
  * 그래서 다른 용도로 돌아가면 고른 떨림과 배경이 그대로 있다.
+ * 맞춘 설정을 다시 넣으면 세기가 또 커진다. exportAnimation은 스스로 맞추므로 고른 설정을 넘긴다.
  */
 export function fitPurpose(p: ProcessingParams): ProcessingParams {
   const id = findPurpose(p)
   if (id !== 'line' && id !== 'discord') return p
   // 256색은 한도를 넘을 때만 쓴다
-  const sticker = { ...p, background: 'transparent', apngCompact: false } as const
+  const sticker = { ...p, strength: stickerStrength(p.strength), background: 'transparent', apngCompact: false } as const
   if (id === 'discord') return { ...sticker, fps: Math.max(p.fps, Math.ceil(p.frameCount / DISCORD_SECONDS)) }
   const { fps, frameCount } = lineTiming(p.fps)
   return { ...sticker, fps, frameCount }
