@@ -1,4 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
+import { ko } from '../../i18n/ko'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import FileTab from '../settings/FileTab'
 import WobbleTab from '../settings/WobbleTab'
@@ -109,6 +110,7 @@ describe('파일 묶음: 용도', () => {
     expect(purposes().getByRole('radio', { name: '카카오 이모티콘' })).toBeChecked()
     expect(screen.getByText(/PNG 8장을 ZIP으로 받아요\. .*재생 시간을 0\.13초로 맞추세요\./)).toBeInTheDocument()
     expect(screen.getByText('받는 크기 360 × 360')).toBeInTheDocument()
+    expect(ko.purpose.kakaoHint()).toContain('PNG를 ZIP으로')
     const link = screen.getByRole('link', { name: /카카오 WebP Animator 열기/ })
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')

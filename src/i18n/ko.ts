@@ -202,7 +202,7 @@ export const ko = {
     needsClear: '그림에 배경이 있어요. 배경이 투명해야 올릴 수 있으니 배경을 지운 PNG를 넣어 주세요.',
     kakao: '카카오',
     /** frames가 없으면 칸마다 장수가 다르다 */
-    kakaoHint: (frames?: number) => `움직이는 이모티콘에 맞는 PNG${frames ? ` ${frames}장` : ''}을 ZIP으로 받아요.`,
+    kakaoHint: (frames?: number) => `움직이는 이모티콘에 맞는 PNG${frames ? ` ${frames}장을` : '를'} ZIP으로 받아요.`,
     /** 카카오는 전용 도구로 만든 파일만 받는다. 받은 다음에 할 일 */
     kakaoHow: (seconds: number | 'mixed') =>
       `컴퓨터에서 압축을 풀고 PNG를 카카오 WebP Animator에 모두 넣은 뒤, ${
